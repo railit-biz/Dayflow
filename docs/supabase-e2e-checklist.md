@@ -358,7 +358,7 @@ from public.webhook_events order by received_at desc limit 5;
 
 ## 8. 데이터 격리 (RLS)
 
-- [ ] [읽기 전용 구조 점검](../supabase/checks/release.sql)을 대상 프로젝트 SQL Editor에서 실행한다. 12행이 모두 `expected structure`인지 확인한다. 이 검사는 테이블과 RLS, 정책 개수와 명령, 웹훅 기본키, 플랜 보호 트리거의 존재를 확인한다.
+- [ ] [읽기 전용 구조 점검](../supabase/checks/release.sql)을 대상 프로젝트 SQL Editor에서 실행한다. 13행이 모두 `expected structure`인지 확인한다. 이 검사는 테이블과 RLS, 정책 개수와 명령, 웹훅 기본키, 플랜 보호·가입·스티커 한도 트리거, 거래 상대방 컬럼(0014), 가계부 규칙(0016)을 확인한다. 행별 의미는 [점검 README](../supabase/checks/README.md)에 있다.
 - [ ] `details`에서 프로필은 `id`, 도메인 테이블은 `user_id`와 `auth.uid()`가 일치해야 한다. UPDATE의 기존 행 조건과 변경 후 조건을 모두 확인한다. 웹훅 테이블의 일반 사용자 정책은 없어야 한다. 구조 확인 후에도 아래 두 계정으로 실제 접근을 확인한다.
 
 근거: `0003`·`0004`에서 만든 `auth.uid() = user_id` 정책을 `0006`이 `(select auth.uid())` 형태로 다시 작성했다(`profiles`와 도메인 테이블 10개). `webhook_events`는 RLS가 켜져 있고 정책이 없어 일반 사용자는 전부 차단된다 (`0012`).

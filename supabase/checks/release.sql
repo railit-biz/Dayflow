@@ -1,9 +1,10 @@
--- 읽기 전용 배포 점검. 0006, 0012, 0013, 0015의 구조를 카탈로그에서 대조한다.
+-- 읽기 전용 배포 점검. 가입 트리거(bootstrap/0000)와 0006, 0012~0016의 구조를 카탈로그에서 대조한다.
 -- 사용자 레코드를 조회하지 않는다. 정책 식과 역할은 결과에서 별도로 확인한다.
 with expected(table_name) as (
   values ('profiles'), ('sticky_notes'), ('notes'), ('checklist_items'),
     ('daily_logs'), ('pinned_info'), ('accounts'), ('categories'),
-    ('transactions'), ('subscriptions'), ('calendar_events'), ('webhook_events')
+    ('transactions'), ('subscriptions'), ('calendar_events'), ('webhook_events'),
+    ('ledger_rules')
 ), inventory as (
   select e.table_name, c.oid, c.relrowsecurity,
     coalesce(p.commands, '{}'::text[]) as commands,
@@ -33,7 +34,10 @@ select table_name,
       where k.conrelid = i.oid and k.contype = 'p'
         and pg_get_constraintdef(k.oid) = 'PRIMARY KEY (provider, event_id)'
     ) then 'check webhook primary key'
-    when table_name <> 'webhook_events' and
+    when table_name = 'ledger_rules' and
+      (policy_count <> 1 or commands <> array['ALL'])
+      then 'check policy coverage'
+    when table_name not in ('webhook_events', 'ledger_rules') and
       (policy_count <> 4 or commands <> array['DELETE','INSERT','SELECT','UPDATE'])
       then 'check policy coverage'
     when table_name = 'profiles' and not exists (
@@ -42,12 +46,60 @@ select table_name,
         and t.tgenabled in ('O', 'A')
         and t.tgfoid = to_regprocedure('public.protect_profile_plan()')
     ) then 'check plan trigger'
+    -- 가입 트리거 이름은 운영과 다를 수 있어 부르는 함수로 찾는다.
+    -- 둘 이상이면 가입마다 profiles insert 가 두 번 돌아 가입이 실패하므로 정확히 하나여야 한다.
+    when table_name = 'profiles' and (
+      select count(*) <> 1
+        or count(*) filter (where t.tgenabled in ('O', 'A') and t.tgtype = 5) <> 1
+      from pg_catalog.pg_trigger t
+      where t.tgrelid = to_regclass('auth.users') and not t.tgisinternal
+        and t.tgfoid = to_regprocedure('public.handle_new_user()')
+    ) then 'check signup trigger'
     when table_name = 'sticky_notes' and not exists (
       select 1 from pg_catalog.pg_trigger t
       where t.tgrelid = i.oid and t.tgname = 'sticky_notes_check_plan_limit'
         and t.tgenabled in ('O', 'A') and t.tgtype = 5
         and t.tgfoid = to_regprocedure('public.check_sticky_plan_limit()')
     ) then 'check sticky limit trigger'
+    when table_name = 'transactions' and not exists (
+      select 1 from pg_catalog.pg_attribute a
+      where a.attrelid = i.oid and a.attname = 'counterparty'
+        and a.attnum > 0 and not a.attisdropped
+        and a.atttypid = 'pg_catalog.text'::regtype
+        and not a.attnotnull and not a.atthasdef
+    ) then 'check counterparty column'
+    when table_name = 'ledger_rules' and not exists (
+      select 1 from pg_catalog.pg_trigger t
+      where t.tgrelid = i.oid and t.tgname = 'ledger_limit'
+        and t.tgenabled in ('O', 'A') and t.tgtype = 5
+        and t.tgfoid = to_regprocedure('public.check_ledger_quota()')
+    ) then 'check ledger limit trigger'
+    when table_name = 'ledger_rules' and not exists (
+      select 1 from pg_catalog.pg_proc f
+      where f.oid = to_regprocedure('public.post_due_ledger_rules()')
+        and not f.prosecdef
+        and has_function_privilege('authenticated', f.oid, 'EXECUTE')
+        and not has_function_privilege('anon', f.oid, 'EXECUTE')
+    ) then 'check ledger posting function'
+    when table_name = 'ledger_rules' and not (
+      has_table_privilege('authenticated', i.oid, 'SELECT')
+      and has_table_privilege('authenticated', i.oid, 'DELETE')
+      and not has_table_privilege('authenticated', i.oid, 'INSERT,UPDATE,TRUNCATE,REFERENCES,TRIGGER')
+      and array(
+        select a.attname::text from pg_catalog.pg_attribute a
+        where a.attrelid = i.oid and a.attnum > 0 and not a.attisdropped
+          and has_column_privilege('authenticated', i.oid, a.attnum, 'INSERT')
+        order by a.attname
+      ) = array['amount', 'billing_day', 'category', 'kind', 'label', 'next_month']
+      and array(
+        select a.attname::text from pg_catalog.pg_attribute a
+        where a.attrelid = i.oid and a.attnum > 0 and not a.attisdropped
+          and has_column_privilege('authenticated', i.oid, a.attnum, 'UPDATE')
+        order by a.attname
+      ) = array['amount', 'next_month']
+      and not has_any_column_privilege('anon', i.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+      and not has_table_privilege('anon', i.oid, 'DELETE,TRUNCATE,TRIGGER')
+    ) then 'check ledger grants'
     else 'expected structure'
   end as structural_check, details
 from inventory i
