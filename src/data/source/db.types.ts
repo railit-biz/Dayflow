@@ -469,6 +469,80 @@ export type Database = {
           },
         ];
       };
+      billing_subscriptions: {
+        Row: {
+          user_id: string;
+          customer_key: string;
+          billing: string | null;
+          status: string;
+          billing_key: string | null;
+          card_label: string | null;
+          trial_used: boolean;
+          current_period_end: string | null;
+          next_charge_at: string | null;
+          failed_count: number;
+          pending_order_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          customer_key: string;
+          billing?: string | null;
+          status?: string;
+          billing_key?: string | null;
+          card_label?: string | null;
+          trial_used?: boolean;
+          current_period_end?: string | null;
+          next_charge_at?: string | null;
+          failed_count?: number;
+          pending_order_id?: string | null;
+        };
+        Update: {
+          billing?: string | null;
+          status?: string;
+          billing_key?: string | null;
+          card_label?: string | null;
+          trial_used?: boolean;
+          current_period_end?: string | null;
+          next_charge_at?: string | null;
+          failed_count?: number;
+          pending_order_id?: string | null;
+        };
+        Relationships: [];
+      };
+      billing_payments: {
+        Row: {
+          order_id: string;
+          user_id: string | null;
+          billing: string;
+          amount: number;
+          status: string;
+          payment_key: string | null;
+          failure_code: string | null;
+          failure_message: string | null;
+          approved_at: string | null;
+          period_end: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          order_id: string;
+          user_id?: string | null;
+          billing: string;
+          amount: number;
+          status?: string;
+        };
+        Update: {
+          status?: string;
+          payment_key?: string | null;
+          failure_code?: string | null;
+          failure_message?: string | null;
+          approved_at?: string | null;
+          period_end?: string | null;
+        };
+        Relationships: [];
+      };
       webhook_events: {
         Row: {
           event_id: string;
