@@ -261,6 +261,7 @@ test("해지하면 카드를 지우고 기간 끝까지 Pro 를 유지한 뒤 �
   assert.ok(canceled.ok);
   assert.equal(canceled.ok && canceled.summary.status, "canceled");
   assert.equal(canceled.ok && canceled.summary.nextChargeAt, null);
+  assert.equal(canceled.ok && canceled.summary.trialAvailable, false);
   assert.deepEqual(env.deleted, ["billing-key"]);
   assert.deepEqual(env.plans.at(-1), ["user-1", "pro"]);
   assert.deepEqual(await env.service.cancel("user-1"), { ok: false, reason: "not_subscribed" });

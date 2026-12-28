@@ -1,10 +1,11 @@
 import { STICKY_LIMIT } from "@/data/plan/sticky-limit";
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { BillingStatus } from "@/components/billing/BillingStatus";
 import { Icon } from "@/components/Icon";
 import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
-import { usePlanAccess } from "@/data/plan/useUserPlan";
+import { usePlanAccess, usePlanCheckout } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
 import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
 import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
@@ -39,6 +40,7 @@ export const ProfileScreen = ({
   const auth = useAuth();
   const { user, signOut } = auth;
   const { access, liveAccount: hasLiveAccount, retry } = usePlanAccess(auth);
+  const checkout = usePlanCheckout(auth);
   const mode = useDataModeStore((s) => s.mode);
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -128,6 +130,12 @@ export const ProfileScreen = ({
         />
       )}
 
+      {access === "pro" && (checkout.summary || checkout.billingError) && (
+        <div className={styles.section}>
+          <BillingStatus {...checkout} />
+        </div>
+      )}
+
       {access === "free" && (
         <button type="button" className={styles.upgrade} onClick={onUpgrade}>
           <span className={styles.upgradeIco} aria-hidden="true">
@@ -136,7 +144,7 @@ export const ProfileScreen = ({
           <span className={styles.rowText}>
             <b>Pro로 업그레이드 · 스티커 {STICKY_LIMIT.pro}장</b>
             <small>
-              {TRIAL_DAYS > 0 ? `${TRIAL_DAYS}일 무료 체험 · ` : ""}
+              {TRIAL_DAYS > 0 && checkout.summary?.trialAvailable !== false ? `${TRIAL_DAYS}일 무료 체험 · ` : ""}
               {pricePerPeriodLabel("month")}부터
             </small>
           </span>

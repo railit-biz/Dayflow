@@ -1,0 +1,94 @@
+// 결제 화면 문구. 상태를 문장으로 바꾸는 계산만 한다(PC·모바일·테스트가 공유).
+import { BILLING_LABEL, TRIAL_DAYS, formatPrice, pricePerPeriodLabel } from "@/lib/payments/pricing";
+import type { CheckoutBilling } from "@/lib/payments/types";
+import type { BillingSummary } from "./cycle";
+
+const dateFormat = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric",
+});
+
+/** 청구는 한국 날짜 기준이라 기기 시간대와 상관없이 한국 날짜로 보여 준다. */
+export function billingDate(iso: string): string {
+  return dateFormat.format(new Date(iso));
+}
+
+export interface BillingView {
+  tone: "normal" | "alert";
+  title: string;
+  lines: string[];
+  action: "cancel" | "resume" | null;
+}
+
+/** Pro 이용 중인 사람에게 보여 줄 구독 상태. 자동결제로 산 Pro 가 아니면 null. */
+export function describeBilling(summary: BillingSummary): BillingView | null {
+  const { status, billing, cardLabel, currentPeriodEnd, nextChargeAt, amount } = summary;
+  const card = cardLabel ? [`결제 카드 ${cardLabel}`] : [];
+  const next = nextChargeAt && amount !== null
+    ? [`${billingDate(nextChargeAt)}에 ${formatPrice(amount)} 결제 예정`]
+    : [];
+  const plan = billing ? `${BILLING_LABEL[billing]} 구독` : "구독";
+
+  if (summary.pending) {
+    return { tone: "normal", title: "결제 결과를 확인하고 있어요", lines: ["하루 안에 자동으로 반영돼요.", ...card], action: null };
+  }
+  if (status === "trialing") return { tone: "normal", title: `${plan} · 무료 체험 중`, lines: [...next, ...card], action: "cancel" };
+  if (status === "active") return { tone: "normal", title: plan, lines: [...next, ...card], action: "cancel" };
+  if (status === "past_due") {
+    return {
+      tone: "alert",
+      title: "결제하지 못했어요",
+      lines: ["카드 한도나 잔액을 확인해 주세요. 하루에 한 번 다시 결제하고, 계속 실패하면 무료 플랜으로 바뀌어요.", ...card],
+      action: "cancel",
+    };
+  }
+  if (status === "canceled" && currentPeriodEnd) {
+    return { tone: "normal", title: "해지했어요", lines: [`${billingDate(currentPeriodEnd)}까지 Pro를 쓸 수 있고, 더 결제되지 않아요.`], action: "resume" };
+  }
+  return null;
+}
+
+/** 해지 확인 문구. */
+export function cancelNotice({ status, currentPeriodEnd }: BillingSummary): string {
+  return status === "past_due" || !currentPeriodEnd
+    ? "해지하면 바로 무료 플랜으로 바뀌고 더 결제되지 않아요."
+    : `해지해도 ${billingDate(currentPeriodEnd)}까지 Pro를 쓸 수 있고, 그 뒤로는 결제되지 않아요.`;
+}
+
+/** 결제 전에 보여 줄 조건. 체험을 이미 썼으면 바로 결제된다는 걸 분명히 적는다. */
+export function checkoutTerms(billing: CheckoutBilling, trial: boolean): { button: string; terms: string } {
+  const price = pricePerPeriodLabel(billing);
+  return trial
+    ? {
+        button: `${TRIAL_DAYS}일 무료 체험 시작`,
+        terms: `카드를 등록해도 지금은 결제되지 않아요. ${TRIAL_DAYS}일 체험이 끝나면 ${price} 자동 결제돼요. 언제든 해지할 수 있어요.`,
+      }
+    : {
+        button: `${price} 결제하기`,
+        terms: `카드를 등록하면 바로 결제되고, 그 뒤로 ${price} 자동 결제돼요. 언제든 해지할 수 있어요.`,
+      };
+}
+
+export const isCardWindowCanceled = (code: string) => code === "USER_CANCEL" || code === "PAY_PROCESS_CANCELED";
+
+/** 카드 등록·결제 실패 안내. 주소에 붙어 온 message 는 누구나 바꿀 수 있어 화면에 쓰지 않는다. */
+export function failureMessage(code: string): string {
+  if (isCardWindowCanceled(code)) return "카드 등록을 취소했어요. 결제되지 않았어요.";
+  switch (code) {
+    case "REJECT_CARD_PAYMENT":
+    case "NOT_ENOUGH_BALANCE":
+    case "EXCEED_MAX_DAILY_PAYMENT_COUNT":
+    case "EXCEED_MAX_PAYMENT_AMOUNT":
+      return "카드 한도나 잔액이 부족해 결제하지 못했어요.";
+    case "INVALID_CARD_EXPIRATION":
+    case "INVALID_CARD_NUMBER":
+    case "INVALID_STOPPED_CARD":
+    case "INVALID_CARD_LOST_OR_STOLEN":
+      return "쓸 수 없는 카드예요. 카드 정보를 확인하거나 다른 카드로 시도해 주세요.";
+    case "NOT_CONFIGURED":
+      return "결제 준비 중이에요. 곧 열릴 예정이에요.";
+    case "CUSTOMER_MISMATCH":
+      return "카드 등록을 시작한 계정과 로그인한 계정이 달라요. 다시 시도해 주세요.";
+    default:
+      return "카드를 등록하지 못했어요. 잠시 후 다시 시도해 주세요.";
+  }
+}

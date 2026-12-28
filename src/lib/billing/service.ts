@@ -7,6 +7,7 @@ import "server-only";
 // 2. 주문번호를 토스 멱등키로 쓴다. 결과를 모르면 pending_order_id 를 남겨 두고 다음 실행에서 같은 주문으로 다시 묻는다.
 // 3. 결과는 pending_order_id 가 그 주문일 때만 반영하고, 반영과 동시에 비운다.
 import type { PlanTier } from "@/data/plan/types";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import {
   afterCancel,
@@ -19,6 +20,7 @@ import {
   planRegistration,
   type BillingStatus,
   type BillingSubscription,
+  type BillingSummary,
   type SubscriptionPatch,
 } from "./cycle";
 import { cardLabelOf, classifyRejection, type TossClient, type TossPayment, type TossResult } from "./toss";
@@ -67,17 +69,6 @@ export interface BillingAccount {
   tier: PlanTier;
 }
 
-/** 화면에 보내는 구독 상태. 빌링키와 고객 키는 빼고 보낸다. */
-export interface BillingSummary {
-  status: BillingStatus;
-  billing: CheckoutBilling | null;
-  cardLabel: string | null;
-  currentPeriodEnd: string | null;
-  nextChargeAt: string | null;
-  amount: number | null;
-  pending: boolean;
-}
-
 export type PrepareResult =
   | { ok: true; customerKey: string; trial: boolean; amount: number; firstChargeAt: string | null }
   | { ok: false; reason: "already_pro" | "already_subscribed" };
@@ -124,6 +115,7 @@ export function summarize(sub: BillingSubscription | null): BillingSummary {
     nextChargeAt: sub?.nextChargeAt ?? null,
     amount: sub?.billing && sub.nextChargeAt ? chargeAmount(sub.billing) : null,
     pending: !!sub?.pendingOrderId,
+    trialAvailable: TRIAL_DAYS > 0 && !sub?.trialUsed,
   };
 }
 

@@ -8,7 +8,7 @@ const RETRY_MS = [2000, 5000, 10000, 20000, 30000];
 export function refreshPlanAfterCheckout(
   client: QueryClient,
   fetchPlan: () => Promise<UserPlan>,
-  onSettled: () => void,
+  onSettled: (confirmed: boolean) => void,
 ) {
   let active = true;
 
@@ -33,7 +33,7 @@ export function refreshPlanAfterCheckout(
     }
     if (active && (confirmed || lastCheck)) {
       stop();
-      onSettled();
+      onSettled(confirmed);
     }
   };
 

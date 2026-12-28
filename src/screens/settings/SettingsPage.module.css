@@ -325,6 +325,11 @@ textarea.setInput {
   background: var(--sunken);
   margin-top: var(--space-3);
 }
+.upgrade {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
 .planCard.pro {
   border-color: var(--ink);
   background: var(--highlight);

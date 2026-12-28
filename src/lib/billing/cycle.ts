@@ -30,6 +30,20 @@ export interface BillingSubscription {
   pendingOrderId: string | null;
 }
 
+/** 화면에 보내는 구독 상태. 빌링키와 고객 키는 빼고 보낸다. */
+export interface BillingSummary {
+  status: BillingStatus;
+  billing: CheckoutBilling | null;
+  cardLabel: string | null;
+  currentPeriodEnd: string | null;
+  nextChargeAt: string | null;
+  amount: number | null;
+  /** 결과를 아직 확인하지 못한 청구가 있다. */
+  pending: boolean;
+  /** 무료 체험을 쓴 적이 없다. false 면 카드를 등록하는 즉시 청구한다. */
+  trialAvailable: boolean;
+}
+
 export type SubscriptionPatch = Partial<Omit<BillingSubscription, "userId" | "customerKey">>;
 
 /** 이 횟수만큼 연달아 청구에 실패하면 만료한다. */

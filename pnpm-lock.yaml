@@ -48,6 +48,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: ^3.23.1
         version: 3.23.1
+      '@tosspayments/tosspayments-sdk':
+        specifier: ^2.11.0
+        version: 2.11.0
       next:
         specifier: 16.2.6
         version: 16.2.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -1199,6 +1202,9 @@ packages:
 
   '@tiptap/starter-kit@3.23.1':
     resolution: {integrity: sha512-CURePHQagBaZIDJrHH3of4Nmi0VYGpZ6yBlkdFxFHBxY9aeG2/h5kn+oHo8GbzkSFsRV+9olzRgDTOULVgs8pQ==}
+
+  '@tosspayments/tosspayments-sdk@2.11.0':
+    resolution: {integrity: sha512-9E258anzEy+aBH/8J+a5+xDv3BSFFBNMzI1NfLlF4m6OXbDTUioN8v61vfqScqwlMRB2iTL9zwZ0l8eP+D6zLA==}
 
   '@types/estree@1.0.9':
     resolution: {integrity: sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==}
@@ -4028,6 +4034,8 @@ snapshots:
       '@tiptap/extension-underline': 3.23.1(@tiptap/core@3.23.1(@tiptap/pm@3.23.1))
       '@tiptap/extensions': 3.23.1(@tiptap/core@3.23.1(@tiptap/pm@3.23.1))(@tiptap/pm@3.23.1)
       '@tiptap/pm': 3.23.1
+
+  '@tosspayments/tosspayments-sdk@2.11.0': {}
 
   '@types/estree@1.0.9': {}
 
