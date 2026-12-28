@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TD
-  A["corepack enable → pnpm install"] --> B{"실제 로그인·저장이<br/>필요한가?"}
+  A["corepack enable → pnpm install"] --> B{{"실제 로그인·저장이<br/>필요한가?"}}
   B -- "아니오" --> C["pnpm dev:demo<br/>시드 데이터, 로그인 없음"]
   B -- "예" --> D[".env 에 개발 Supabase 값 입력"]
   D --> E["pnpm dev"]

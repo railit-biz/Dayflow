@@ -39,11 +39,11 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  A{"NEXT_PUBLIC_APP_ENV<br/>값이 있나?"}
-  A -- "있음" --> B{"production 인가?<br/>(대소문자·공백 무시)"}
+  A{{"NEXT_PUBLIC_APP_ENV<br/>값이 있나?"}}
+  A -- "있음" --> B{{"production 인가?<br/>(대소문자·공백 무시)"}}
   B -- "예" --> P["production"]
   B -- "아니오 (dev, 오타 포함)" --> D["development"]
-  A -- "없음" --> C{"NODE_ENV 가 development?<br/>(로컬 next dev)"}
+  A -- "없음" --> C{{"NODE_ENV 가 development?<br/>(로컬 next dev)"}}
   C -- "예" --> D
   C -- "아니오" --> P
 ```
@@ -79,11 +79,11 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A{"NEXT_PUBLIC_SITE_URL<br/>이 있나?"} -- "예" --> A1["그 값"]
-  A -- "아니오" --> B{"VERCEL_ENV 가<br/>production 인가?"}
+  A{{"NEXT_PUBLIC_SITE_URL<br/>이 있나?"}} -- "예" --> A1["그 값"]
+  A -- "아니오" --> B{{"VERCEL_ENV 가<br/>production 인가?"}}
   B -- "예, 앱 환경이 운영" --> B1["운영 도메인"]
   B -- "예, 앱 환경이 개발<br/>(주소가 있을 때)" --> B2["그 프로젝트의 대표 주소"]
-  B -- "그 밖" --> C{"Vercel 배포<br/>주소가 있나?"}
+  B -- "그 밖" --> C{{"Vercel 배포<br/>주소가 있나?"}}
   C -- "예" --> C1["Preview 주소"]
   C -- "아니오" --> D["운영: 운영 도메인<br/>개발: localhost:3000"]
 ```
@@ -111,12 +111,10 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  F["feature/… · fix/…"] -->|병합| D[develop]
-  D -->|자동 배포| DEV[dev.dayflow.cloud]
-  D -->|확인 후 병합| M[main]
-  M -->|자동 배포| PROD["운영 (dayflow.cloud)"]
-  H["hotfix/… (main 에서)"] -->|병합| M
-  M -.->|핫픽스 후 역병합| D
+  F["feature/… · fix/…"] -- "병합" --> D["develop<br/>개발 서버 자동 배포"]
+  D -- "확인 후 병합" --> M["main<br/>운영 자동 배포"]
+  H["hotfix/…<br/>main 에서 딴다"] -- "병합" --> M
+  M -. "핫픽스 후 역병합" .-> D
 ```
 
 - 기능은 `develop` 에서 따고, `pnpm verify` 통과 후 `develop` 에 병합해 개발 서버에서 확인한 다음 `develop` → `main` 으로 올린다.

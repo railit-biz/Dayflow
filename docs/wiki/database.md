@@ -50,15 +50,14 @@ flowchart LR
 테이블 사이의 FK 는 단순하다.
 
 ```mermaid
-erDiagram
-  AUTH_USERS ||--|| profiles : "id"
-  AUTH_USERS ||--o{ transactions : "user_id (다른 12개 테이블도 같음)"
-  categories ||--o{ transactions : "category_id, set null"
-  categories ||--o{ subscriptions : "category_id, set null"
-  accounts ||--o{ transactions : "account_id, set null"
-  accounts ||--o{ subscriptions : "account_id, set null"
-  categories ||--o{ categories : "parent_id, set null"
+flowchart LR
+  C[("categories<br/>상위 분류는 parent_id")] -- "category_id" --> T["transactions"]
+  C -- "category_id" --> S["subscriptions"]
+  A[("accounts")] -- "account_id" --> T
+  A -- "account_id" --> S
 ```
+
+분류나 계좌를 지우면 거래와 구독은 남고 연결만 `null` 이 된다(`set null`). 상위 분류를 지울 때도 같다.
 
 ## 마이그레이션 목록
 
@@ -121,11 +120,11 @@ erDiagram
 
 ```mermaid
 flowchart TD
-  A["반복 규칙을 만든 순서대로 하나씩"] --> B{"next_month 의 결제일이<br/>오늘까지 지났나?"}
+  A["반복 규칙을 만든 순서대로 하나씩"] --> B{{"next_month 의 결제일이<br/>오늘까지 지났나?"}}
   B -- "아니오" --> Z["next_month 저장 후 다음 규칙"]
-  B -- "예" --> C{"Pro 이거나<br/>앞의 3개 규칙인가?"}
+  B -- "예" --> C{{"Pro 이거나<br/>앞의 3개 규칙인가?"}}
   C -- "아니오" --> N["거래를 만들지 않음"]
-  C -- "예" --> D{"같은 날·종류·금액·이름의<br/>거래가 이미 있나?"}
+  C -- "예" --> D{{"같은 날·종류·금액·이름의<br/>거래가 이미 있나?"}}
   D -- "있음" --> N
   D -- "없음" --> I["거래 추가"]
   N --> M["next_month 를 한 달 넘김"]
@@ -144,7 +143,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  B["브라우저<br/>로그인 사용자"] --> R{"RLS<br/>내 user_id 인가?"}
+  B["브라우저<br/>로그인 사용자"] --> R{{"RLS<br/>내 user_id 인가?"}}
   R -- "예" --> T[("내 행만<br/>읽기·쓰기")]
   R -- "아니오" --> X["행이 보이지 않음"]
   S["서버 webhook<br/>service_role"] -- "RLS 우회" --> P[("profiles.plan<br/>webhook_events")]

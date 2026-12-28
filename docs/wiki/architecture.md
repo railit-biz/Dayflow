@@ -19,17 +19,25 @@
 
 ## 요청 흐름
 
+**① `proxy.ts` 가 먼저 거른다**
+
 ```mermaid
-flowchart TD
-  R["브라우저 요청"] --> P{"proxy.ts"}
+flowchart LR
+  R["브라우저 요청"] --> P{{"proxy.ts"}}
   P -- "/ 이고 로그인됨" --> D["/dashboard 로 이동"]
-  P -- "/dashboard/* 이고 비로그인" --> L["/login?next=..."]
+  P -- "/dashboard 이고 비로그인" --> L["/login 으로 이동"]
   P -- "그 밖" --> A["app/ 라우트"]
-  A --> DL["app/dashboard/layout.tsx"]
-  DL -- "인증 확인 중 · 저장소 준비 중" --> S["LoadingScreen"]
-  DL -- "guest + live 모드" --> L
-  DL -- "768px 이하 또는 forceMobile" --> M["MobileApp (URL 을 읽어 탭 결정)"]
-  DL -- "넓은 화면" --> PC["AppFrame + Sidebar + page.tsx"]
+```
+
+**② 대시보드는 레이아웃이 무엇을 그릴지 정한다**
+
+```mermaid
+flowchart LR
+  A["dashboard/layout.tsx"] --> B{{"상태는?"}}
+  B -- "확인·준비 중" --> S["LoadingScreen"]
+  B -- "guest + live" --> L["/login 으로 이동"]
+  B -- "768px 이하 또는<br/>forceMobile" --> M["MobileApp<br/>URL 로 탭 결정"]
+  B -- "넓은 화면" --> PC["AppFrame + Sidebar<br/>+ page.tsx"]
 ```
 
 <details>
@@ -101,7 +109,7 @@ app/
 
 ```mermaid
 flowchart TD
-  URL["같은 URL<br/>/dashboard/txns"] --> LAY{"dashboard/layout.tsx<br/>768px 이하 또는 forceMobile?"}
+  URL["같은 URL<br/>/dashboard/txns"] --> LAY{{"dashboard/layout.tsx<br/>768px 이하 또는 forceMobile?"}}
   LAY -- "아니오" --> PC["page.tsx → TxnsClient → TxnsPage"]
   LAY -- "예" --> MO["MobileApp → 거래 탭"]
   PC --> MODAL["TxnModal<br/>(useModalStore)"]
@@ -180,7 +188,7 @@ sequenceDiagram
   participant G as Google
   participant C as /auth/callback
   U->>B: Google 로 로그인
-  B->>S: signInWithOAuth(redirectTo = 현재 origin)
+  B->>S: 로그인 요청<br/>(돌아올 주소 = 현재 사이트)
   S->>G: 계정 선택
   G-->>S: 인증 결과
   alt 복귀 주소가 Redirect URLs 에 있음
@@ -192,7 +200,7 @@ sequenceDiagram
       C-->>U: /login?error=사유
     end
   else 없음
-    S-->>U: Site URL 로 이동 (다른 사이트로 튕김)
+    S-->>U: Site URL 로 이동<br/>(다른 사이트로 튕김)
   end
 ```
 
@@ -248,15 +256,15 @@ sequenceDiagram
   participant DB as Supabase
   U->>A: 업그레이드
   A->>API: POST billing
-  API->>LS: 체크아웃 생성 (user_id 포함)
+  API->>LS: 체크아웃 생성<br/>(user_id 포함)
   LS-->>U: 결제 화면
   par 화면 복귀
-    U->>A: /dashboard?upgraded=1
+    U->>A: 대시보드로 복귀
     A->>DB: 플랜을 여러 번 다시 조회
   and 서버 알림
     LS->>W: 서명된 이벤트
-    W->>DB: webhook_events 선점 (중복 차단)
-    W->>DB: profiles.plan = pro
+    W->>DB: 중복 이벤트 차단
+    W->>DB: 플랜을 Pro 로
   end
 ```
 

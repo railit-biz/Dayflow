@@ -38,10 +38,10 @@ node --import tsx --test tests/*.test.ts \
 
 ```mermaid
 flowchart TD
-  A{"무엇을 확인하나?"}
+  A{{"무엇을 확인하나?"}}
   A -- "화면을 눌러 보는 흐름" --> E["e2e/"]
   A -- "운영 빌드의 진입·리다이렉트" --> P["tests/production/"]
-  A -- "함수·훅·라우트" --> B{"server-only 모듈을<br/>직간접으로 import 하나?"}
+  A -- "함수·훅·라우트" --> B{{"server-only 모듈을<br/>직간접으로 import 하나?"}}
   B -- "예" --> S["tests/server/"]
   B -- "아니오" --> U["tests/"]
 ```

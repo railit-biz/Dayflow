@@ -34,13 +34,13 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  A["로그인 뒤 엉뚱한 곳으로 감"] --> B{"로컬인가?"}
-  B -- "예" --> C{"3000 포트인가?"}
+  A["로그인 뒤 엉뚱한 곳으로 감"] --> B{{"로컬인가?"}}
+  B -- "예" --> C{{"3000 포트인가?"}}
   C -- "아니오" --> C1["3000 포트로 다시 띄운다"]
   C -- "예" --> D
-  B -- "아니오" --> D{"Supabase 주소가<br/>이 환경의 것인가?"}
+  B -- "아니오" --> D{{"Supabase 주소가<br/>이 환경의 것인가?"}}
   D -- "아니오" --> D1["환경 변수를 고친다<br/>(배포 환경은 재배포)"]
-  D -- "예" --> E{"Redirect URLs 에<br/>이 도메인이 있나?"}
+  D -- "예" --> E{{"Redirect URLs 에<br/>이 도메인이 있나?"}}
   E -- "아니오" --> E1["Supabase 대시보드에 추가"]
   E -- "예" --> F["서버·Supabase Auth 로그 확인"]
 ```
@@ -141,13 +141,13 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  A{"결제사 화면에서<br/>webhook 응답은?"}
+  A{{"결제사 화면에서<br/>webhook 응답은?"}}
   A -- "기록 없음" --> A1["결제사의 webhook 주소 설정 확인"]
   A -- "401" --> B1["서명 시크릿 불일치"]
   A -- "400" --> B2["본문 형식·이벤트 시각 확인"]
   A -- "503" --> B3["환경 변수 또는 0012 적용 확인"]
   A -- "500" --> B4["profiles 갱신 실패: 서버 로그 확인"]
-  A -- "200" --> C{"응답 본문은?"}
+  A -- "200" --> C{{"응답 본문은?"}}
   C -- "duplicate" --> C1["이미 처리한 이벤트"]
   C -- "ignored" --> C2["test_mode 설정 불일치"]
   C -- "received 만" --> C3["정상 반영, 또는 로그에<br/>no_user · stale · 상품 불일치"]
@@ -187,16 +187,16 @@ flowchart LR
 sequenceDiagram
   actor U as 사용자
   participant M as 탈퇴 창
-  participant F as delete-account 함수
+  participant F as 탈퇴 함수
   participant A as Supabase Auth
   U->>M: 탈퇴 확인
   M->>F: 로그인 토큰과 함께 호출
-  alt 토큰이 없거나 잘못됨
+  alt 토큰 오류
     F-->>M: 401
-  else 서버 키 누락 또는 삭제 실패
+  else 서버 키 누락·삭제 실패
     F-->>M: 500
   else 정상
-    F->>A: deleteUser (기록도 함께 삭제)
+    F->>A: deleteUser<br/>(기록도 함께 삭제)
     F-->>M: 성공
   end
   Note over M: 실패하면 원인 없이 같은 문구만 보인다
