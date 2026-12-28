@@ -69,7 +69,7 @@ Auth(이메일·Google·리다이렉트 URL)와 Vercel 설정은 이 문서에�
 2. `supabase/migrations/` 의 **모든** `.sql` 파일을 **파일명 순서대로**. 목록을 따로 적지 않는다. 적용하는 시점에 폴더에 있는 파일 전부가 대상이다.
 
 - 한 파일이 실패하면 거기서 멈추고 다음 파일로 넘어가지 않는다.
-- 0003·0004·0005·0016 처럼 `if not exists` 없이 테이블·컬럼·정책·함수를 만드는 파일이 있어, 성공한 파일을 다시 실행하면 실패한다. 실패한 파일만 원인을 고쳐 다시 실행한다. 상태가 꼬이면 프로젝트를 새로 만드는 편이 빠르다.
+- 0003·0004·0005·0016·0017·0018 처럼 `if not exists` 없이 테이블·컬럼·정책·함수를 만드는 파일이 있어, 성공한 파일을 다시 실행하면 실패한다. 실패한 파일만 원인을 고쳐 다시 실행한다. 상태가 꼬이면 프로젝트를 새로 만드는 편이 빠르다.
 
 ### 5.1 SQL Editor
 
@@ -107,7 +107,7 @@ unset PGPASSWORD
 psql "$DB_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --file=supabase/checks/release.sql
 ```
 
-- 기대 결과: 행 수가 `supabase/checks/README.md` 에 적힌 값(작성 시점 13행)과 같고, 모든 행의 `structural_check` 가 `expected structure` 다.
+- 기대 결과: 행 수가 `supabase/checks/README.md` 에 적힌 값(테이블마다 한 행)과 같고, 모든 행의 `structural_check` 가 `expected structure` 다.
 - 새 프로젝트에서 `check signup trigger` 가 나오면 `0000_base.sql` 의 마지막 단계(`on_auth_user_created`)가 적용되지 않았거나, `handle_new_user()` 를 부르는 트리거가 둘 이상이다(이때는 가입이 모두 실패한다).
 - `details` 열의 정책 식이 `(select auth.uid())` 형태인지도 본다(0006).
 
@@ -137,13 +137,13 @@ supabase functions deploy delete-account --project-ref <new-project-ref>
 
 | 항목 | 상태 | 근거 |
 | --- | --- | --- |
-| 확장 | 추가로 설치할 것 없음. `gen_random_uuid()` 는 PostgreSQL 13 이상의 기본 함수이고, 그 밖에 확장을 쓰는 문이 없다 | 작성 시점 마이그레이션(0003 ~ 0016) |
+| 확장 | 추가로 설치할 것 없음. `gen_random_uuid()` 는 PostgreSQL 13 이상의 기본 함수이고, 그 밖에 확장을 쓰는 문이 없다 | 작성 시점 마이그레이션(0003 ~ 0018) |
 | Storage 버킷 | 필요 없음. 앱 코드에 `storage.from` 사용이 없다 | `src/`, `app/` |
 | Realtime | 필요 없음. 구독 코드가 없다 | `src/data/store.ts` 주석뿐 |
 | RPC | `post_due_ledger_rules()` 하나. 0016 이 만든다 | `src/data/LedgerProvider.tsx` |
 | 예약 작업 | 필요 없음. `webhook_events` 90일 정리 쿼리는 운영에도 스케줄이 없다 | 0012 주석 |
 | 역할·함수 | `anon`·`authenticated`·`service_role` 역할과 `auth.uid()` 는 Supabase 가 만든다. 0013·0016 이 역할 이름을 직접 쓴다 | 0013, 0016 |
-| 기본 권한 | public 스키마에 새로 만든 테이블·함수에 세 역할 권한을 주는 Supabase 기본 권한에 기댄다. 0016 만 `ledger_rules` 권한을 직접 revoke/grant 한다. 프로젝트를 만들 때 Data API 를 켜고 public 스키마를 노출하는 기본 설정을 유지한다. 기본 권한이 없으면 API 요청이 `permission denied` 로 실패한다 | 작성 시점 마이그레이션 중 0016 외에는 grant 문이 없다 |
+| 기본 권한 | public 스키마에 새로 만든 테이블·함수에 세 역할 권한을 주는 Supabase 기본 권한에 기댄다. 0016~0018 은 `ledger_rules`·`category_rules`·`savings_goals` 권한을 직접 revoke/grant 한다. 프로젝트를 만들 때 Data API 를 켜고 public 스키마를 노출하는 기본 설정을 유지한다. 기본 권한이 없으면 API 요청이 `permission denied` 로 실패한다 | 작성 시점 마이그레이션 중 0016~0018 외에는 grant 문이 없다 |
 
 ## 9. 이후 마이그레이션
 

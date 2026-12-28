@@ -151,9 +151,9 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## 도메인 ↔ DB 스키마
 
-- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0016). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
+- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0018). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
 - `supabase/bootstrap/` — 빈 Supabase 프로젝트(개발 환경 등)용. `0000_base.sql`(0003 이전 객체 재구성) → migrations 전부 순서대로. 운영에는 실행하지 않는다. 절차는 `supabase/bootstrap/README.md`.
-- `src/data/source/db.types.ts` 는 0016 까지 반영돼 있다. 스키마를 바꾸면 같은 커밋에서 함께 고친다(`supabase gen types` 로 다시 만들 수 있다).
+- `src/data/source/db.types.ts` 는 0018 까지 반영돼 있다. 스키마를 바꾸면 같은 커밋에서 함께 고친다(`supabase gen types` 로 다시 만들 수 있다).
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
 - `docs/supabase-plan.md` — 테이블 DDL, RLS, 트리거.
 - `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 검증 체크리스트.
