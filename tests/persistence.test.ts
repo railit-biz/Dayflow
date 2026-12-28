@@ -55,8 +55,17 @@ function createPersistenceFixture(
             }
           : row;
 
+        // 실제 서버처럼 요청한 열만 돌려준다. 괄호 안의 쉼표는 조인 열이라 나누지 않는다.
+        const columns = (url.searchParams.get("select") ?? "*").split(/,(?![^(]*\))/)
+          .map((column) => column.trim().replace(/\(.*/, ""));
+        const project = (row: Record<string, unknown>) => columns.includes("*") ? row
+          : Object.fromEntries(columns.map((column) => [column, row[column] ?? null]));
+
         switch (request.method) {
           case "GET": {
+            if (table === "transactions" && !hasCounterpartyColumn && columns.includes("counterparty")) {
+              return Response.json({ code: "42703", message: "column transactions.counterparty does not exist" }, { status: 400 });
+            }
             assert.equal(url.searchParams.get("user_id"), `eq.${sessionUser}`);
             if (table === "categories" && url.searchParams.has("name")) {
               const match = rows.find((row) => selected(row) &&
@@ -68,7 +77,7 @@ function createPersistenceFixture(
             const all = rows.filter(selected);
             const offset = Number(url.searchParams.get("offset"));
             if (offset === failOffset) return Response.json({ message: "page failed" }, { status: 400 });
-            const page = all.slice(offset, offset + pageSize).map(join);
+            const page = all.slice(offset, offset + pageSize).map(join).map(project);
             await beforeResponse?.(table, request.method);
             const count = request.headers.get("prefer")?.includes("count=exact") ? all.length : "*";
             return Response.json(page, {
@@ -189,6 +198,21 @@ test("transaction counterparty survives re-login and unrelated edits and can be 
   await actions.upsert({ ...stored, counterparty: "  " });
   assert.equal(tables.transactions[0].counterparty, null);
   assert.equal((await reload(userId)).transactions.store.getSnapshot()[0].counterparty, undefined);
+});
+
+test("editing older transactions after a reload keeps their counterparty", async () => {
+  const { tables, signIn, reload } = createPersistenceFixture();
+  const userId = randomUUID();
+  const { transactions } = await signIn(userId);
+  await transactions.upsert({ ...importedTxn(1), counterparty: "거래처 A" });
+  await transactions.upsert({ ...importedTxn(2), counterparty: "거래처 B" });
+
+  const current = (await reload(userId)).transactions;
+  // 거래 폼(useTxnForm)은 상대가 없으면 빈 문자열을 보낸다.
+  for (const txn of current.store.getSnapshot()) {
+    await current.upsert({ ...txn, counterparty: txn.counterparty ?? "", label: "수정된 거래" });
+  }
+  assert.deepEqual(tables.transactions.map((row) => row.counterparty), ["거래처 A", "거래처 B"]);
 });
 
 test("empty counterparty can be saved and imported before the migration", async () => {

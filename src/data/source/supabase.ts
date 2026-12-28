@@ -170,7 +170,8 @@ export async function createSupabaseSource(
       assertActive();
       const query = client
         .from("transactions")
-        .select("id, occurred_at, kind, amount, description, memo, categories(name, color), accounts(name)", { count: "exact" })
+        // 열을 골라 읽지 않는다. 빠진 열은 폼에 빈 값으로 보이고, 저장할 때 기존 값을 지운다.
+        .select("*, categories(name, color), accounts(name)", { count: "exact" })
         .eq("user_id", userId)
         .order("occurred_at", { ascending: false })
         .order("id");
