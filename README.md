@@ -142,13 +142,16 @@ Playwright가 `127.0.0.1:3210`에 Next 개발 서버를 실행한다. 같은 작
 
 ## 환경 변수
 
-실제 연동은 `.env.example`을 `.env`로 복사하고 두 키를 채운 뒤 `pnpm dev`로 실행한다. 기존 `.env`가 있으면 필요한 값만 수정한다. 키 없이 일반 개발 서버를 실행하면 로컬 모의 로그인을 거쳐 빈 임시 저장소를 사용한다. Supabase가 설정된 상태에서 초기화에 실패하면 입력을 차단하고 재시도 화면을 표시한다.
+실제 연동은 `.env.example`을 `.env`로 복사하고 **개발** Supabase 프로젝트의 두 키를 채운 뒤 `pnpm dev`로 실행한다. 운영 키는 로컬에 두지 않는다. 기존 `.env`가 있으면 필요한 값만 수정한다. 키 없이 일반 개발 서버를 실행하면 로컬 모의 로그인을 거쳐 빈 임시 저장소를 사용한다. Supabase가 설정된 상태에서 초기화에 실패하면 입력을 차단하고 재시도 화면을 표시한다.
 
 `pnpm verify`의 빌드 단계는 Google Fonts에 접속한다. 오프라인에서도 `pnpm typecheck`, `pnpm lint`, `pnpm test`는 설치된 의존성만으로 실행할 수 있다.
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
+# 앱 환경 production | development. 로컬과 운영은 비워 둔다(로컬 next dev 는 자동으로 development).
+# 개발 서버 Vercel 프로젝트에만 development 를 넣는다.
+NEXT_PUBLIC_APP_ENV=
 ```
 
 비밀번호 재설정에는 서버 전용 `DAYFLOW_PASSWORD_RECOVERY_SECRET`을 설정한다. `openssl rand -hex 32` 등으로 생성한 값을 같은 배포 환경의 인스턴스에 동일하게 넣는다. 비워 두면 기존 `SUPABASE_SERVICE_ROLE_KEY`를 사용한다. 두 값 모두 없으면 복구가 비활성화된다. 로컬과 운영은 별도 키를 사용하고 브라우저에 키를 노출하지 않는다. 이 변경을 배포하기 전에 발송한 PKCE 복구 메일은 다시 요청해야 한다. 복구 화면 진입 후 10분 안에 새 비밀번호를 저장한다.
@@ -182,7 +185,7 @@ LEMONSQUEEZY_VARIANT_ID_YEARLY=
 
 - **샘플링**: dev 트레이스 100% / prod 10%. Session Replay 미포함.
 - **PII**: `sendDefaultPii: false`. 로그인 사용자 `id`/`email` 만 명시적으로 컨텍스트에 부착.
-- **environment 태그**: Vercel `VERCEL_ENV`(preview/production) 우선, 로컬은 `NODE_ENV`.
+- **environment 태그**: `NEXT_PUBLIC_APP_ENV` 우선, 다음은 Vercel `VERCEL_ENV`(preview/production), 로컬은 `NODE_ENV`.
 
 ### 개인 구독 결제 기준일
 
@@ -279,6 +282,7 @@ src/
 ├ lib/                날짜·금액·인증·결제 helper, supabase 클라이언트
 └ styles/             글로벌 CSS (토큰 · 셸 · 랜딩)
 supabase/migrations/  SQL 마이그레이션 (원격 적용은 수동)
+supabase/bootstrap/   빈 Supabase 프로젝트용 0003 이전 기본 스키마
 docs/                 UI 스펙 · 스키마 · 수익화 기획 문서
 ```
 
@@ -319,12 +323,26 @@ PR 또는 Actions → Verify → Run workflow에서 운영 빌드와 데모 브�
 )
 ```
 
-Vercel 에 연결돼 있다 (`framework: nextjs`, region `icn1`). **`main` 푸시가 운영 배포**(https://www.dayflow.cloud), 그 외 브랜치는 Preview 배포다. Preview 주소는 Vercel 로그인이 있어야 열린다.
-Vercel 프로젝트 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 키를 설정해야 한다.
+같은 저장소에 Vercel 프로젝트 두 개가 연결돼 있다 (`framework: nextjs`, region `icn1`). **`main` 푸시가 운영 배포**(https://www.dayflow.cloud), **`develop` 푸시가 개발 서버 배포**(https://dev.dayflow.cloud), 그 외 브랜치는 Preview 배포다. Preview 주소는 Vercel 로그인이 있어야 열린다.
+Vercel 프로젝트마다 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 키를 설정해야 한다. 프로젝트별 값은 [운영 · 개발 환경 런북](./docs/dev-environment.md#26-환경-변수)에 있다.
+
+### 운영 · 개발 환경
+
+| | 운영 | 개발 |
+| --- | --- | --- |
+| 브랜치 | `main` | `develop` |
+| 주소 | https://www.dayflow.cloud | https://dev.dayflow.cloud |
+| Supabase | 운영 프로젝트 | 개발 프로젝트 (로컬 `.env` 도 여기) |
+| `NEXT_PUBLIC_APP_ENV` | 비움 | `development` |
+
+- 흐름: `feature/sangheon/<기능>` → `develop`(개발 서버 확인) → `main`(운영). 핫픽스는 `main` 에서 `hotfix/sangheon/<이름>` 을 따서 `main` 에 반영한 뒤 `main` 을 `develop` 에 병합한다.
+- 스키마 변경은 개발 Supabase 에 먼저 적용하고, `main` 배포 전에 운영에 적용한다.
+- 개발 서버도 `VERCEL_ENV` 가 `production` 이라 운영·개발 구분은 `NEXT_PUBLIC_APP_ENV` 로 한다. 개발 환경은 검색엔진을 막고 탭 제목에 `[개발]` 을 붙인다.
+- 처음 설정(Supabase 프로젝트·Auth·Google·Vercel·DNS·환경 변수)과 상세 절차는 [운영 · 개발 환경 런북](./docs/dev-environment.md)을 따른다.
 
 ### 운영 전 Supabase 설정
 
-코드만으로는 끝나지 않는 항목이다. Supabase 대시보드에서 직접 맞춘다.
+코드만으로는 끝나지 않는 항목이다. Supabase 대시보드에서 직접 맞춘다. 운영 프로젝트 기준이며, 개발 프로젝트는 [운영 · 개발 환경 런북](./docs/dev-environment.md)을 따른다.
 
 - **Auth → URL Configuration**: Site URL 을 `https://www.dayflow.cloud` 로. Redirect URLs 에 `https://www.dayflow.cloud/**`, 로컬 개발 주소(`http://localhost:3000/**`), Preview 주소 패턴을 추가. Google 로그인 후 `https://www.dayflow.cloud/auth/callback`과 `?next=…`가 붙은 복귀 주소가 허용되는지 확인한다. [허용되지 않은 주소](https://supabase.com/docs/guides/auth/redirect-urls)는 사이트 루트로 돌아올 수 있다. 이때 프록시가 랜딩을 렌더링하기 전에 인증 코드를 콜백으로 전달한다. 원래 경로가 누락되면 대시보드로 이동한다.
 - **Auth → SMTP**: 기본 메일러는 프로젝트 전체에 시간당 몇 통만 보낸다. 가입 확인·비밀번호 재설정 메일을 쓰려면 SMTP 를 연결한다.
@@ -335,6 +353,7 @@ Vercel 프로젝트 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 키를 
 
 작업 규칙은 [`CLAUDE.md`](./CLAUDE.md), 상세는 `docs/` 참고:
 
+- [운영 · 개발 환경 런북](./docs/dev-environment.md) — 개발 서버 최초 설정, 환경 변수, 브랜치·스키마 흐름
 - `docs/redesign-2026-12.md` — UI 스펙(토큰 · 공용 컴포넌트 · 화면별 규칙 · 진행 상황)
 - [프론트엔드 구조와 UI 품질 점검](./docs/frontend-ui-audit.md) — 화면별 변경, 초기 리소스 비교, 공개 전 확인 항목
 - `docs/supabase-plan.md` / `docs/schema-alignment.md` — DB 스키마 · 도메인 매핑

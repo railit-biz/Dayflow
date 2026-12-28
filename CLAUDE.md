@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack snapshot (2026-12-15)
 
-**Next.js 16 (App Router, Turbopack 기본) + React 19 + TypeScript + Supabase (`@supabase/ssr`) + TanStack Query + Zustand + Tailwind v3 (preflight off) + CSS Modules.** 메모 에디터는 TipTap(+tiptap-markdown), tools 페이지는 react-easy-crop / pdf-lib. 결제는 LemonSqueezy(Toss 는 webhook 수신 stub 만). 배포는 Vercel (`vercel.json`, region icn1) — `main` 푸시가 운영 배포, 그 외 브랜치는 Preview. 운영 도메인은 `https://www.dayflow.cloud`.
+**Next.js 16 (App Router, Turbopack 기본) + React 19 + TypeScript + Supabase (`@supabase/ssr`) + TanStack Query + Zustand + Tailwind v3 (preflight off) + CSS Modules.** 메모 에디터는 TipTap(+tiptap-markdown), tools 페이지는 react-easy-crop / pdf-lib. 결제는 LemonSqueezy(Toss 는 webhook 수신 stub 만). 배포는 같은 저장소에 연결한 Vercel 프로젝트 두 개 (`vercel.json`, region icn1) — `main` 푸시가 운영 배포(`https://www.dayflow.cloud`), `develop` 푸시가 개발 서버 배포(`https://dev.dayflow.cloud`), 그 외 브랜치는 Preview. Supabase 도 운영·개발 프로젝트가 따로다. 설정·흐름은 **`docs/dev-environment.md`**.
 
 UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌트·화면별 규칙은 **`docs/redesign-2026-12.md` 가 단일 스펙**이다.
 
@@ -31,8 +31,13 @@ Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
 
 - 필수: `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`. (`VITE_SUPABASE_*` 는 레거시 fallback.)
 - 결제: `LEMONSQUEEZY_API_KEY` / `_STORE_ID` / `_VARIANT_ID` / `_VARIANT_ID_YEARLY` / `_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (webhook 이 plan 갱신에 사용, 클라 노출 금지). 비우면 `/api/checkout` 은 501.
-- 선택: `NEXT_PUBLIC_SITE_URL` (기본 `https://www.dayflow.cloud`), `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `TOSS_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_VERSION`.
+- 선택: `NEXT_PUBLIC_SITE_URL` (비우면 운영 Production 배포는 `https://www.dayflow.cloud`, 개발 환경은 Vercel 배포 URL → `http://localhost:3000`. `src/lib/site-url.ts`), `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `TOSS_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_VERSION`.
+- `NEXT_PUBLIC_APP_ENV` — `production | development`. 개발 Vercel 프로젝트(Production·Preview)에만 `development`, 운영 프로젝트와 로컬은 비운다(로컬 `next dev` 는 자동 `development`). 개발 서버도 `develop` 이 그 프로젝트의 Production 브랜치라 **`VERCEL_ENV` 가 `production` 이다 — 운영·개발 분기에 `VERCEL_ENV` 를 쓰지 말고 `src/lib/app-env.ts` 의 `isProductionAppEnv()` 를 쓴다.** development 면 robots·sitemap 차단 + noindex, 탭 제목 `[개발] `, Sentry environment `development`. 빌드 시 고정되므로 바꾸면 재배포.
 - `NEXT_PUBLIC_SHOW_TWEAKS=1` — production 빌드에서도 Tweaks 패널(데모 데이터 전환)을 띄운다. QA·미리보기 빌드용.
+
+로컬 `.env` 는 **개발** Supabase 프로젝트 값을 쓴다(개발 프로젝트를 만들기 전까지는 운영 값이 들어 있으니 쓰기 작업에 주의). dev 서버는 3000 포트로만 — 다른 포트는 Redirect URLs 에 없어 로그인 후 Site URL 로 튕긴다.
+
+브랜치 흐름: `feature/…` → `develop`(dev.dayflow.cloud 확인) → `main`(운영). 핫픽스는 `main` 에서 `hotfix/sangheon/<이름>` → `main` → `main` 을 `develop` 에 병합.
 
 시드 데이터로 화면을 확인할 때는 `pnpm dev:demo`를 쓴다. 일반 `pnpm dev`에서 Supabase 키가 비어 있으면 모의 로그인 후 빈 임시 저장소를 사용한다. 실 연동 중 초기화가 실패하면 재시도 화면을 표시한다.
 
@@ -146,8 +151,9 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## 도메인 ↔ DB 스키마
 
-- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0013). 원격 적용은 수동(Supabase CLI 또는 SQL Editor).
-- `src/data/source/db.types.ts` 는 0009·0011·0012 의 컬럼/테이블이 빠져 있다. 스키마를 건드릴 때 `supabase gen types` 로 다시 만든다.
+- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0018). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
+- `supabase/bootstrap/` — 빈 Supabase 프로젝트(개발 환경 등)용. `0000_base.sql`(0003 이전 객체 재구성) → migrations 전부 순서대로. 운영에는 실행하지 않는다. 절차는 `supabase/bootstrap/README.md`.
+- `src/data/source/db.types.ts` 는 0018 까지 반영돼 있다. 스키마를 바꾸면 같은 커밋에서 함께 고친다(`supabase gen types` 로 다시 만들 수 있다).
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
 - `docs/supabase-plan.md` — 테이블 DDL, RLS, 트리거.
 - `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 검증 체크리스트.

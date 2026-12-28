@@ -1,8 +1,11 @@
 import type { MetadataRoute } from "next";
+import { isProductionAppEnv } from "@/lib/app-env";
 import { getSiteUrl } from "@/lib/site-url";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  // 개발 서버는 검색엔진에 알릴 주소가 없다 (robots 에서도 전부 막는다).
+  if (!isProductionAppEnv()) return [];
   const base = getSiteUrl();
   const now = new Date();
   return [
