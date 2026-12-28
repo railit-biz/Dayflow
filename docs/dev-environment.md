@@ -29,7 +29,7 @@ Dayflow 는 운영과 개발 두 환경을 둔다. 같은 GitHub 저장소에 Ve
 
 개발 Vercel 프로젝트에서도 `VERCEL_ENV` 는 `production` 이다. 그래서 코드는 `VERCEL_ENV` 로 운영과 개발을 가르지 않는다. `src/lib/app-env.ts` 가 다음 순서로 정한다.
 
-1. `NEXT_PUBLIC_APP_ENV` 가 `production` 또는 `development` 면 그 값. 그 밖의 값(오타 포함)은 비운 것과 같다.
+1. `NEXT_PUBLIC_APP_ENV` 가 비어 있지 않으면, 앞뒤 공백을 지우고 대소문자를 무시해 `production` 이면 운영, **그 밖의 값(`dev`, 오타 포함)은 모두 개발**이다. 애매하면 운영이 아닌 쪽으로 정해 개발 서버가 검색에 노출되지 않게 한다. 그래서 운영 프로젝트에는 아무 값도 넣지 않는다.
 2. `NODE_ENV=development`(로컬 `next dev`)면 `development`.
 3. 나머지는 `production`.
 
@@ -38,7 +38,7 @@ Dayflow 는 운영과 개발 두 환경을 둔다. 같은 GitHub 저장소에 Ve
 - `app/robots.ts` 가 모든 경로를 막고, `app/sitemap.ts` 는 빈 목록을 낸다. `app/layout.tsx` 가 `robots: { index: false, follow: false }` 메타를 넣는다.
 - 탭 제목 앞에 `[개발] ` 이 붙는다(루트 `title.default`·`title.template`).
 - Sentry `environment` 태그가 `development` 다(`sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation-client.ts`).
-- `getSiteUrl()`(`src/lib/site-url.ts`)이 운영 도메인을 돌려주지 않는다. `NEXT_PUBLIC_SITE_URL` → Vercel 배포 URL → `http://localhost:3000` 순서다.
+- `getSiteUrl()`(`src/lib/site-url.ts`)이 운영 도메인을 돌려주지 않는다. `NEXT_PUBLIC_SITE_URL` → (프로덕션 배포면) Vercel 이 알려 주는 프로젝트 프로덕션 도메인 `VERCEL_PROJECT_PRODUCTION_URL` → Vercel 배포 URL → `http://localhost:3000` 순서다.
 
 주의:
 
