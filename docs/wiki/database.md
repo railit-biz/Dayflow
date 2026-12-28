@@ -6,9 +6,9 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 
 ## 한눈에
 
-- 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0016` (현재 최신 `supabase/migrations/0016_ledger_rules.sql`).
+- 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0018` (현재 최신 `supabase/migrations/0018_savings_goals.sql`).
 - `0003` 이전 기본 객체(`profiles`, `set_updated_at()`, 첫 `handle_new_user()`, 가입 트리거)는 **저장소 밖에서 만들어졌다**(`0001`·`0002` 라는 파일은 git 이력에도 없다). `supabase/bootstrap/0000_base.sql` 이 이를 재구성한 판이다(운영에는 실행하지 않는다). 근거와 추정 항목은 [supabase/bootstrap/README.md](../../supabase/bootstrap/README.md) 3·10절.
-- public 테이블 13개. `webhook_events` 를 뺀 12개는 사용자 소유 행이고 RLS 로 본인 행만 보인다.
+- public 테이블 15개. `webhook_events` 를 뺀 14개는 사용자 소유 행이고 RLS 로 본인 행만 보인다.
 - 원격 적용은 수동이다(SQL Editor 또는 `psql`). 개발 프로젝트 → 운영 프로젝트 순서([environments.md](environments.md#스키마-변경-반영-순서)).
 - 타입 스냅샷은 `src/data/source/db.types.ts`. 마이그레이션과 같은 커밋에서 손으로 맞춘다.
 
@@ -31,13 +31,15 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 | `calendar_events` | `0004` (`0010` cat·place·alarm) | 일정 | `title`, `description`, `starts_at`, `ends_at`, `all_day`, `color`, `recurrence_rule`, `cat`, `place`, `alarm`(분) | `user_id` | 기본 4정책 |
 | `webhook_events` | `0012` | 결제 webhook 멱등 키 | PK `(provider, event_id)`, `provider` (`lemonsqueezy`\|`toss`), `event_type`, `received_at` | 없음 | RLS 켜고 정책 없음 → service_role 전용 |
 | `ledger_rules` | `0016` | 반복 거래(`in`·`out`)와 분류별 예산(`budget`) 규칙 | `kind`, `label`, `category`(분류 이름 text, FK 아님), `amount` bigint, `billing_day` 1~31, `next_month`(매월 1일) | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant + `ledger_owner` 1정책 + 수량 트리거 |
+| `category_rules` | `0017` | 상대방·거래명별 자동 분류 규칙 | `kind` (`in`\|`out`), `party`(소문자·공백 정리, 마스킹 문자 금지, 1~80자), `category`(분류 이름 text). `unique (user_id, kind, party)` | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert(kind, party, category)`, `update(category)`) + `category_rules_owner` 1정책 + 수량 트리거 |
+| `savings_goals` | `0018` | 저축 목표 | `name` 1~60자, `target`·`saved` bigint, `deadline` date | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert`·`update` 는 `name, target, saved, deadline`) + `savings_goals_owner` 1정책 + 수량 트리거 |
 
 FK 관계는 단순하다.
 
 ```mermaid
 erDiagram
   AUTH_USERS ||--|| profiles : "id"
-  AUTH_USERS ||--o{ transactions : "user_id (다른 10개 테이블도 같음)"
+  AUTH_USERS ||--o{ transactions : "user_id (다른 12개 테이블도 같음)"
   categories ||--o{ transactions : "category_id, set null"
   categories ||--o{ subscriptions : "category_id, set null"
   accounts ||--o{ transactions : "account_id, set null"
@@ -65,6 +67,8 @@ erDiagram
 | `0014_transaction_counterparty.sql` | `transactions.counterparty` text 추가 | 가능 |
 | `0015_sticky_plan_limits.sql` | `check_sticky_plan_limit()` + `sticky_notes_check_plan_limit` 트리거 | 가능 |
 | `0016_ledger_rules.sql` | `ledger_rules` 생성·권한·정책, `check_ledger_quota()` + `ledger_limit` 트리거, RPC `post_due_ledger_rules()` | 불가 |
+| `0017_category_rules.sql` | `category_rules` 생성·권한·정책, `check_category_rule_limit()` + `category_rule_limit` 트리거 | 불가 |
+| `0018_savings_goals.sql` | `savings_goals` 생성·인덱스·권한·정책, `check_savings_limit()` + `savings_limit` 트리거 | 불가 |
 
 "불가" 파일은 `if not exists` 없이 객체를 만들어 두 번 실행하면 실패한다(bootstrap README 5절).
 
@@ -77,6 +81,8 @@ erDiagram
 | `protect_profile_plan()` | `0013` | invoker, `search_path = ''` | `current_user` 가 `authenticated`·`anon` 이면 insert 는 `plan='free'`, update 는 기존 값으로 **조용히 되돌린다**. service_role·DB 소유자는 통과 |
 | `check_sticky_plan_limit()` | `0015` | invoker, `search_path = ''` | 사용자별 advisory lock 후 스티커 수가 무료 3 / Pro 12 를 넘으면 `23514` 오류 |
 | `check_ledger_quota()` | `0016` | invoker, `search_path = ''` | 무료 사용자는 예산 3개, 반복 거래(`in`·`out` 합산) 3개까지. 넘으면 `23514` |
+| `check_category_rule_limit()` | `0017` | invoker, `search_path = ''` | 무료 사용자는 자동 분류 5개까지. 넘으면 `23514` |
+| `check_savings_limit()` | `0018` | invoker, `search_path = ''` | 무료 사용자는 저축 목표 1개까지. 넘으면 `23514` |
 | `post_due_ledger_rules()` | `0016` | invoker, `search_path = ''` | **RPC.** 아래 참고 |
 
 | 트리거 | 테이블 | 시점 | 함수 |
@@ -86,13 +92,15 @@ erDiagram
 | `profiles_protect_plan` | `profiles` | before insert or update | `protect_profile_plan()` |
 | `sticky_notes_check_plan_limit` | `sticky_notes` | after insert | `check_sticky_plan_limit()` |
 | `ledger_limit` | `ledger_rules` | after insert | `check_ledger_quota()` |
+| `category_rule_limit` | `category_rules` | after insert | `check_category_rule_limit()` |
+| `savings_limit` | `savings_goals` | after insert | `check_savings_limit()` |
 
 알아 둘 점:
 
 - **가입 트리거는 정확히 하나여야 한다.** `handle_new_user()` 를 부르는 트리거가 둘이면 `profiles` insert 가 두 번 돌아 PK 에 걸리고 모든 가입이 실패한다. 운영 트리거 이름은 확인할 수 없어 `supabase/checks/release.sql` 은 이름이 아니라 부르는 함수로 센다.
 - `handle_new_user()` 가 definer 라 `protect_profile_plan()` 을 통과한다. 새 프로필은 컬럼 기본값으로 `plan='free'` 다.
 - `plan`·`plan_updated_at` 은 결제 webhook 만 바꾼다(`src/lib/payments/plan-sync.ts` 가 service role 로 update). 클라가 이 컬럼을 보내도 오류 없이 무시된다.
-- 수량 트리거는 **after insert** 라 `upsert` 로 기존 행을 고칠 때는 돌지 않는다. 한도를 바꾸면 클라 상수도 함께 고친다: 스티커 `src/data/plan/sticky-limit.ts` 의 `STICKY_LIMIT`, 거래 규칙 `src/lib/ledger-rules.ts` 의 `FREE_RULES`.
+- 수량 트리거는 **after insert** 라 `upsert` 로 기존 행을 고칠 때는 돌지 않는다. 한도를 바꾸면 클라 상수도 함께 고친다: 스티커 `src/data/plan/sticky-limit.ts` 의 `STICKY_LIMIT`, 거래 규칙 `src/lib/ledger-rules.ts` 의 `FREE_RULES`, 자동 분류 `src/lib/ledger-automation.ts` 의 `FREE_CATEGORIES`. 저축 목표 1개는 상수 없이 `src/screens/txns/SavingsPanel.tsx` 의 `goals.length > 0` 비교로 막는다.
 
 ### `post_due_ledger_rules()`
 
@@ -117,10 +125,10 @@ erDiagram
 규칙:
 
 - 정책 식은 항상 `(select auth.uid())` 로 감싼다. 그냥 `auth.uid()` 는 행마다 다시 평가돼 Supabase advisor `auth_rls_initplan` 경고가 난다(`0006` 이 전부 고친 이유).
-- 새 함수는 `set search_path = ''` 와 security invoker 를 기본으로 하고, 테이블 이름은 `public.` 으로 적는다(`0013`·`0015`·`0016`). definer 는 `handle_new_user()` 처럼 꼭 필요할 때만 쓴다.
+- 새 함수는 `set search_path = ''` 와 security invoker 를 기본으로 하고, 테이블 이름은 `public.` 으로 적는다(`0013`·`0015`~`0018`). definer 는 `handle_new_user()` 처럼 꼭 필요할 때만 쓴다.
 - service_role 전용 테이블은 RLS 를 켜고 정책을 만들지 않는다. 서버 코드는 `src/lib/supabase/admin.ts` 의 `getAdminClient()` 로만 접근한다.
-- `0016` 을 뺀 마이그레이션은 grant 문이 없다. public 스키마의 Supabase 기본 권한에 기댄다(bootstrap README 8절).
-- 클라가 소유자나 서버 관리 컬럼을 바꾸지 못하게 해야 하면 `ledger_rules` 방식(`user_id default auth.uid()` + 컬럼 단위 grant)을 참고한다. 이 경우 클라는 `user_id` 를 보내지 않는다.
+- `0016`~`0018` 을 뺀 마이그레이션은 grant 문이 없다. public 스키마의 Supabase 기본 권한에 기댄다(bootstrap README 8절).
+- 클라가 소유자나 서버 관리 컬럼을 바꾸지 못하게 해야 하면 `ledger_rules` 방식(`user_id default auth.uid()` + 컬럼 단위 grant)을 참고한다(`category_rules`·`savings_goals` 도 같은 방식). 이 경우 클라는 `user_id` 를 보내지 않는다.
 
 ## 앱이 행을 다루는 방법
 
@@ -145,7 +153,7 @@ DataSource (mock | supabase) → Repository.store → useXxx() → 컴포넌트
 | `src/data/source/db.types.ts` | `Database` 타입과 `Tables<>` / `TablesInsert<>` / `TablesUpdate<>` |
 
 - `notes`·`sticky_notes`·`checklist_items`·`pinned_info`·`calendar_events` 는 공용 `makeRepo()` 를 쓴다. `transactions`·`subscriptions` 는 분류 FK 를 풀어야 해서 따로 구현했다. `daily_logs` 는 도메인 id 가 날짜라 `onConflict: "user_id,date"` 로 upsert 한다.
-- DataSource 를 거치지 않는 테이블: `profiles`(클라 `src/data/source/preferences-remote.ts`, `src/data/plan/useUserPlan.ts`, `src/data/auth.ts` / 서버 `app/api/checkout/route.ts`, `src/lib/payments/plan-sync.ts`), `ledger_rules`와 RPC(`src/data/LedgerProvider.tsx`), `webhook_events`(`src/lib/webhooks/dedup.ts`).
+- DataSource 를 거치지 않는 테이블: `profiles`(클라 `src/data/source/preferences-remote.ts`, `src/data/plan/useUserPlan.ts`, `src/data/auth.ts` / 서버 `app/api/checkout/route.ts`, `src/lib/payments/plan-sync.ts`), `ledger_rules`와 RPC(`src/data/LedgerProvider.tsx`), `category_rules`(`src/data/useCategoryRules.ts`), `savings_goals`(`src/data/useSavingsGoals.ts`), `webhook_events`(`src/lib/webhooks/dedup.ts`). 규칙·목표 계열은 데모 모드에서 Supabase 대신 메모리(`WeakMap`)에 둔다.
 - 새 행은 `id` 를 보내지 않는다. 테이블 기본값 `gen_random_uuid()` 가 정한다. 매퍼는 문자열 id 일 때만 `id` 를 싣는다. 예외로 거래 가져오기(`importMany`)는 되돌리기를 위해 클라가 만든 UUID 를 그대로 insert 한다(`src/data/source/transaction-import.ts`).
 - `src/data/source/db.types.ts` 의 `ledger_rules` 항목은 `src/lib/ledger-rules.ts` 의 `LedgerRule`·`RuleInput` 으로 손으로 쓴 것이다. `supabase gen types` 로 다시 만들면 이 부분이 생성 결과로 바뀌니 비교해서 되살린다.
 - 필드 단위 대응과 저장되지 않는 필드는 [docs/schema-alignment.md](../schema-alignment.md).

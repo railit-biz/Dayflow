@@ -12,12 +12,15 @@
 | [거래 가져오기](#거래-가져오기) | 거래 화면 "거래 가져오기" | `src/lib/woori-import.ts`, `src/lib/transaction-import.ts` | `tests/woori-import.test.ts`, `tests/transaction-import-preview.test.ts`, `e2e/transaction-import.spec.ts` |
 | [빠른 기록](#빠른-기록자연어-파싱) | 거래·일정 모달, 홈 상단 입력 | `src/lib/txn-parse.ts`, `src/lib/quick-txn-date.ts`, `src/lib/event-parse.ts` | `tests/transactions.test.ts`, `tests/events.test.ts`, `e2e/mobile-flows.spec.ts` |
 | [반복 거래·분류별 예산](#반복-거래분류별-예산연간-분석) | 거래 화면 "거래 관리" | `src/lib/ledger-rules.ts`, `src/data/LedgerProvider.tsx` | `tests/ledger-rules.test.ts`, `e2e/ledger-rules.spec.ts` |
+| [자동 분류·정기결제 추천](#자동-분류정기결제-추천) | 거래 화면 "거래 관리" → 자동 분류, 정기결제 후보 | `src/lib/ledger-automation.ts`, `src/data/useCategoryRules.ts`, `src/screens/txns/LedgerAutomation.tsx` | `tests/ledger-automation.test.ts`, `e2e/ledger-automation.spec.ts` |
+| [저축 목표](#저축-목표) | 거래 화면 "거래 관리" → 저축 목표 | `src/lib/savings.ts`, `src/data/useSavingsGoals.ts`, `src/screens/txns/SavingsPanel.tsx` | `tests/financial-goals.test.ts`, `e2e/financial-goals.spec.ts` |
 | [월간 소비 리포트](#월간-소비-리포트) | 거래 → 분석 | `src/lib/monthly-report.ts` | `tests/monthly-report.test.ts`, `e2e/monthly-report.spec.ts` |
 | [홈 예산](#홈-예산-오늘의-예산) | `/dashboard` | `src/lib/home-budget.ts` | `tests/home-budget.test.ts`, `e2e/daily-budget.spec.ts` |
 | [월급일](#월급일) | 설정 → 가계부 설정 | `src/lib/payday.ts`, `inferPayday` | `tests/home-budget.test.ts` |
 | [구독](#구독) | `/dashboard/subs` | `src/lib/subscription-billing.ts`, `src/data/subscriptions.ts` | `tests/subscriptions.test.ts`, `e2e/mobile-subscriptions.spec.ts` |
 | [캘린더·반복 일정](#캘린더반복-일정) | `/dashboard/calendar` | `src/lib/event-occurrences.ts`, `src/lib/event-time.ts` | `tests/events.test.ts`, `tests/event-time.test.ts`, `tests/month-boundaries.test.ts` |
 | [메모](#메모) | `/dashboard/memo?id=` | `src/screens/memo/RichTextEditor.tsx`, `src/screens/memo/memoEdits.ts` | `tests/memo-edits.test.ts`, `tests/desktop-memo.test.ts` |
+| [홈 위젯 편집](#홈-위젯-편집) | `/dashboard` "홈 위젯 편집" | `src/lib/home-widgets.ts`, `src/screens/home/HomeWidgets.tsx` | `tests/financial-goals.test.ts` |
 | [홈 보드](#홈-보드-스티커체크리스트데일리-로그고정-정보) | `/dashboard` | `src/screens/home/StickyNotes.tsx`, `src/data/plan/sticky-limit.ts` | `tests/sticky-limit.test.ts`, `e2e/sticky-resize.spec.ts` |
 | [통합 검색](#통합-검색) | ⌘K · 모바일 검색 시트 | `src/data/recordSearch.ts`, `src/hooks/useRecordSearch.ts` | `tests/record-search.test.ts`, `e2e/desktop.spec.ts` |
 | [데이터 내보내기](#데이터-내보내기) | 설정 → 데이터, 거래 화면 | `src/lib/exportData.ts` | `tests/settings-export.test.ts` |
@@ -32,7 +35,7 @@
 - 화면은 `src/data/*.ts` 의 도메인 훅(`useTransactions` 등)으로만 읽고 `upsert`/`remove` 로만 쓴다. 저장소 구조는 [architecture.md](architecture.md).
 - e2e 는 `playwright.config.ts` 에서 `NEXT_PUBLIC_DAYFLOW_DEMO=1` + Supabase 키 없이 데모 저장소로 돈다. RPC·트리거·RLS 경로는 e2e 가 확인하지 않는다. 그 부분은 [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) 로 확인한다.
 - 화면의 "오늘"은 기기 현지 날짜다(`src/hooks/useToday.ts`, 자정과 화면 복귀 때 갱신). DB 함수 `post_due_ledger_rules` 만 `Asia/Seoul` 날짜를 쓴다.
-- 플랜 한도는 세 군데다: 스티커(무료 3·Pro 12장), 반복 거래·예산(종류별 무료 3개), 연간 분석(Pro). 플랜은 `useUserPlan()` (`src/data/plan/useUserPlan.ts`) 으로 읽고, 데모 모드이거나 조회에 실패하면 무료로 본다.
+- 플랜 한도: 스티커(무료 3·Pro 12장), 반복 거래·예산(종류별 무료 3개), 자동 분류(무료 5개), 저축 목표(무료 1개), Pro 전용 표시(연간 분석, 분류별 지출 비교, 정기결제 후보의 결제일·연간 예상액, 홈 위젯 편집). 전체 표는 [architecture.md](architecture.md#플랜으로-막힌-기능). 플랜은 `useUserPlan()` (`src/data/plan/useUserPlan.ts`) 으로 읽고, 데모 모드이거나 조회에 실패하면 무료로 본다.
 
 ## 거래 내역·분석
 
@@ -53,7 +56,7 @@
 - 흐름: `src/hooks/useTransactionImport.ts` → `readStatement` (UTF-8 → EUC-KR 순으로 시도, BOM 이면 UTF-16) → `reviewStatement` → `importSummary` → `repo.importMany` / `repo.undoImport`.
 - 파서: `src/lib/woori-import.ts` 의 `parseWoori`. 구분자는 `|`·탭·쉼표이고, 열 이름 동의어는 `headerColumns` 에 있다. 출금·입금 두 열 또는 부호 있는 금액 한 열을 읽는다. 잔액·취급기관 열은 읽지 않는다.
 - 저장: `src/data/source/transaction-import.ts` (UUID 검증, 500건 제한, 스토어 병합), `src/data/source/supabase.ts` 의 `importMany` (insert 한 번)와 `undoImport` (100개씩 delete). 되돌리기에 쓰려고 **가져오기만 예외로 클라이언트가 UUID 를 만들어 보낸다**.
-- 규칙: 중복은 날짜·시각·금액이 같은 거래다(`fingerprint`). 저장된 거래 하나는 한 행과만 짝짓는다. 이체 의심과 중복은 기본으로 빼고, 요금 자동이체(`transferType: "bill"`)는 포함한다. 카드대금·저축 자동이체와 현금 입출금은 뺀다. 같은 상대에게 같은 금액을 보낸 이전 거래가 있으면 용도와 분류를 채운다(`previousPurposes`). 선택한 행 중 거래명이 빈 행이 있으면 저장을 막는다.
+- 규칙: 중복은 날짜·시각·금액이 같은 거래다(`fingerprint`). 저장된 거래 하나는 한 행과만 짝짓는다. 이체 의심과 중복은 기본으로 빼고, 요금 자동이체(`transferType: "bill"`)는 포함한다. 카드대금·저축 자동이체와 현금 입출금은 뺀다. 같은 상대에게 같은 금액을 보낸 이전 거래가 있으면 용도와 분류를 채운다(`previousPurposes`). [자동 분류](#자동-분류정기결제-추천) 규칙이 맞으면 그 분류가 가장 먼저 적용된다(`reviewStatement` 의 세 번째 인자). 선택한 행 중 거래명이 빈 행이 있으면 저장을 막는다.
 - 고칠 때 주의: 은행 형식을 추가할 때는 `headerColumns` 의 열 이름 목록부터 본다. 헤더 없는 CSV 는 천 단위 쉼표와 구분자를 구별할 수 없어 일부러 거부한다. 새 규칙마다 `tests/woori-import.test.ts` 에 실제 형식 한 줄을 추가한다. 은행 원문(`source`)은 미리보기에만 쓰고 저장하지 않는다.
 
 ## 빠른 기록·자연어 파싱
@@ -69,7 +72,7 @@
 
 ## 반복 거래·분류별 예산·연간 분석
 
-거래 화면 "거래 관리" 영역에 패널 셋이 있다. 반복 거래는 매월 지정일에 거래를 자동 기록한다. 분류별 예산은 이번 달 지출이 예산을 넘으면 초과액을 알린다. 연간 분석은 월별 수입·지출을 보여 준다(Pro).
+거래 화면 "거래 관리" 영역에 패널이 다섯 개(반복 거래·분류별 예산·자동 분류·저축 목표·연간 분석) 있고, 그 아래에 정기결제 후보가 뜬다. 자동 분류·정기결제와 저축 목표는 아래 별도 절에 있다. 반복 거래는 매월 지정일에 거래를 자동 기록한다. 분류별 예산은 이번 달 지출이 예산을 넘으면 초과액을 알린다. 연간 분석은 월별 수입·지출을 보여 준다(Pro).
 
 - 화면: `src/screens/txns/LedgerTools.tsx` (PC `TxnsPage` 와 모바일 `Ledger.tsx` 가 함께 쓴다).
 - 실행: `src/data/LedgerProvider.tsx` 의 `useLedgerRules()`. `app/dashboard/layout.tsx` 가 PC·모바일 모두를 감싸므로, **대시보드 어느 화면에 들어와도** 마운트될 때, 날짜가 바뀔 때, 플랜이 바뀔 때, 규칙을 바꾼 뒤에 밀린 거래를 처리한다(라이브는 RPC, 데모는 `postDemoRules`).
@@ -79,6 +82,26 @@
 - 무료 한도: 반복(수입+지출)과 예산이 각각 3개다. 클라이언트 `FREE_RULES`, 트리거의 `> 3`, RPC 의 `position_no<=3` 세 곳이 같은 값이어야 한다. RPC 는 한도를 넘은 규칙도 `next_month` 를 넘기므로, 나중에 Pro 가 돼도 지난 달을 소급해 기록하지 않는다.
 - 고칠 때 주의: 같은 규칙이 라이브는 RPC, 데모는 `postDemoRules` 로 두 번 구현돼 있다. 한쪽을 바꾸면 다른 쪽과 `tests/ledger-rules.test.ts` 도 함께 고친다. e2e 는 데모 경로만 탄다.
 
+## 자동 분류·정기결제 추천
+
+자동 분류는 상대방(없으면 거래명)과 입출금 방향별로 분류를 저장해 두고 거래를 가져올 때 적용한다. 정기결제 추천은 최근 거래에서 매달 같은 금액이 나간 지출을 찾아 구독이나 반복 거래로 등록하게 한다.
+
+- 화면: `src/screens/txns/LedgerAutomation.tsx` 의 `CategoryPanel`(자동 분류 패널)과 `PaymentSuggestions`(정기결제 후보, 거래 관리 영역 아래에 항상 표시). 가져오기 미리보기(`src/screens/txns/ImportPreview.tsx`)에서 분류를 바꾸면 "… · 다음부터 …로 분류" 버튼으로 바로 규칙을 저장한다.
+- 데이터: `src/data/useCategoryRules.ts` 가 `category_rules`(0017)를 Supabase 로 직접 읽고 쓴다(데모는 메모리). `LedgerProvider` 가 이 훅을 불러 `useLedgerRules().categories` 로 내준다.
+- 로직: `src/lib/ledger-automation.ts` — `partyName`(소문자·공백 정리, 마스킹 문자나 "이체"·"카드" 같은 일반어는 빈 값), `categoryKey`(`방향:이름`), `detectPayments`.
+- 적용: `src/lib/transaction-import.ts` 의 `reviewStatement` 가 상대방을 먼저 보고, 상대방이 없으면 일반 거래와 요금 자동이체만 거래명을 쓴다. 이름이 정확히 같아야 적용한다. 규칙은 다음 가져오기부터 반영되고, 가져오기를 되돌려도 저장한 규칙은 남는다.
+- 정기결제 판정(`detectPayments`): 최근 3개월 연속 월 1회, 같은 거래명·상대방·금액, 결제일 차이 3일 이내인 지출만 후보다. 이체, 이미 반복 거래나 구독으로 등록한 이름은 뺀다. 결제일은 세 날짜의 중앙값이고 모두 말일이면 31일(말일)로 본다. 반복 거래로 등록하면 마지막 결제 다음 달부터 시작한다.
+- 무료 한도: 자동 분류는 먼저 등록한 5개만 적용한다(`FREE_CATEGORIES`, 트리거 `check_category_rule_limit` 의 `> 5`). 두 값이 같아야 한다.
+- 고칠 때 주의: `partyName` 은 클라 판정과 DB `check` 제약(소문자·`btrim`·마스킹 문자 금지)이 같은 규칙이어야 한다. 한쪽만 바꾸면 저장이 거부된다.
+
+## 저축 목표
+
+목표 금액·모은 금액·목표일을 적으면 진행률과 매월 필요한 금액을 보여 준다. 모은 금액은 사용자가 직접 고치며 거래나 계좌 잔액과 연결되지 않는다.
+
+- 화면: `src/screens/txns/SavingsPanel.tsx`. 데이터: `src/data/useSavingsGoals.ts` 가 `savings_goals`(0018)를 Supabase 로 직접 읽고 쓴다(데모는 메모리).
+- 로직: `src/lib/savings.ts` 의 `savingsProgress` — 매월 필요액은 남은 금액을 이번 달부터 목표 달까지의 개월 수로 나눠 올림한다. 목표일이 지났으면 개월 수 0, 필요액 `null`.
+- 무료 한도: 목표 1개. 클라는 `goals.length > 0` 으로, DB 는 `check_savings_limit` 트리거로 막는다. 무료로 바뀌면 첫 목표만 고칠 수 있고 나머지는 목록에 남는다.
+
 ## 월간 소비 리포트
 
 "N월 소비 리포트" 카드다. 지난달(이번 달이면 지난달 같은 기간)보다 얼마나 더·덜 썼는지, 가장 많이 늘어난 분류, 무지출 일수, 구독 지출 비중, 월말 예상 수지를 보여 준다.
@@ -86,7 +109,8 @@
 - 화면: `src/screens/txns/MonthlyReport.tsx`. PC 는 분석 탭에서 고른 달, 모바일 거래 탭은 이번 달만 보여 준다(`month` 를 넘기지 않음).
 - 로직: `src/lib/monthly-report.ts` 의 `monthlyReport(rows, month, today)`. 미래 달이거나 그 달 기록이 없으면 `null` 을 돌려주고 카드를 숨긴다.
 - 규칙: 이번 달이면 오늘 이후 일자의 거래를 두 달 모두에서 뺀다. 구독 비중은 분류 이름이 정확히 `구독` 인 지출만 센다(구독 화면 데이터와 무관). 예상 수지는 현재 수입에서 일평균 지출 × 그 달 일수를 뺀 값이다.
-- 고칠 때 주의: 분류 이름에 기대는 지표다. `OUT_CATS` 의 `구독` 이름을 바꾸면 구독 비중이 늘 0 이 된다.
+- Pro: 분류별 전월·당월 지출과 증감 표(`comparison`)와 절약 가능액(`potential`)을 보여 준다. 절약 가능액은 전월에도 지출이 있던 카페·쇼핑·여가·외식 분류의 증가분 합이다(가정치). 무료는 안내 문구만 나온다.
+- 고칠 때 주의: 분류 이름에 기대는 지표다. `OUT_CATS` 의 `구독` 이름을 바꾸면 구독 비중이 늘 0 이 되고, 카페·쇼핑·여가·외식 이름을 바꾸면 절약 가능액이 0 이 된다.
 
 ## 홈 예산 (오늘의 예산)
 
@@ -138,6 +162,14 @@
 - 검색: `src/screens/memo/memoSearch.ts`. 목록 필터에서 `#태그` 는 태그와 정확히 일치해야 한다. 빠른 검색 점수는 제목 앞부분 30 · 제목 중간 20 · 태그 10 · 본문 5 다.
 - 규칙: 본문은 HTML(`getHTML`)로 저장하지만 예전 메모는 markdown 일 수 있다. 본문 텍스트가 필요하면 늘 `memoPlainText` 를 쓴다. 새 메모는 실제 폴더에만 저장한다(`createMemoDraft`, 가상 폴더에서 만들면 `personal`). "휴지통"은 목록에서 숨긴 가상 폴더이고, 삭제는 영구 삭제다.
 - 고칠 때 주의: 늦게 끝난 저장 응답이 편집 중인 한글을 덮지 않도록, `memoEdits` 는 "제출한 변경 + 아직 안 보낸 입력"을 서버 값 위에 겹쳐 보여 준다. 이 순서를 바꾸면 `tests/memo-edits.test.ts`·`tests/desktop-memo.test.ts` 가 잡는다.
+
+## 홈 위젯 편집
+
+Pro 사용자는 홈의 "홈 위젯 편집"에서 위젯을 숨기거나 순서를 바꿔 저장한다. PC 와 모바일 배치는 따로 저장되고, 무료는 기본 배치를 본다.
+
+- 코드: `src/lib/home-widgets.ts`(`widgetNames`, 플랫폼별 기본 순서, `homeLayout`, `moveWidget`), `src/screens/home/HomeWidgets.tsx`. PC 는 `src/screens/home/HomePage.tsx`, 모바일은 `src/screens/mobile/tabs/Home.tsx` 가 위젯 목록을 넘긴다.
+- 저장: 환경설정(`usePreferences`)의 `desktopWidgets`·`mobileWidgets`. 환경설정은 `profiles.preferences` 로 동기화되므로 계정별로 남는다.
+- 규칙: `homeLayout` 은 저장된 값에서 모르는 위젯과 중복을 지우고 빠진 위젯을 뒤에 붙인다. 전부 숨기면 숨김을 무시한다. 새 위젯을 추가할 때는 `widgetNames` 와 기본 순서 배열에 넣으면 기존 사용자 배치 끝에 자동으로 붙는다.
 
 ## 홈 보드: 스티커·체크리스트·데일리 로그·고정 정보
 

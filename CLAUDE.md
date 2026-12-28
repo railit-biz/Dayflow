@@ -8,6 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌트·화면별 규칙은 **`docs/redesign-2026-12.md` 가 단일 스펙**이다.
 
+**개발 위키는 `docs/wiki/README.md`** 에서 시작한다(시작하기·아키텍처·기능별 가이드·프론트 규칙·DB·환경과 배포·테스트·운영 대응). 이 파일은 지켜야 할 규칙의 요약이고, 설명·코드 위치는 위키에 있다. 코드를 바꿔 위키 내용이 달라지면 같은 커밋에서 위키도 고친다.
+
 ## Commands
 
 > 패키지 매니저는 **pnpm 10** (corepack 으로 활성화). `package.json` 의 `packageManager` 필드가 진실. npm/yarn 사용 금지.
@@ -29,7 +31,7 @@ Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
 
 `.env` (`.env.example` 참고):
 
-- 필수: `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`. (`VITE_SUPABASE_*` 는 레거시 fallback.)
+- 필수: `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`. (`VITE_SUPABASE_*` 는 `src/lib/supabase/index.ts` 만 읽는 레거시 fallback. 새 코드에서 쓰지 않는다.)
 - 결제: `LEMONSQUEEZY_API_KEY` / `_STORE_ID` / `_VARIANT_ID` / `_VARIANT_ID_YEARLY` / `_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (webhook 이 plan 갱신에 사용, 클라 노출 금지). 비우면 `/api/checkout` 은 501.
 - 선택: `NEXT_PUBLIC_SITE_URL` (비우면 운영 Production 배포는 `https://www.dayflow.cloud`, 개발 환경은 Vercel 배포 URL → `http://localhost:3000`. `src/lib/site-url.ts`), `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `TOSS_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_VERSION`.
 - `NEXT_PUBLIC_APP_ENV` — `production | development`. 개발 Vercel 프로젝트(Production·Preview)에만 `development`, 운영 프로젝트와 로컬은 비운다(로컬 `next dev` 는 자동 `development`). 개발 서버도 `develop` 이 그 프로젝트의 Production 브랜치라 **`VERCEL_ENV` 가 `production` 이다 — 운영·개발 분기에 `VERCEL_ENV` 를 쓰지 말고 `src/lib/app-env.ts` 의 `isProductionAppEnv()` 를 쓴다.** development 면 robots·sitemap 차단 + noindex, 탭 제목 `[개발] `, Sentry environment `development`. 빌드 시 고정되므로 바꾸면 재배포.
@@ -66,7 +68,7 @@ app/
 │  ├ txns/ calendar/ memo/ subs/ : page.tsx 에서 *Client.tsx 를 내보낸다
 │  ├ ledger/           — /dashboard/txns 로 redirect (가계부·거래내역 통합)
 │  ├ settings/         — 단일 라우트, 8개 섹션을 탭으로 전환
-│  └ salary/ loan/ cash/ — 계산기 (클라 전용)
+│  └ salary/ loan/ — 계산기 (클라 전용). cash/ 는 loan 과 같은 화면(옛 경로)
 ├ manifest.ts robots.ts sitemap.ts icon.tsx apple-icon.tsx icons/*
 └ (레포 루트) proxy.ts — `/` 와 `/dashboard/*` 만 대상
 ```
@@ -96,11 +98,12 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - 대시보드 레이아웃에서 인증과 클라이언트 저장소 초기화를 마친 뒤 화면을 마운트한다. PC와 모바일이 같은 저장소 스냅샷을 구독한다.
 - `src/server/keys.ts` 의 플랜 캐시 키는 플랜 조회와 결제 복귀 확인에서 공유한다.
 - 클라: `src/data/` — `store.ts`(불변 스냅샷 store), `source/{types,mock,supabase,index}.ts`, `source/mappers/*`(row ↔ 도메인), `useRepositoryQuery.ts`, 도메인 훅 파일들.
-- 모든 도메인 훅은 `upsert` / `remove` 를 돌려준다. **폼·모달의 저장·삭제 버튼은 반드시 이 둘로 끝나야 한다** (`onClose` 만 부르면 입력이 사라진다).
+- 도메인 훅은 `upsert` / `remove` 를 돌려준다. **폼·모달의 저장·삭제 버튼은 반드시 이 둘로 끝나야 한다** (`onClose` 만 부르면 입력이 사라진다). 예외: `useDailyLog` 는 `setOneLine`·`setMood` 를 돌려주고 날짜를 id 로 쓴다.
+- `ledger_rules`·`category_rules`·`savings_goals` 는 DataSource 를 거치지 않고 `LedgerProvider`·`useCategoryRules`·`useSavingsGoals` 가 Supabase 를 직접 부른다(데모는 메모리).
 
 **데이터 규칙 (어기면 실데이터에서만 깨진다):**
 
-- **새 항목을 만들 때 `id` 를 보내지 않는다.** id 는 저장소가 정한다(Supabase 는 uuid, mock 은 순번). `id: Date.now()` 로 만들면 저장된 행과 id 가 달라진다. 만든 직후 그 항목을 열어야 하면 `const saved = await upsert(draft)` 의 `saved.id` 를 쓴다.
+- **새 항목을 만들 때 `id` 를 보내지 않는다.** id 는 저장소가 정한다(Supabase 는 uuid, mock 은 `Date.now()` 기반 문자열). `id: Date.now()` 로 만들면 저장된 행과 id 가 달라진다. 만든 직후 그 항목을 열어야 하면 `const saved = await upsert(draft)` 의 `saved.id` 를 쓴다.
 - 수정은 `upsert({ ...기존, ...변경 })`.
 - DB 에 없는 상태·필드를 UI 에 두지 않는다. 예: 구독 상태는 `active | paused` 뿐(해지 = 삭제), 구독 색은 카테고리를 따라감, 거래의 결제수단은 저장되지 않음.
 - 구독 결제일: `day` 는 일(1~31). 연 결제의 결제 월은 `next`("MM.DD")에 담는다. 표기는 `formatBillingRule(sub)`, 카테고리는 `SUB_CATEGORY_OPTIONS` (`src/data/subscriptions.ts`).
@@ -117,11 +120,12 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 ### 플랜 · 결제
 
 - `profiles.plan` (`free | pro`) 은 결제 webhook(service_role)만 바꾼다. `0013_protect_profile_plan.sql` 트리거가 일반 사용자 요청의 변경을 막는다.
-- 현재 Pro 로 잠긴 기능은 없다. 판매 문구에 없는 기능을 적지 않는다.
+- Pro 한도는 클라 상수와 DB 트리거 **두 곳**에 있다. 스티커(무료 3·Pro 12, 0015), 반복 거래·예산(종류별 무료 3, 0016), 자동 분류(무료 5, 0017), 저축 목표(무료 1, 0018). 연간 분석·분류별 지출 비교·홈 위젯 편집 등은 클라에서만 Pro 로 연다. 전체 표는 `docs/wiki/architecture.md` "플랜으로 막힌 기능". 한도를 바꿀 때는 상수와 새 마이그레이션을 함께 낸다.
+- 판매 문구에 없는 기능을 적지 않는다.
 
 ### Tweaks / 데모
 
-- `usePreferences()` (Zustand persist) — 다크모드 / 액센트 컬러 / 월급일 등 환경설정.
+- `usePreferences()` (Zustand persist + `profiles.preferences` 동기화) — 다크모드 / 액센트 컬러 / 월급일 / 홈 위젯 배치 등 환경설정.
 - 다크 모드는 `body.dark`, 액센트는 CSS 변수 `--yellow`(`--highlight`) 를 런타임에 바꾼다.
 - `<TweaksPanel>` 은 개발용. dev 빌드와 `NEXT_PUBLIC_SHOW_TWEAKS=1` 빌드에서만 마운트.
 - `useDataModeStore` — `live | mock`. persist 안 함.
@@ -129,7 +133,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 ## 스타일
 
 - 토큰은 `src/styles/styles.css` 에 정의: `--paper/--surface/--sunken/--line/--line-strong/--ink/--ink-2/--ink-3/--on-ink/--highlight/--on-highlight/--income/--alert`, 글자 `--text-hero…--text-xs`, 모서리 `--radius-sm/md/lg/pill`, 간격 `--space-1…7`. 옛 이름(`--bg`, `--card`, `--ink-mute`, `--red` …)은 별칭으로 남아 있다.
-- 글꼴: Pretendard(`next/font/local`, `--font-sans`). Gaegu(`--hand`)는 로고에만(스티커 메모도 본문 글꼴). 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
+- 글꼴: Pretendard(`next/font/local`, `--font-sans`). Gaegu(`--hand`)는 로고·랜딩·모바일 프로필 아바타에만(스티커 메모도 본문 글꼴). 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
 - 공용 디자인 토큰은 `styles.css`에서 관리한다. 셸과 캘린더는 CSS 모듈을 쓰고, 랜딩 전용 `landing.css`는 랜딩 화면에서만 불러온다.
 - **새 글로벌 클래스 금지.** 컴포넌트 옆 `*.module.css` 를 쓴다. 새 CSS 에 hex 를 직접 쓰지 않고 토큰을 쓴다.
 - 화면 머리는 `PageHeader`, 버튼·칩·세그먼트·입력은 `src/components/ui` 를 쓴다. 아이콘은 `Icon`. UI 에 이모지를 아이콘처럼 쓰지 않는다.
@@ -141,7 +145,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - TypeScript: `@ts-nocheck` 추가 금지. 정 필요하면 `@ts-expect-error` + 사유. 신규 코드는 `any` 없이 실 타입.
 - 라우트 page.tsx 는 가능한 RSC. 인터랙션 leaf 만 `'use client'`.
 - 첫 렌더에서 `window` 를 읽어 분기하지 않는다(hydration 오류). `useMediaQuery` 는 hydration 뒤에 실제 값을 준다.
-- **a11y (jsx-a11y, `--max-warnings 0`)**: 클릭 가능한 요소는 진짜 `<button>` / `<a href>`. 전환이 어려운 div/span 은 `src/lib/a11y.ts` 의 `pressable()`. 모달은 `Modal`(role="dialog") 을 쓴다. `no-autofocus` 는 off — 모달 첫 입력 포커스는 허용.
+- **a11y (jsx-a11y, `--max-warnings 0`)**: 클릭 가능한 요소는 진짜 `<button>` / `<a href>`. 전환이 어려운 div/span 은 `eslint-disable-next-line <규칙> -- <사유>` 로 예외와 사유를 적는다(예: `src/components/SearchOverlay/SearchOverlay.tsx`). 모달은 `Modal`(role="dialog") 을 쓴다. `no-autofocus` 는 off — 모달 첫 입력 포커스는 허용.
 
 ## Commit message convention
 
@@ -153,10 +157,10 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 - **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0018). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
 - `supabase/bootstrap/` — 빈 Supabase 프로젝트(개발 환경 등)용. `0000_base.sql`(0003 이전 객체 재구성) → migrations 전부 순서대로. 운영에는 실행하지 않는다. 절차는 `supabase/bootstrap/README.md`.
-- `src/data/source/db.types.ts` 는 0018 까지 반영돼 있다. 스키마를 바꾸면 같은 커밋에서 함께 고친다(`supabase gen types` 로 다시 만들 수 있다).
+- `src/data/source/db.types.ts` 는 0018 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
-- `docs/supabase-plan.md` — 테이블 DDL, RLS, 트리거.
+- `docs/wiki/database.md` — 테이블 지도·마이그레이션 목록·트리거·RPC·RLS 규칙. (`docs/supabase-plan.md` 는 2026-12-14 시점 기록이라 0013 이후가 빠져 있다.)
 - `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 검증 체크리스트.
 - `docs/redesign-2026-12.md` — UI 스펙(토큰·공용 컴포넌트·화면별 규칙·진행 상황).
-- `docs/monetization-plan.md` — 수익화 기획.
-- 그 밖의 `docs/*-handoff.md`, `nextjs-migration-plan.md`, `css-global-audit.md`, `*-audit-*.md` 는 지난 단계의 기록이다. 현재 상태의 근거로 쓰지 않는다.
+- `docs/monetization-plan.md` — 수익화 기획(LemonSqueezy 시절 기준. 토스 자동결제 전환과 함께 고친다).
+- `docs/archive/` 는 지난 단계의 계획·인계·점검 기록이다. 현재 상태의 근거로 쓰지 않는다.

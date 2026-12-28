@@ -133,7 +133,7 @@ flowchart LR
 
 - 낙관적 갱신은 `useTransactions`·`useEvents`·`useChecklist` 만 켠다(`{ optimistic: true }`). 기존 행 수정·삭제에만 적용된다.
 - 대시보드가 초기 조회를 마친 뒤 화면을 마운트하므로 화면마다 목록 캐시를 따로 만들지 않는다.
-- DataSource 를 거치지 않는 테이블(`profiles`, `ledger_rules`, `webhook_events`)과 테이블별 매핑은 [DB](database.md#앱이-행을-다루는-방법)에 정리돼 있다. `ledger_rules` 는 `src/data/LedgerProvider.tsx` 가 Supabase 를 직접 부른다.
+- DataSource 를 거치지 않는 테이블(`profiles`, `ledger_rules`, `category_rules`, `savings_goals`, `webhook_events`)과 테이블별 매핑은 [DB](database.md#앱이-행을-다루는-방법)에 정리돼 있다. `ledger_rules` 는 `src/data/LedgerProvider.tsx`, `category_rules` 는 `src/data/useCategoryRules.ts`, `savings_goals` 는 `src/data/useSavingsGoals.ts` 가 Supabase 를 직접 부르고, 데모 모드에서는 메모리에 둔다. 이 계열은 DataSource 의 저장소 스냅샷 밖에 있어 `useSyncExternalStore` 구독을 받지 않는다.
 
 ### 자주 깨는 데이터 규칙
 
@@ -201,6 +201,11 @@ Supabase 클라이언트는 넷이다. 용도를 섞지 않는다.
 | --- | --- | --- | --- | --- |
 | 스티커 메모 | 3장 | 12장 | `useStickyNotes()` 가 새 스티커만 막는다(`src/data/plan/sticky-limit.ts` 의 `STICKY_LIMIT`) | `supabase/migrations/0015_sticky_plan_limits.sql` AFTER INSERT 트리거 |
 | 반복 거래 / 분류별 예산 | 종류별 3개 | 제한 없음 | `src/lib/ledger-rules.ts` 의 `FREE_RULES` 로 `src/data/LedgerProvider.tsx` 가 추가를 막고, `src/screens/txns/LedgerTools.tsx` 는 앞 3개만 활성 | `supabase/migrations/0016_ledger_rules.sql` 의 `check_ledger_quota` 트리거, `post_due_ledger_rules()` 는 무료면 앞 3개 규칙만 거래를 만든다 |
+| 자동 분류 | 먼저 등록한 5개만 적용 | 모두 적용 | `src/lib/ledger-automation.ts` 의 `FREE_CATEGORIES`, `src/data/useCategoryRules.ts` | `supabase/migrations/0017_category_rules.sql` 의 `check_category_rule_limit` 트리거 |
+| 저축 목표 | 1개 | 제한 없음 | `src/screens/txns/SavingsPanel.tsx` | `supabase/migrations/0018_savings_goals.sql` 의 `check_savings_limit` 트리거 |
+| 분류별 지출 비교·절약 가능액 | 안내 문구만 | 표시 | `src/screens/txns/MonthlyReport.tsx` | 없음 (클라 전용) |
+| 정기결제 후보의 결제일·연간 예상액 | 후보만 | 함께 표시 | `src/screens/txns/LedgerAutomation.tsx` | 없음 (클라 전용) |
+| 홈 위젯 편집 | 기본 배치 | 순서·숨김 저장 | `src/screens/home/HomeWidgets.tsx`, `src/lib/home-widgets.ts` | 없음 (`profiles.preferences` 에 저장) |
 | 연간 분석 | 안내 문구 | 표시 | `LedgerTools` 의 `pro ? <Annual /> : …` | 없음 |
 
 - 클라이언트는 `live` 모드 + `useUserPlan().isPro` + 조회 오류 없음일 때만 Pro 로 본다. 데모(mock)는 항상 무료 한도다.

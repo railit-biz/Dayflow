@@ -456,7 +456,7 @@ pnpm exec eslint <내 파일들> --ext .ts,.tsx --max-warnings 0
 - **알림** — 푸시·이메일·일정 알림 모두 없다. 설정에는 "준비중" 으로만 보인다.
 - **이용약관·개인정보처리방침 페이지가 없다.** 가입 화면이 동의를 받고 있으므로 사용자 초대 전에 만들어 연결해야 한다. 문의 메일 주소(`help@dayflow.app`)도 실제 수신함인지 확인 필요.
 - Supabase 대시보드 설정(Site URL · Redirect URLs · SMTP · 메일 템플릿)과 마이그레이션 0013 적용 — README "운영 전 Supabase 설정".
-- Pro 로 잠긴 기능이 아직 없다. 결제를 열기 전에 무엇을 Pro 로 둘지 정해야 한다(`docs/monetization-plan.md`).
+- ~~Pro 로 잠긴 기능이 아직 없다.~~ 이후 스티커·반복 거래·자동 분류·저축 목표 한도와 Pro 전용 표시가 생겼다. 현재 목록은 `docs/wiki/architecture.md` "플랜으로 막힌 기능".
 - 연봉 계산기 요율은 2025년 기준이다. 2026년 공식 요율로 갱신 필요.
 - 인증 화면에 이모지 아이콘이 남아 있다. `landing.css` 의 일부 클래스(`.section`, `.footer`, `.hero` …)가 아직 전역이다.
 - `db.types.ts` 재생성(0009·0011·0012 반영).
