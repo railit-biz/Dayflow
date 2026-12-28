@@ -59,6 +59,17 @@
 
 `import { Button, Field } from "@/components/ui";` 처럼 한 경로에서 가져온다. 상세 props 는 스펙 §4·§8.2.
 
+```mermaid
+flowchart LR
+  Q["무엇을 그리나?"]
+  Q --> A["누르는 것"]
+  A --> A1["글자: Button<br/>아이콘만: IconButton"]
+  A --> A2["하나만 고르기: Segmented<br/>알약 선택: Chip"]
+  Q --> B["입력"] --> B1["Field"]
+  Q --> C["표시"] --> C1["제목: PageHeader · 틀: Card<br/>금액: Amount · 라벨: Badge<br/>빈 목록·오류: EmptyState"]
+  Q --> D["띄우는 창"] --> D1["PC: Modal<br/>모바일: Sheet"]
+```
+
 | 컴포넌트 | 언제 쓰나 |
 | --- | --- |
 | `Button` | 글자 있는 버튼. `variant`: `primary` · `secondary`(기본) · `ghost` · `danger`, `size`: `lg`(52, 모바일 시트 하단) · `md`(44) · `sm`(36). `href` 를 주면 `next/link` |
@@ -123,6 +134,21 @@ const del = sub ? () => void action.run(() => remove(sub.id), DELETE_FAILED) : u
 
 (`src/screens/subs/SubFormModal.tsx` 를 줄인 것)
 
+```mermaid
+stateDiagram-v2
+  state "입력 중" as Edit
+  state "저장 중 (다시 눌러도 무시, 닫기 막음)" as Busy
+  state "실패 문구 표시 (입력 유지)" as Fail
+  state "닫힘" as Done
+  [*] --> Edit
+  Edit --> Busy: action.run()
+  Busy --> Done: 성공
+  Busy --> Fail: 실패
+  Fail --> Busy: 다시 저장
+  Edit --> Done: 닫기
+  Fail --> Done: 닫기
+```
+
 - **저장·삭제 버튼은 도메인 훅의 `upsert`·`remove` 로 끝난다.** `onClose` 만 부르면 입력이 사라진다.
 - `action.run()`(`src/hooks/useFormAction.ts`)이 중복 클릭을 막고, 실패하면 오류 문구를 남긴 채 열어 두고, 성공하면 닫는다. 문구는 `SAVE_FAILED`·`DELETE_FAILED` 를 쓴다.
 - 새 항목에 `id` 를 넣지 않는다. 수정은 기존 객체를 펼친 뒤 바뀐 값만 덮는다. 이유는 [아키텍처의 데이터 규칙](architecture.md#자주-깨는-데이터-규칙).
@@ -171,6 +197,11 @@ const del = sub ? () => void action.run(() => remove(sub.id), DELETE_FAILED) : u
 - 우회 주석 현황은 [docs/ts-nocheck-inventory.md](../ts-nocheck-inventory.md).
 
 ## 새 화면을 만들 때 체크리스트
+
+```mermaid
+flowchart LR
+  A["라우트와<br/>Client 파일"] --> B["화면<br/>공용 부품 + 토큰"] --> C["도메인 훅으로<br/>읽기·저장"] --> D["모바일 연결"] --> E["메뉴·검색 등록"] --> F["pnpm verify"]
+```
 
 라우트와 연결
 

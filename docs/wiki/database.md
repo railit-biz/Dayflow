@@ -34,7 +34,20 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 | `category_rules` | `0017` | 상대방·거래명별 자동 분류 규칙 | `kind` (`in`\|`out`), `party`(소문자·공백 정리, 마스킹 문자 금지, 1~80자), `category`(분류 이름 text). `unique (user_id, kind, party)` | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert(kind, party, category)`, `update(category)`) + `category_rules_owner` 1정책 + 수량 트리거 |
 | `savings_goals` | `0018` | 저축 목표 | `name` 1~60자, `target`·`saved` bigint, `deadline` date | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert`·`update` 는 `name, target, saved, deadline`) + `savings_goals_owner` 1정책 + 수량 트리거 |
 
-FK 관계는 단순하다.
+전체 테이블을 용도별로 묶으면 이렇다.
+
+```mermaid
+flowchart LR
+  SR["service_role<br/>(서버 전용)"] --> W["webhook_events<br/>소유자 없음"]
+  U["auth.users<br/>지우면 아래 행도 함께 삭제"]
+  U --> P["profiles<br/>이름 · 환경설정 · 플랜"]
+  U --> H["홈·메모<br/>sticky_notes · notes · checklist_items<br/>daily_logs · pinned_info"]
+  U --> L["가계부<br/>transactions · categories · accounts<br/>subscriptions"]
+  U --> R["규칙·목표<br/>ledger_rules · category_rules<br/>savings_goals"]
+  U --> E["일정<br/>calendar_events"]
+```
+
+테이블 사이의 FK 는 단순하다.
 
 ```mermaid
 erDiagram
@@ -106,6 +119,20 @@ erDiagram
 
 `src/data/LedgerProvider.tsx` 가 규칙을 바꾼 뒤, 그리고 날짜·데이터 소스·플랜이 바뀔 때 `supabase.rpc("post_due_ledger_rules", {})` 로 부른다.
 
+```mermaid
+flowchart TD
+  A["반복 규칙을 만든 순서대로 하나씩"] --> B{"next_month 의 결제일이<br/>오늘까지 지났나?"}
+  B -- "아니오" --> Z["next_month 저장 후 다음 규칙"]
+  B -- "예" --> C{"Pro 이거나<br/>앞의 3개 규칙인가?"}
+  C -- "아니오" --> N["거래를 만들지 않음"]
+  C -- "예" --> D{"같은 날·종류·금액·이름의<br/>거래가 이미 있나?"}
+  D -- "있음" --> N
+  D -- "없음" --> I["거래 추가"]
+  N --> M["next_month 를 한 달 넘김"]
+  I --> M
+  M --> B
+```
+
 - 호출자(`auth.uid()`)의 반복 규칙(`kind <> 'budget'`)을 생성 순으로 돌며, `next_month` 부터 오늘(Asia/Seoul)까지 지난 결제일마다 거래를 만든다. 결제일은 `billing_day` 와 그 달 말일 중 작은 쪽이다.
 - 같은 날 같은 종류·금액·설명(대소문자와 앞뒤 공백 무시)의 거래가 이미 있으면 만들지 않는다. 없는 분류는 `categories` 에 만든다.
 - 처리한 달은 `next_month` 로 넘긴다. 나중에 삭제한 거래를 다시 만들지 않는 이유가 이것이다.
@@ -114,6 +141,14 @@ erDiagram
 - `execute` 는 `public`·`anon` 에서 회수하고 `authenticated` 에만 준다.
 
 ## RLS 규칙
+
+```mermaid
+flowchart LR
+  B["브라우저<br/>로그인 사용자"] --> R{"RLS<br/>내 user_id 인가?"}
+  R -- "예" --> T[("내 행만<br/>읽기·쓰기")]
+  R -- "아니오" --> X["행이 보이지 않음"]
+  S["서버 webhook<br/>service_role"] -- "RLS 우회" --> P[("profiles.plan<br/>webhook_events")]
+```
 
 | 패턴 | 쓰는 테이블 | 형태 |
 | --- | --- | --- |
@@ -132,11 +167,10 @@ erDiagram
 
 ## 앱이 행을 다루는 방법
 
-```
-DataSource (mock | supabase) → Repository.store → useXxx() → 컴포넌트
-               │
-               └ src/data/source/supabase.ts — select → mappers/*.toDomain → store
-                                              upsert ← mappers/*.toRow ← 도메인 객체
+```mermaid
+flowchart LR
+  T[("Supabase 테이블")] -- "select" --> A["toDomain"] --> S["store"] --> H["useXxx 훅"] --> C["화면"]
+  C -- "upsert" --> B["toRow"] --> T
 ```
 
 | 파일 | 역할 |
@@ -160,7 +194,16 @@ DataSource (mock | supabase) → Repository.store → useXxx() → 컴포넌트
 
 ## 마이그레이션 추가하기
 
-1. **새 번호 파일**을 만든다: `supabase/migrations/0017_<내용>.sql`. 이미 적용한 파일은 고치지 않는다.
+```mermaid
+flowchart TD
+  A["다음 번호의 SQL 파일<br/>RLS 정책 포함"] --> B["같은 커밋에서<br/>db.types.ts · 매퍼 · release.sql 수정"]
+  B --> C["개발 DB 적용 + release.sql"]
+  C --> D["develop 병합 · 확인"]
+  D --> E["운영 DB 적용 + release.sql"]
+  E --> F["main 병합"]
+```
+
+1. **새 번호 파일**을 만든다: `supabase/migrations/<다음 번호>_<내용>.sql`. 이미 적용한 파일은 고치지 않는다.
 2. 작성 규칙
    - 소유 컬럼은 `user_id uuid not null references auth.users(id) on delete cascade` + `user_id` 로 시작하는 인덱스.
    - `enable row level security` 와 `(select auth.uid())` 정책을 같은 파일에 넣는다.
@@ -169,7 +212,7 @@ DataSource (mock | supabase) → Repository.store → useXxx() → 컴포넌트
 3. **같은 커밋에서** 함께 고친다.
    - `src/data/source/db.types.ts` (Row / Insert / Update, RPC 면 `Functions`)
    - 해당 매퍼와 `src/data/source/mock.ts`, 쓰는 화면
-   - 새 테이블·트리거·권한이면 `supabase/checks/release.sql` 의 기대 목록·조건과 [supabase/checks/README.md](../../supabase/checks/README.md) 의 결과 행 수(현재 13)
+   - 새 테이블·트리거·권한이면 `supabase/checks/release.sql` 의 기대 목록·조건과 [supabase/checks/README.md](../../supabase/checks/README.md) 의 결과 행 수(현재 15)
    - [docs/schema-alignment.md](../schema-alignment.md) 의 매핑표
 4. **배포 순서가 어긋나도 깨지지 않게** 쓴다. 운영 DB 가 앱보다 먼저 바뀌는 것이 원칙이지만, 기존 코드도 옛 스키마를 견딘다. 예: `src/data/source/supabase.ts` 의 `hasCounterpartyColumn`(0014 이전 DB 에 빈 `counterparty` 를 보내지 않음), `src/lib/webhooks/dedup.ts`(0012 미적용 시 `42P01`·`PGRST205` 를 감지해 플랜 변경 보류).
 5. 개발 Supabase 에 적용 → `supabase/checks/release.sql` 로 모든 행이 `expected structure` 인지 확인 → `develop` 병합 → 운영 적용 → `release.sql` → `main` 병합. 자세한 순서는 [environments.md](environments.md#스키마-변경-반영-순서).

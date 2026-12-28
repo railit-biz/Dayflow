@@ -4,6 +4,18 @@
 
 저장소를 처음 받은 개발자가 30분 안에 앱을 띄우고, 커밋 전에 무엇을 돌려야 하는지 아는 데 필요한 것만 모았다. 첫날 이 페이지를 위에서부터 따라 하면 된다.
 
+## 어떻게 띄울까
+
+```mermaid
+flowchart TD
+  A["corepack enable → pnpm install"] --> B{"실제 로그인·저장이<br/>필요한가?"}
+  B -- "아니오" --> C["pnpm dev:demo<br/>시드 데이터, 로그인 없음"]
+  B -- "예" --> D[".env 에 개발 Supabase 값 입력"]
+  D --> E["pnpm dev"]
+  C --> F["localhost:3000<br/>다른 포트는 로그인 후 튕긴다"]
+  E --> F
+```
+
 ## 1. 준비물
 
 | 항목 | 값 | 근거 |
@@ -104,6 +116,11 @@ pnpm dev                 # http://localhost:3000
 테스트 명령의 자세한 동작은 [테스트](testing.md)에 있다.
 
 ## 6. 커밋 전 게이트: `pnpm verify`
+
+```mermaid
+flowchart LR
+  A["typecheck"] --> B["lint<br/>경고도 실패"] --> C["test"] --> D["build"] --> E["커밋"] --> F["PR: CI 가 e2e 까지"]
+```
 
 - `typecheck → lint → test → build` 순서로 돌고, 하나라도 실패하면 거기서 멈춘다.
 - git hook 으로 강제하지 않는다(husky 같은 도구가 없다). 커밋 전에 직접 돌린다.

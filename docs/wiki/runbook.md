@@ -4,6 +4,18 @@
 
 운영·개발 서버나 로컬에서 문제가 났을 때 증상에서 원인과 확인할 곳을 찾는 표다. 코드와 설정 파일에서 확인되는 동작만 적었다. 실제 장애 기록이 아니다.
 
+## 증상으로 찾기
+
+```mermaid
+flowchart LR
+  A["무슨 일이 생겼나?"]
+  A --> B["로그인이 안 되거나 튕긴다"] --> B1["로그인·인증"]
+  A --> C["데이터를 못 불러온다"] --> C1["화면·데이터"]
+  A --> D["결제했는데 Pro 가 아니다"] --> D1["결제·플랜"]
+  A --> E["탈퇴가 안 된다"] --> E1["계정 삭제"]
+  A --> F["배포 뒤 문제가 생겼다"] --> F1["배포와 롤백"]
+```
+
 ## 먼저 볼 곳
 
 | 무엇 | 어디 | 비고 |
@@ -19,6 +31,19 @@
 ## 로그인·인증
 
 ### 로그인 뒤 다른 사이트(개발 서버·운영)나 랜딩으로 돌아간다
+
+```mermaid
+flowchart TD
+  A["로그인 뒤 엉뚱한 곳으로 감"] --> B{"로컬인가?"}
+  B -- "예" --> C{"3000 포트인가?"}
+  C -- "아니오" --> C1["3000 포트로 다시 띄운다"]
+  C -- "예" --> D
+  B -- "아니오" --> D{"Supabase 주소가<br/>이 환경의 것인가?"}
+  D -- "아니오" --> D1["환경 변수를 고친다<br/>(배포 환경은 재배포)"]
+  D -- "예" --> E{"Redirect URLs 에<br/>이 도메인이 있나?"}
+  E -- "아니오" --> E1["Supabase 대시보드에 추가"]
+  E -- "예" --> F["서버·Supabase Auth 로그 확인"]
+```
 
 - **원인**: Google 로그인·가입 확인·재설정 메일은 요청한 화면의 origin + `/auth/callback` 으로 돌아오려 한다(`src/lib/auth/flow.ts` 의 `authCallbackUrl`, `src/data/auth.ts` 의 `callbackUrl`). 이 주소가 Supabase Auth 의 Redirect URLs 에 없으면 Supabase 가 Site URL 로 보낸다.
 - **확인·조치**
@@ -114,6 +139,20 @@
 
 ### 결제했는데 Pro 로 안 바뀐다
 
+```mermaid
+flowchart LR
+  A{"결제사 화면에서<br/>webhook 응답은?"}
+  A -- "기록 없음" --> A1["결제사의 webhook 주소 설정 확인"]
+  A -- "401" --> B1["서명 시크릿 불일치"]
+  A -- "400" --> B2["본문 형식·이벤트 시각 확인"]
+  A -- "503" --> B3["환경 변수 또는 0012 적용 확인"]
+  A -- "500" --> B4["profiles 갱신 실패: 서버 로그 확인"]
+  A -- "200" --> C{"응답 본문은?"}
+  C -- "duplicate" --> C1["이미 처리한 이벤트"]
+  C -- "ignored" --> C2["test_mode 설정 불일치"]
+  C -- "received 만" --> C3["정상 반영, 또는 로그에<br/>no_user · stale · 상품 불일치"]
+```
+
 200 을 받았어도 플랜을 안 바꾸는 경우가 있다.
 
 | 경우 | 응답·로그 | 근거 |
@@ -144,6 +183,25 @@
 
 ## 계정 삭제가 실패한다
 
+```mermaid
+sequenceDiagram
+  actor U as 사용자
+  participant M as 탈퇴 창
+  participant F as delete-account 함수
+  participant A as Supabase Auth
+  U->>M: 탈퇴 확인
+  M->>F: 로그인 토큰과 함께 호출
+  alt 토큰이 없거나 잘못됨
+    F-->>M: 401
+  else 서버 키 누락 또는 삭제 실패
+    F-->>M: 500
+  else 정상
+    F->>A: deleteUser (기록도 함께 삭제)
+    F-->>M: 성공
+  end
+  Note over M: 실패하면 원인 없이 같은 문구만 보인다
+```
+
 - **흐름**: 설정 › 데이터 › 위험 구역(`src/screens/settings/sections/Data.tsx`)과 모바일 프로필(`src/screens/mobile/screens/Profile.tsx`)이 `DeleteAccountModal` 을 연다. 모달이 `useAuth().deleteAccount()`(`src/data/auth.ts`)를 부르고, 이것이 `supabase.functions.invoke("delete-account")` 로 Edge Function `supabase/functions/delete-account/index.ts` 를 호출한다.
 - **증상**: 함수가 2xx 가 아니면 화면은 "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요." 만 보여 준다.
 - **확인**
@@ -166,6 +224,12 @@
 secrets 에 등록한 프로젝트 하나만 본다. 다른 프로젝트(예: 개발)는 점검하지 않는다.
 
 ## 배포와 롤백
+
+```mermaid
+flowchart LR
+  A["운영에 문제"] --> B["Vercel 에서<br/>이전 배포로 되돌리기"] --> C["main 에서<br/>문제 커밋 되돌리기"] --> D["hotfix 로 수정"] --> E["main 을 develop 에 병합"]
+  B -.-> X["DB 는 되돌아가지 않는다"]
+```
 
 - `vercel.json` 은 `$schema` 를 빼면 `framework: nextjs`, `regions: ["icn1"]` 뿐이다. `crons` 는 없다. 브랜치별 배포 대상은 Vercel 프로젝트 설정에 있다([환경과 배포](environments.md)).
 - **롤백**: Vercel 대시보드의 Deployments 에서 문제 이전의 Production 배포로 되돌린다. 그 뒤 `main` 에서 문제 커밋을 되돌려야 다음 푸시가 같은 코드를 다시 배포하지 않는다.

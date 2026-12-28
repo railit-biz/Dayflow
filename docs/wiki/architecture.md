@@ -32,6 +32,9 @@ flowchart TD
   DL -- "넓은 화면" --> PC["AppFrame + Sidebar + page.tsx"]
 ```
 
+<details>
+<summary>단계별 설명</summary>
+
 1. **`proxy.ts`** — `config.matcher` 가 `["/", "/dashboard/:path*"]` 라서 `/login`, `/tools/*`, `/api/*` 는 거치지 않는다.
    - Supabase env(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`)가 없으면 모두 통과시킨다.
    - `/` 에 `code`·`token_hash`·`error`·`error_code` 쿼리가 붙어 오면 `/auth/callback` 으로 넘긴다(Supabase 가 사이트 루트로 돌려보낸 경우).
@@ -44,6 +47,8 @@ flowchart TD
    - `useMediaQuery("(max-width: 768px)")` 또는 환경설정 `forceMobile` 이면 `MobileApp`, 아니면 `AppFrame` + `Sidebar` + `children`.
    - 두 경우 모두 `LedgerProvider` 로 감싸고 `key={sourceKey}`(`mode:userId:revision`)를 줘서 계정·모드가 바뀌면 통째로 다시 마운트한다.
    - PC 에서만 `DashboardDialogs`(거래·일정 모달), `SearchOverlay`(⌘K)를 붙인다.
+
+</details>
 
 ## 라우트 트리 (`app/`)
 
@@ -94,6 +99,18 @@ app/
 | `salary/`, `loan/`, `tools/` | 계산기, 이미지 자르기·PDF |
 | `mobile/` | `MobileApp`, `tabs/`(홈·거래·캘린더·메모·메뉴), `sheets/`(바텀시트), `screens/`(구독·프로필·테마·메모 상세), `shared/` |
 
+```mermaid
+flowchart TD
+  URL["같은 URL<br/>/dashboard/txns"] --> LAY{"dashboard/layout.tsx<br/>768px 이하 또는 forceMobile?"}
+  LAY -- "아니오" --> PC["page.tsx → TxnsClient → TxnsPage"]
+  LAY -- "예" --> MO["MobileApp → 거래 탭"]
+  PC --> MODAL["TxnModal<br/>(useModalStore)"]
+  MO --> SHEET["바텀시트<br/>(useMobileSheets)"]
+  MODAL --> SHARED["공유 코드<br/>useTxnForm · useFormAction · 도메인 훅"]
+  SHEET --> SHARED
+  SHARED --> STORE["같은 저장소 스냅샷"]
+```
+
 **PC 화면 연결**: `app/dashboard/<이름>/page.tsx` → `<이름>Client.tsx`("use client") → `src/screens/<이름>/<이름>Page.tsx`. Client 파일은 `useModalStore().openTxn` 같은 전역 동작을 화면 props 로 넘기는 일만 한다.
 
 **모바일은 라우트를 따로 두지 않는다.** 대시보드 레이아웃이 `children` 대신 `MobileApp` 을 그리고, `useMobileNavigation` → `mobileLocation()`(`src/screens/mobile/navigation.ts`)이 같은 URL 을 탭·스택 화면으로 해석한다. 예: `/dashboard/txns` → 거래 탭, `/dashboard/settings` → 프로필, `/dashboard/settings?tab=appearance` → 테마.
@@ -110,7 +127,7 @@ PC 와 모바일이 함께 쓰는 코드:
 ## 클라이언트 데이터 레이어
 
 ```mermaid
-flowchart LR
+flowchart TD
   IDX["source/index.ts<br/>configureDataSource"] --> SRC["mock.ts 또는 supabase.ts<br/>Repository 묶음"]
   SRC --> ST["store.ts<br/>불변 스냅샷"]
   ST --> Q["useRepositoryQuery.ts<br/>useSyncExternalStore"]
@@ -119,6 +136,9 @@ flowchart LR
   C -- "upsert / remove" --> RA["repositoryActions.ts"]
   RA --> SRC
 ```
+
+<details>
+<summary>파일별 역할</summary>
 
 | 파일 | 역할 |
 | --- | --- |
@@ -130,6 +150,8 @@ flowchart LR
 | `src/data/useRepositoryQuery.ts` | store 를 구독하고 `{ data, status, error, isLoading, upsert, remove }` 를 돌려준다 |
 | `src/data/repositoryActions.ts` | 같은 id 의 쓰기를 순서대로 실행. `optimistic` 이면 먼저 store 를 바꾸고 실패 시 되돌린다. 저장소가 교체됐으면 `Data repository was superseded` 로 실패 |
 | `src/data/<도메인>.ts` | 시드, 순수 셀렉터, 훅. 예: `useTransactions(filter)` 는 필터한 `data` 와 전체 `all` 을 함께 준다 |
+
+</details>
 
 - 낙관적 갱신은 `useTransactions`·`useEvents`·`useChecklist` 만 켠다(`{ optimistic: true }`). 기존 행 수정·삭제에만 적용된다.
 - 대시보드가 초기 조회를 마친 뒤 화면을 마운트하므로 화면마다 목록 캐시를 따로 만들지 않는다.
@@ -148,6 +170,35 @@ flowchart LR
 
 ## 인증
 
+Google 로그인 한 번의 흐름이다. 가입 확인·재설정 메일도 같은 콜백으로 돌아온다.
+
+```mermaid
+sequenceDiagram
+  actor U as 사용자
+  participant B as 로그인 화면
+  participant S as Supabase Auth
+  participant G as Google
+  participant C as /auth/callback
+  U->>B: Google 로 로그인
+  B->>S: signInWithOAuth(redirectTo = 현재 origin)
+  S->>G: 계정 선택
+  G-->>S: 인증 결과
+  alt 복귀 주소가 Redirect URLs 에 있음
+    S-->>C: code 를 붙여 이동
+    C->>S: code 를 세션으로 교환
+    alt 성공
+      C-->>U: next 경로(기본 /dashboard)로 이동
+    else 실패
+      C-->>U: /login?error=사유
+    end
+  else 없음
+    S-->>U: Site URL 로 이동 (다른 사이트로 튕김)
+  end
+```
+
+<details>
+<summary>인증 코드 위치</summary>
+
 | 위치 | 역할 |
 | --- | --- |
 | `proxy.ts` | 서버 쪽 1차 보호(위 요청 흐름) |
@@ -158,6 +209,8 @@ flowchart LR
 | `app/auth/callback/route.ts` | `code`(PKCE)·`token_hash` 교환 후 `next` 로 이동. 실패하면 `/login` 또는 `/forgot` 에 `?error=` 사유 코드 |
 | `src/lib/auth/recovery.ts`, `src/lib/auth/recovery-actions.ts`, `src/lib/auth/recovery-session.ts` | 비밀번호 재설정. 요청한 브라우저를 서명 쿠키로 확인하고, `/reset-password` 전용 10분짜리 쿠키를 발급한다. 서명 키는 `DAYFLOW_PASSWORD_RECOVERY_SECRET`, 없으면 `SUPABASE_SERVICE_ROLE_KEY` |
 | `src/lib/auth/mock-session.ts` | Supabase 키가 없을 때 쓰는 모의 로그인(localStorage `dayflow.auth.mock`) |
+
+</details>
 
 - 로그인 화면은 클라이언트 `useAuth()` 를 쓴다. `app/(auth)/_actions.ts` 의 Server Action 은 남아 있지만 연결된 곳이 없다.
 - 증상별 대응(콜백 오류 코드, Redirect URLs)은 [운영 대응](runbook.md#로그인인증).
@@ -185,11 +238,38 @@ Supabase 클라이언트는 넷이다. 용도를 섞지 않는다.
 
 결제는 Toss 자동결제로 옮기는 중이고, 결제 페이지는 그 브랜치와 함께 추가된다. 아래는 이 트리 기준이다.
 
+```mermaid
+sequenceDiagram
+  actor U as 사용자
+  participant A as Dayflow 화면
+  participant API as /api/checkout
+  participant LS as LemonSqueezy
+  participant W as webhook 라우트
+  participant DB as Supabase
+  U->>A: 업그레이드
+  A->>API: POST billing
+  API->>LS: 체크아웃 생성 (user_id 포함)
+  LS-->>U: 결제 화면
+  par 화면 복귀
+    U->>A: /dashboard?upgraded=1
+    A->>DB: 플랜을 여러 번 다시 조회
+  and 서버 알림
+    LS->>W: 서명된 이벤트
+    W->>DB: webhook_events 선점 (중복 차단)
+    W->>DB: profiles.plan = pro
+  end
+```
+
+<details>
+<summary>단계별 코드</summary>
+
 1. 업그레이드 버튼(`src/screens/settings/sections/Account.tsx`, 모바일 `UpgradeSheet`) → `usePlanCheckout()` → `POST /api/checkout`(`{ billing: "month" | "year" }`).
 2. `src/lib/payments/checkout-handler.ts` 가 origin·본문·로그인·현재 플랜을 확인하고, `createLemonSqueezyCheckout()` 이 `custom.user_id` 를 실어 체크아웃 URL 을 받는다. 복귀 주소는 `/dashboard?upgraded=1`.
 3. LemonSqueezy webhook → `app/api/webhooks/lemonsqueezy/route.ts`: 서명(`x-signature`) → 상점·variant·`test_mode` 확인 → `planForEvent()` 로 `pro`/`free` 결정.
 4. `applyPlanEvent()`(`src/lib/webhooks/apply-plan.ts`) → `webhook_events` 로 중복 선점 → `setUserPlan()`(`src/lib/payments/plan-sync.ts`)이 `plan_updated_at` 보다 오래되지 않은(같거나 새) 이벤트만 `profiles.plan` 에 반영.
 5. 복귀한 화면에서는 `UpgradeReturnWatcher` 가 플랜을 여러 번 다시 읽는다(`src/lib/payments/checkout-return.ts`).
+
+</details>
 
 - `profiles.plan` 은 `free | pro`(`src/data/plan/types.ts`). 일반 사용자 요청의 변경은 `supabase/migrations/0013_protect_profile_plan.sql` 트리거가 되돌린다.
 - Toss 라우트는 서명(`toss-signature`) 검증 후 `PAYMENT.DONE` → `pro`, `PAYMENT.CANCELED`·`SUBSCRIPTION.CANCELED` → `free` 로 같은 `applyPlanEvent()` 를 부르는 stub 이다. Toss 체크아웃을 만드는 코드는 없다.

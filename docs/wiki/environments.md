@@ -6,6 +6,19 @@
 
 ## 환경 한눈에
 
+```mermaid
+flowchart LR
+  subgraph 개발
+    L["로컬<br/>localhost:3000"] --> DD[("개발 Supabase")]
+    V["개발 서버<br/>dev.dayflow.cloud"] --> DD
+  end
+  subgraph 운영
+    P["운영 사이트<br/>dayflow.cloud"] --> PD[("운영 Supabase")]
+  end
+  B1["develop"] -- "배포" --> V
+  B2["main"] -- "배포" --> P
+```
+
 | 항목 | 로컬 | 개발 서버 | 운영 |
 | --- | --- | --- | --- |
 | 브랜치 | 작업 브랜치 | `develop` (개발 Vercel 프로젝트의 Production 브랜치) | `main` |
@@ -24,13 +37,15 @@
 
 판정은 `src/lib/app-env.ts` 한 곳에서 한다. 클라·서버 공용이다.
 
-```
-NEXT_PUBLIC_APP_ENV 가 있으면
-  └ "production" (대소문자·공백 무시) → production
-  └ 그 밖의 값 (dev, Development, 오타 포함) → development
-없으면
-  └ NODE_ENV === "development" (로컬 next dev) → development
-  └ 나머지 → production
+```mermaid
+flowchart TD
+  A{"NEXT_PUBLIC_APP_ENV<br/>값이 있나?"}
+  A -- "있음" --> B{"production 인가?<br/>(대소문자·공백 무시)"}
+  B -- "예" --> P["production"]
+  B -- "아니오 (dev, 오타 포함)" --> D["development"]
+  A -- "없음" --> C{"NODE_ENV 가 development?<br/>(로컬 next dev)"}
+  C -- "예" --> D
+  C -- "아니오" --> P
 ```
 
 | 함수 | 용도 |
@@ -62,12 +77,26 @@ NEXT_PUBLIC_APP_ENV 가 있으면
 
 서버 전용이다. `metadataBase`(OG·canonical), robots·sitemap, 도구 페이지 OG URL, 체크아웃 복귀 주소(`app/api/checkout/route.ts`), 요청에 `origin` 헤더가 없을 때의 인증 메일 복귀 주소(`app/(auth)/_actions.ts`, `src/lib/auth/recovery-actions.ts`)가 쓴다.
 
-우선순위:
+```mermaid
+flowchart TD
+  A{"NEXT_PUBLIC_SITE_URL<br/>이 있나?"} -- "예" --> A1["그 값"]
+  A -- "아니오" --> B{"VERCEL_ENV 가<br/>production 인가?"}
+  B -- "예, 앱 환경이 운영" --> B1["운영 도메인"]
+  B -- "예, 앱 환경이 개발<br/>(주소가 있을 때)" --> B2["그 프로젝트의 대표 주소"]
+  B -- "그 밖" --> C{"Vercel 배포<br/>주소가 있나?"}
+  C -- "예" --> C1["Preview 주소"]
+  C -- "아니오" --> D["운영: 운영 도메인<br/>개발: localhost:3000"]
+```
+
+<details>
+<summary>변수별 우선순위</summary>
 
 1. `NEXT_PUBLIC_SITE_URL` (끝 `/` 제거)
 2. `VERCEL_ENV=production` 이면: 운영 → `https://www.dayflow.cloud`, 개발 → `https://${VERCEL_PROJECT_PRODUCTION_URL}` (값이 없으면 3단계로)
 3. `NEXT_PUBLIC_VERCEL_URL` 또는 `VERCEL_URL` (Preview 배포 주소)
 4. 운영 → `https://www.dayflow.cloud`, 개발 → `http://localhost:3000`
+
+</details>
 
 배포마다 바뀌는 `*.vercel.app` 주소가 운영 canonical 에 박히지 않도록 2단계에서 고정한다.
 

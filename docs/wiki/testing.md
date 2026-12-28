@@ -36,6 +36,16 @@ node --import tsx --test tests/*.test.ts \
 
 `server-only` 를 쓰는 모듈: `src/lib/supabase/admin.ts`, `src/lib/webhooks/apply-plan.ts`, `src/lib/webhooks/dedup.ts`, `src/lib/payments/lemonsqueezy.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/payments/checkout-handler.ts`, `src/lib/auth/recovery-session.ts`. (`src/lib/payments/types.ts` 는 클라와 같이 쓰는 타입이라 `server-only` 가 아니다.)
 
+```mermaid
+flowchart TD
+  A{"무엇을 확인하나?"}
+  A -- "화면을 눌러 보는 흐름" --> E["e2e/"]
+  A -- "운영 빌드의 진입·리다이렉트" --> P["tests/production/"]
+  A -- "함수·훅·라우트" --> B{"server-only 모듈을<br/>직간접으로 import 하나?"}
+  B -- "예" --> S["tests/server/"]
+  B -- "아니오" --> U["tests/"]
+```
+
 **어디에 둘까:** 테스트 대상이 위 모듈을 직접이든 간접이든 import 하면 `tests/server/`, React 훅·렌더링을 쓰면 `tests/`. 둘 다 필요하면 서버 전용 부분을 함수로 떼어 나눈다.
 
 ### 한 파일·한 테스트만 돌리기
@@ -166,6 +176,14 @@ pnpm exec playwright show-trace <trace.zip 경로>   # 실패 trace 보기
 ## CI
 
 `.github/workflows/verify.yml` 은 `pull_request` 와 수동 실행(`workflow_dispatch`)에서 돈다. 두 작업은 서로 독립이다.
+
+```mermaid
+flowchart LR
+  PR["PR 또는 수동 실행"] --> V["verify 작업"]
+  PR --> B["browser 작업"]
+  V --> V1["typecheck → lint<br/>→ test → build"] --> V2["test:production"]
+  B --> B1["test:e2e"] --> B2["스크린샷·실패 자료 업로드"]
+```
 
 | 작업 | 단계 | 환경 |
 | --- | --- | --- |
