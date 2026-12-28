@@ -2,6 +2,7 @@
 // PC 셸 — 사이드바 · 상단 줄 · 로딩 화면 (docs/redesign-2026-12.md §5.1, §5.2-1).
 import Link from "next/link";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { EnvBadge } from "@/components/EnvBadge";
 import { Icon } from "@/components/Icon";
 import { Button, Field, IconButton } from "@/components/ui";
 import { DOW, toLocalYmd } from "@/lib/date";
@@ -136,6 +137,7 @@ function Sidebar({ active }: SidebarProps) {
       <Link href={navKeyToHref("home")} className={s.brand}>
         <BrandMark />
         <span className={s.brandName}>Dayflow</span>
+        <EnvBadge />
       </Link>
 
       <nav aria-label="주 메뉴" className={s.nav}>

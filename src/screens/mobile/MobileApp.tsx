@@ -5,6 +5,7 @@ import styles from "@/screens/mobile/mobile.module.css";
 import { useAuth } from "@/data/auth";
 import { useTransactions } from "@/data/transactions";
 import { toLocalYmd } from "@/lib/date";
+import { EnvBadge } from "@/components/EnvBadge";
 import { Icon } from "@/components/Icon";
 import { IconButton } from "@/components/ui";
 
@@ -199,7 +200,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
       {!stackTop && (
         <header className={styles.dfmTop} inert={memoDetailsOpen}>
           <div className={styles.dfmTitleBlock}>
-            <p className={styles.dfmDate}>{todayLabel()}</p>
+            <p className={styles.dfmDate}>{todayLabel()} <EnvBadge /></p>
             <h1 className={styles.dfmTitle}>{title}</h1>
           </div>
           <div className={styles.dfmTopActions}>

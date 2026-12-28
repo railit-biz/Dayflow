@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { EnvBadge } from "@/components/EnvBadge";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 import { useEscapeKey } from "@/lib/useEscapeKey";
 import { LOGIN_HREF, SIGNUP_HREF } from "./links";
@@ -43,6 +44,7 @@ export function LandingNav() {
         >
           <span className="brand-mark">D</span>
           <span className="brand-name">Dayflow</span>
+          <EnvBadge />
         </button>
         <div className="nav-links">
           <a href="#features">기능</a>
