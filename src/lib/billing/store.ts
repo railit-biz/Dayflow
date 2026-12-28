@@ -1,5 +1,5 @@
 import "server-only";
-// 0017_billing 테이블을 service_role 로 읽고 쓰는 저장소. 결제 서버 라우트에서만 쓴다.
+// 0019_billing 테이블을 service_role 로 읽고 쓰는 저장소. 결제 서버 라우트에서만 쓴다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import type { CheckoutBilling } from "@/lib/payments/types";

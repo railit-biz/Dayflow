@@ -36,7 +36,7 @@ function memoryStore() {
         if (value !== undefined && row[field] !== value) return false;
       }
       const next = { ...row, ...patch };
-      // 0017 의 CHECK 제약과 같다.
+      // 0019 의 CHECK 제약과 같다.
       if (isRenewing(next.status) && !next.billingKey) throw new Error("billing_subscriptions_key_when_renewing");
       rows.set(userId, next);
       return true;
