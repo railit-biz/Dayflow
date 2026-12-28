@@ -5,6 +5,7 @@ import { BrandMark } from "@/screens/auth/BrandMark";
 import { AuthField } from "@/screens/auth/AuthField";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/screens/auth/GoogleIcon";
+import { GoogleConsent } from "@/screens/auth/LegalConsent";
 import type { AuthScreenProps } from "@/screens/auth/authRoute";
 import {
   useCallbackError,
@@ -218,6 +219,7 @@ export const LoginScreen = ({
         >
           <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
         </Button>
+        <GoogleConsent />
       </div>
 
       <div style={{ marginTop: "auto", textAlign: "center", paddingTop: 24 }}>

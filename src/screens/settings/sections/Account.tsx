@@ -6,6 +6,7 @@ import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
 import { usePlanCheckout } from "@/data/plan/useUserPlan";
 import { checkoutTerms } from "@/lib/billing/messages";
+import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import { BillingStatus } from "@/components/billing/BillingStatus";
 import { PlanPicker } from "@/components/billing/PlanPicker";
@@ -78,6 +79,11 @@ export const AccountSection = () => {
           {notice}
         </div>
       )}
+      <p className={styles.planDesc}>
+        <a href={TERMS_PATH} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>이용약관</a>
+        {" · "}
+        <a href={PRIVACY_PATH} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>개인정보처리방침</a>
+      </p>
     </div>
   );
 };

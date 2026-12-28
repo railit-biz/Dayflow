@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { isProductionAppEnv } from "@/lib/app-env";
 import { getSiteUrl } from "@/lib/site-url";
+import { PRIVACY_PATH, TERMS_PATH, isLegalReady } from "@/lib/legal";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -18,6 +19,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       : []),
     { url: `${base}/login`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/signup`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    ...(isLegalReady()
+      ? [TERMS_PATH, PRIVACY_PATH].map((path) => ({
+          url: `${base}${path}`, lastModified: now, changeFrequency: "yearly" as const, priority: 0.2,
+        }))
+      : []),
     { url: `${base}/forgot`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 }

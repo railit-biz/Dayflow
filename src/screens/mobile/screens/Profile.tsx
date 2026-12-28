@@ -7,6 +7,7 @@ import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
 import { usePlanAccess, usePlanCheckout } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
+import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
 import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
 import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
@@ -200,6 +201,18 @@ export const ProfileScreen = ({
       <Group title="앱 정보">
         <li className={styles.row}>
           <RowBody icon="sparkle" title="버전" sub={`v${APP_VERSION}`} />
+        </li>
+        <li>
+          <a href={TERMS_PATH} target="_blank" rel="noreferrer" className={styles.row}>
+            <RowBody icon="note" title="이용약관" />
+            <Icon name="chevronRight" size={16} />
+          </a>
+        </li>
+        <li>
+          <a href={PRIVACY_PATH} target="_blank" rel="noreferrer" className={styles.row}>
+            <RowBody icon="note" title="개인정보처리방침" />
+            <Icon name="chevronRight" size={16} />
+          </a>
         </li>
         <li>
           <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.row}>

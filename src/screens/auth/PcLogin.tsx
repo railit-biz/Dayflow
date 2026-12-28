@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { AUTH_TEXT } from "@/screens/auth/authText";
 import { GoogleIcon } from "@/screens/auth/GoogleIcon";
+import { GoogleConsent } from "@/screens/auth/LegalConsent";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
 import { AuthField } from "@/screens/auth/AuthField";
 import { Button } from "@/components/ui";
@@ -93,6 +94,7 @@ export const PCLogin = ({
           >
             <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
           </Button>
+          <GoogleConsent />
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div

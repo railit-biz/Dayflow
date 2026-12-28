@@ -6,6 +6,7 @@ import { AuthField } from "@/screens/auth/AuthField";
 import { Button } from "@/components/ui";
 import { PasswordStrength } from "@/screens/auth/PasswordStrength";
 import { AgreeCheck } from "@/screens/auth/AgreeCheck";
+import { AgreeText, GoogleConsent, PrivacyNote } from "@/screens/auth/LegalConsent";
 import { SignupSent } from "@/screens/auth/SignupSent";
 import type { AuthScreenProps } from "@/screens/auth/authRoute";
 import { useGoogleSignIn, useSignupForm } from "@/screens/auth/useAuthForms";
@@ -42,6 +43,7 @@ export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dar
       <Button block size="lg" disabled={busy} onClick={google.start}>
         <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
       </Button>
+      <GoogleConsent />
       <div className={styles.separator}>{t.or}</div>
       <form
         className={styles.credentials}
@@ -109,8 +111,9 @@ export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dar
             invalid={form.fieldErrors.agree}
             requiredLabel={t.required}
           >
-            {t.agree1}
+            <AgreeText />
           </AgreeCheck>
+          <PrivacyNote />
         </div>
 
         {errorMsg && (

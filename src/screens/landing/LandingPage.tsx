@@ -1,6 +1,7 @@
 import "@/styles/landing.css";
 import { Fragment } from "react";
 import Link from "next/link";
+import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 import { InteractiveDemo } from "./InteractiveDemo";
 import { LandingNav } from "./LandingNav";
@@ -483,7 +484,7 @@ function CtaBand() {
 }
 
 // ---------- FOOTER ----------
-// 실제로 열리는 곳만 링크한다. 이용약관·개인정보처리방침·고객센터는 문서·창구가 생기면 추가.
+// 실제로 열리는 곳만 링크한다. 고객센터는 창구가 생기면 추가.
 function Footer() {
   return (
     <footer className="footer">
@@ -516,6 +517,8 @@ function Footer() {
           <h5>도움말</h5>
           <ul>
             <li><a href="#faq">자주 묻는 질문</a></li>
+            <li><Link href={TERMS_PATH}>이용약관</Link></li>
+            <li><Link href={PRIVACY_PATH}>개인정보처리방침</Link></li>
           </ul>
         </div>
       </div>
