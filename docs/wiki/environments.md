@@ -85,7 +85,7 @@ flowchart LR
   F["feature/… · fix/…"] -->|병합| D[develop]
   D -->|자동 배포| DEV[dev.dayflow.cloud]
   D -->|확인 후 병합| M[main]
-  M -->|자동 배포| PROD[www.dayflow.cloud]
+  M -->|자동 배포| PROD["운영 (dayflow.cloud)"]
   H["hotfix/… (main 에서)"] -->|병합| M
   M -.->|핫픽스 후 역병합| D
 ```
