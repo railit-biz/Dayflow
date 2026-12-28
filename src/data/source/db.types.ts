@@ -1,3 +1,5 @@
+import type { SavingsGoal, GoalInput } from "@/lib/savings";
+import type { CategoryRule } from "@/lib/ledger-automation";
 import type { LedgerRule, RuleInput } from "@/lib/ledger-rules";
 // ============================================================
 // Supabase 타입 스냅샷. 저장소 마이그레이션과 함께 갱신한다.
@@ -17,6 +19,18 @@ export type Database = {
   };
   public: {
     Tables: {
+      savings_goals: {
+        Row: SavingsGoal & { user_id: string; created_at: string };
+        Insert: GoalInput;
+        Update: GoalInput;
+        Relationships: [];
+      };
+      category_rules: {
+        Row: CategoryRule & { user_id: string; created_at: string };
+        Insert: Omit<CategoryRule, "id">;
+        Update: Pick<CategoryRule, "category">;
+        Relationships: [];
+      };
       ledger_rules: {
         Row: LedgerRule & { user_id: string; created_at: string };
         Insert: RuleInput;
