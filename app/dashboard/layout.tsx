@@ -13,6 +13,7 @@ import {
 import { DemoBanner } from "@/components/DemoBanner";
 import { UpgradeReturnWatcher } from "@/components/UpgradeReturnWatcher";
 import { Button, EmptyState } from "@/components/ui";
+import { DashboardTitle } from "./DashboardTitle";
 import styles from "./layout.module.css";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { usePreferences, usePreferencesSync } from "@/data/preferences";
@@ -245,6 +246,7 @@ export default function AppLayout({
     return (
       <LedgerProvider key={sourceKey} live={mode === "live" && !!userId}>
         <Suspense fallback={<LoadingScreen />}>
+          <DashboardTitle mobile />
           <UpgradeReturnWatcher />
           <div
             style={{
@@ -264,6 +266,9 @@ export default function AppLayout({
 
   return (
     <LedgerProvider key={sourceKey} live={mode === "live" && !!userId}>
+      <Suspense fallback={null}>
+        <DashboardTitle mobile={false} />
+      </Suspense>
       <UpgradeReturnWatcher />
       <AppFrame sidebar={<Sidebar active={active} />} top={<DemoBanner />}>
         <main className={styles.main} data-screen-label={active ?? undefined}>

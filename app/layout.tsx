@@ -6,6 +6,7 @@ import "@/styles/styles.css";
 // (Phase 4b 분할 — 글로벌 번들 축소 + 라우트 단위 leak 격리).
 import { Providers } from "@/lib/providers";
 import { appEnvTitlePrefix, isProductionAppEnv } from "@/lib/app-env";
+import { documentTitle } from "@/lib/page-title";
 import { getSiteUrl } from "@/lib/site-url";
 
 // Phase 4: 웹폰트는 next/font 로 직렬화. @import 위치 사고 영구 차단.
@@ -52,7 +53,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: {
     default: `${titlePrefix}Dayflow — 하루를, 종이에 적던 그대로`,
-    template: `${titlePrefix}%s · Dayflow`,
+    template: documentTitle("%s"),
   },
   // 개발 서버는 검색 결과에 나오지 않게 한다 (robots.ts·sitemap.ts 와 함께).
   ...(isProductionAppEnv() ? {} : { robots: { index: false, follow: false } }),

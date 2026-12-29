@@ -1,7 +1,6 @@
-"use client";
+import type { Metadata } from "next";
+import { DASHBOARD_TITLES } from "@/lib/page-title";
 
-import { LoanCalcPage } from "@/screens/loan/LoanSearch";
+export const metadata: Metadata = { title: DASHBOARD_TITLES.loan };
 
-export default function Page() {
-  return <LoanCalcPage />;
-}
+export { default } from "../loan/LoanClient";
