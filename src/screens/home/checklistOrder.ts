@@ -17,3 +17,8 @@ export function neighborTask(
   const index = list.findIndex((t) => t.id === id);
   return index < 0 ? undefined : (list[index + 1] ?? list[index - 1]);
 }
+
+/** 주소의 #todo-… 가 가리키는 항목. 통합 검색에서 할 일을 고르면 이 주소로 온다. */
+export function taskInHash(hash: string, tasks: readonly ChecklistTask[]): ChecklistTask | undefined {
+  return tasks.find((t) => hash === `#${encodeURIComponent(`todo-${t.id}`)}`);
+}
