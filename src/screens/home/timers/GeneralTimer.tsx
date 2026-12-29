@@ -18,6 +18,7 @@ export function GeneralTimer({ timer: t }: { timer: Countdown }) {
           <Chip
             key={p}
             size="sm"
+            className={styles.preset}
             selected={t.total === p * 60}
             onClick={() => t.reset(p * 60)}
           >
@@ -31,11 +32,11 @@ export function GeneralTimer({ timer: t }: { timer: Countdown }) {
         caption={`총 ${Math.floor(t.total / 60)}분`}
       />
       <div className={styles.controls}>
-        <Button variant="primary" size="sm" onClick={t.toggle}>
+        <Button variant="primary" className={styles.main} onClick={t.toggle}>
           <Icon name={t.running ? "pause" : "play"} size={16} />
           {t.running ? "일시정지" : "시작"}
         </Button>
-        <Button size="sm" onClick={() => t.reset()}>
+        <Button onClick={() => t.reset()}>
           <Icon name="reset" size={16} />
           초기화
         </Button>

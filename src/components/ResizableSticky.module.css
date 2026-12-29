@@ -1,27 +1,29 @@
 .grip {
   position: absolute;
-  inset: auto 0 0 auto;
+  inset: auto var(--space-2) var(--space-2) auto;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--on-highlight);
-  opacity: 0.55;
   cursor: nwse-resize;
   touch-action: none;
   user-select: none;
 }
 .grip:hover, .grip:active, .grip:focus-visible {
-  opacity: 1;
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .grip:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+/* 모바일 메모 탭의 스티커는 종이 끝에 붙이고 평소에는 옅게 둔다 */
+.grip[data-mobile="true"]:not(:hover, :active, :focus-visible) { opacity: 0.55; }
 .grip[data-mobile="true"] {
+  inset: auto 0 0 auto;
   width: 44px;
   height: 44px;
+  border-radius: var(--radius-md);
   cursor: ns-resize;
 }

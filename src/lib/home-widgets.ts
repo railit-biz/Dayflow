@@ -23,3 +23,17 @@ export function moveWidget(layout: HomeLayout, id: Widget, offset: 1 | -1): Home
   [order[from], order[to]] = [order[to], order[from]];
   return { ...layout, order };
 }
+
+export function toggleWidget(layout: HomeLayout, id: Widget): HomeLayout {
+  const hidden = layout.hidden.includes(id)
+    ? layout.hidden.filter((item) => item !== id)
+    : [...layout.hidden, id];
+  return { ...layout, hidden };
+}
+
+/** 켜 두었고 지금 그릴 수도 있는 위젯을 정한 순서대로. */
+export const visibleWidgets = (layout: HomeLayout, canShow: (id: Widget) => boolean): Widget[] =>
+  layout.order.filter((id) => !layout.hidden.includes(id) && canShow(id));
+
+export const hasVisibleWidget = (layout: HomeLayout, canShow: (id: Widget) => boolean): boolean =>
+  visibleWidgets(layout, canShow).length > 0;
