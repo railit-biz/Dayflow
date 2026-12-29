@@ -29,7 +29,7 @@ flowchart LR
 | 화면 표시 | 없음 | 탭 제목 `[개발]`, 화면의 "개발" 표시 |
 | Sentry environment | `production` | `development` |
 
-**DB 적용 상태 (2026-12-29)**: 개발 DB 는 마이그레이션 `0022` 까지 적용한 것을 확인했다. `0023`·`0024` 와 운영 DB 는 [release.sql](../supabase/checks/README.md) 로 어디까지 적용됐는지 확인하고, 배포하기 전에 나머지를 순서대로 적용한다.
+**DB 적용 상태 (2026-12-29)**: 개발 DB 는 마이그레이션 `0024` 까지 적용했다. 운영 DB 는 [release.sql](../supabase/checks/README.md) 로 어디까지 적용됐는지 확인하고, 배포하기 전에 나머지를 순서대로 적용한다.
 
 ### 운영과 개발을 가르는 값
 

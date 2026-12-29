@@ -7,7 +7,7 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 ## 한눈에
 
 - 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0024` (현재 최신 `supabase/migrations/0024_text_size_limits.sql`).
-- 적용 상태: 2026-12-29 에 확인한 것은 개발 DB 의 `0022` 까지다. `0023`·`0024` 와 운영은 [release.sql](../../supabase/checks/README.md) 로 확인한다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
+- 적용 상태: 개발 DB 에는 2026-12-29 에 `0024` 까지 적용했다. 운영은 [release.sql](../../supabase/checks/README.md) 로 확인한다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
 - `0003` 이전 기본 객체(`profiles`, `set_updated_at()`, 첫 `handle_new_user()`, 가입 트리거)는 **저장소 밖에서 만들어졌다**(`0001`·`0002` 라는 파일은 git 이력에도 없다). `supabase/bootstrap/0000_base.sql` 이 이를 재구성한 판이다(운영에는 실행하지 않는다). 근거와 추정 항목은 [supabase/bootstrap/README.md](../../supabase/bootstrap/README.md) 3·10절.
 - public 테이블 18개. 14개는 사용자 소유 행이고 RLS 로 본인 행만 보인다. 결제 3개(`billing_*`)와 `webhook_events` 는 서버(service_role)만 접근한다.
 - 원격 적용은 수동이다(SQL Editor 또는 `psql`). 개발 프로젝트 → 운영 프로젝트 순서([environments.md](environments.md#스키마-변경-반영-순서)).
