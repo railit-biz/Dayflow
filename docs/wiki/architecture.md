@@ -301,7 +301,7 @@ flowchart LR
 
 ## 기능 플래그
 
-`src/lib/feature-flags.ts` 의 `IMAGE_TOOLS_PUBLIC`(현재 `true`) 하나다. 이미지 도구(`/tools/crop`, `/tools/pdf`)를 사이드바(`src/components/Shell.tsx`), 검색(`src/components/SearchOverlay/SearchOverlay.tsx`), 모바일 메뉴(`src/screens/mobile/tabs/Menu.tsx`), 랜딩(`src/screens/landing/LandingPage.tsx`, `src/screens/landing/LandingNav.tsx`), `app/sitemap.ts`, 도구 페이지 JSON-LD 에 노출할지 정한다. 라우트는 플래그와 상관없이 살아 있다. 빌드 env 로 켜는 스위치(`NEXT_PUBLIC_SHOW_TWEAKS`, `NEXT_PUBLIC_DAYFLOW_DEMO`)는 [환경과 배포](environments.md).
+`src/lib/feature-flags.ts` 의 `IMAGE_TOOLS_PUBLIC`(현재 `true`) 하나다. 이미지 도구(`/tools/crop`, `/tools/pdf`)를 사이드바(`src/components/Sidebar.tsx`), 검색(`src/components/SearchOverlay/SearchOverlay.tsx`), 모바일 메뉴(`src/screens/mobile/tabs/Menu.tsx`), 랜딩(`src/screens/landing/LandingPage.tsx`, `src/screens/landing/LandingNav.tsx`), `app/sitemap.ts`, 도구 페이지 JSON-LD 에 노출할지 정한다. 라우트는 플래그와 상관없이 살아 있다. 빌드 env 로 켜는 스위치(`NEXT_PUBLIC_SHOW_TWEAKS`, `NEXT_PUBLIC_DAYFLOW_DEMO`)는 [환경과 배포](environments.md).
 
 ## Tweaks 패널과 데모 모드
 
@@ -315,7 +315,7 @@ flowchart LR
 | 하고 싶은 일 | 시작할 곳 |
 | --- | --- |
 | 보호 경로 추가·리다이렉트 조건 변경 | `proxy.ts` 의 `matcher`·`PROTECTED_PREFIX`, `app/dashboard/layout.tsx` 인증 게이트 |
-| 새 대시보드 메뉴 | `app/dashboard/<이름>/`, `src/lib/nav.ts` 의 `NAV_KEYS`, `src/components/Shell.tsx` 사이드바, 모바일은 `src/screens/mobile/navigation.ts` |
+| 새 대시보드 메뉴 | `app/dashboard/<이름>/`, `src/lib/nav.ts` 의 `NAV_KEYS`, `src/components/Sidebar.tsx` 의 `NAV_GROUPS`, 모바일은 `src/screens/mobile/navigation.ts` |
 | 새 도메인 데이터(테이블) | `src/data/source/types.ts` 의 `DataSource` → `src/data/source/mock.ts`·`src/data/source/supabase.ts`·`src/data/source/mappers/` → `src/data/<도메인>.ts` 훅. 스키마는 [DB](database.md#마이그레이션-추가하기) |
 | 로그인 후 도착지·콜백 오류 처리 | `src/lib/auth/flow.ts` |
 | 플랜 한도 | `src/data/plan/sticky-limit.ts`, `src/lib/ledger-rules.ts` + 새 마이그레이션 |

@@ -63,6 +63,14 @@
 | `--income` | `#2456C7` | `#7FA8F5` | 수입·입금 | — |
 | `--alert` | `#B73B0C` | `#F0895A` | 예산 초과, 삭제 | `--red` |
 | `--pink` / `--blue` | `#FFC1CE` / `#B9DCEC` | 동일 | 스티커 메모 전용 | 기존 유지 |
+| `--cat-work` | `#B73B0C` | `#F0895A` | 일정 분류 업무 | — |
+| `--cat-me` | `#E89AAC` | 동일 | 일정 분류 개인 | — |
+| `--cat-body` | `#8EC0D6` | 동일 | 일정 분류 운동 | — |
+| `--cat-money` | `#3F8A56` | `#8DD7A4` | 일정 분류 금융 | — |
+| `--cat-etc` | `#55514A` | `#A09A8D` | 일정 분류 기타 | — |
+
+- 일정 색은 `eventColor(event)`(`src/lib/categories.ts`)로 고른다. 화면에서 `event.color` 를 직접 읽지 않는다. 개인·운동은 밝은 바탕에서 대비가 낮아 점으로만 쓰고 분류 이름을 함께 적는다.
+- 라이트 화면 안의 어두운 구역은 `data-theme="dark"` 를 붙인다. 그 요소가 `background: var(--paper); color: var(--ink)` 를 직접 준다.
 
 - 지출 금액은 `--ink` + `−` 기호, 수입은 `--income` + `+` 기호. 색만으로 구분하지 않는다.
 - `--green` 은 남겨 두되 신규 사용 금지. 포인트 컬러 4종(yellow/coral/mint/lilac)은 그대로 `--yellow` 를 바꾼다.
@@ -97,16 +105,33 @@
 
 | 컴포넌트 | 요약 |
 |---|---|
-| `Button` | `variant: "primary" \| "secondary" \| "ghost" \| "danger"`, `size: "md"(44px) \| "sm"(36px)`, 실제 `<button>`; `href` 주면 `<a>` |
+| `Button` | `variant: "primary" \| "secondary" \| "ghost" \| "danger"`, `size: "lg"(52px) \| "md"(44px) \| "sm"(36px)`, 실제 `<button>`; `href` 주면 `<a>` |
 | `IconButton` | 정사각 44/36px, `aria-label` 필수 |
 | `Segmented` | `options`, `value`, `onChange`. `role="group"` + `aria-pressed` |
 | `Chip` | 선택형 알약. `selected` 면 `--highlight` 바탕 + `--ink` 테두리 |
 | `Card` | `--surface` + 1px `--line` + `--radius-lg`, `padding` prop |
-| `PageHeader` | 제목(`h1`, `--text-xl`) + 선택적 보조줄 + 우측 액션 슬롯. 손글씨 부제 없음 |
+| `PageHeader` | 제목(`h1`, `--text-xl`) + 선택적 보조줄(`subPlacement: "above" \| "inline" \| "below"`) + 우측 액션 슬롯. 손글씨 부제 없음 |
 | `Amount` | `value`, `type: "in" \| "out"`, 기호·색·고정폭 숫자·`₩` 표기 일괄 처리 |
-| `Badge` | 작은 라벨(`결제`, `입금`, D-day). `tone: "neutral" \| "highlight" \| "income"` |
-| `Field` | `label` + 입력 슬롯 + 오류 문구. 44px 높이 |
+| `Badge` | 작은 라벨(`결제`, `입금`, D-day). `tone: "neutral" \| "highlight" \| "income" \| "alert" \| "soon"` |
+| `Field` | `label` + 입력 슬롯 + 오류 문구. 44px 높이. 모바일 시트는 `labelPosition="inside"`(48px), 큰 금액은 `size="lg"`(60px) |
 | `EmptyState` | 제목 + 한 줄 설명 + 선택적 액션 |
+| `SegmentedNav` | 주소로 나뉘는 탭 한 줄. 링크 + `aria-current="page"`, 좁으면 가로 스크롤 |
+| `TextLink` | 밑줄 글자 링크(`--text-sm`, `--ink-2`). 터치 기기에서 누르는 자리 44px |
+| `Notice` | 알림 한 줄(최소 52px). `tone: "neutral" \| "alert"`, `icon`, `action` |
+| `ProgressBar` | 비율 막대 12px/`thin` 8px. `tone: "normal" \| "near" \| "over" \| "muted"`, `marker`(경과선), `mark`(예산 지점) |
+| `StackedBar` | 전체를 몫으로 나눈 막대. 이름과 금액을 적은 범례를 함께 둔다 |
+| `Switch` | 44×26. 켜짐은 `--ink` 바탕 + `--highlight` 손잡이, 다크는 `--on-ink` 손잡이(밝은 바탕에 노랑이 묻혀서) |
+| `Checkbox` | 진짜 체크박스 + 글자. 줄 전체 44px |
+| `RowList` · `Row` | 카드 안 줄 목록. 구분선은 줄 안쪽 여백 안에만 |
+| `KeyValueList` | 이름–값 `<dl>` |
+| `Table` | 실제 표. 줄 52/`compact` 44, 머리 40, 좁으면 표만 스크롤 |
+| `Avatar` · `Dot` · `Marker` · `DoneMark` | 사용자 원 · 색 점 · 형광펜 · 완료 체크 원 |
+
+`src/components/` 의 `Brand`(로고), `Paper`(점 무늬 판·스티커 종이), `ConfirmActions`(목록 줄의 확인 묶음), `billing/PlanComparison`(무료·Pro 비교표)도 함께 쓴다.
+
+예산 상태는 `budgetUsage(쓴 돈, 예산)`(`src/lib/budget-status.ts`) 하나로 정한다. 85%부터 "거의 다 썼어요", 쓴 돈이 예산 이상이면 "초과".
+
+공용 부품과 화면 부품은 props 만 받아 그리고, 상태·저장·조회는 훅이나 부르는 쪽에 둔다. 상태별 문구와 역할은 `tests/support/render.ts` 로 확인한다.
 
 ## 5. 정보 구조와 화면별 명세
 
@@ -374,21 +399,21 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
 ### 8.4 PC 셸 (Shell · Icon · nav)
 
 [Topbar] import { Topbar, type TopbarProps } from "@/components/Shell";
-props: { headline?: string; onQuickEntry?: (text: string) => void; onSearch?: () => void; dark?: boolean; onToggleDark?: () => void; timerSlot?: React.ReactNode }
+props: { today: Date; headline?: string; onQuickEntry?: (text: string) => void; onSearch?: () => void; dark?: boolean; onToggleDark?: () => void; timerSlot?: React.ReactNode; widgetSlot?: React.ReactNode }
 - headline 이 없거나 "" 이면 "오늘도 차근차근 적어봐요" 를 씁니다. 날짜("12월 14일 월요일")는 Topbar 가 직접 그립니다(<time>, h1 위).
-- 빠른 기록 입력칸은 onQuickEntry 를 줄 때만 보입니다(숨은 라벨 "빠른 기록", 폭 320px, Field 사용). Enter 를 누르면 trim 한 내용으로 onQuickEntry(text) 를 호출하고 칸을 비웁니다. 빈 문자열과 한글 조합 중의 Enter 는 무시합니다.
-- 검색 버튼("검색 ⌘K", aria-keyshortcuts 지정)은 onSearch 를 줄 때만 보입니다. 테마 버튼(aria-label "다크 모드로 바꾸기"/"라이트 모드로 바꾸기")은 onToggleDark 를 줄 때만 보입니다. timerSlot 은 오른쪽 끝에 그대로 놓입니다.
+- 빠른 기록 입력칸은 onQuickEntry 를 줄 때만 보입니다(숨은 라벨 "빠른 기록", 폭 260~340px, Field 사용). Enter 를 누르면 trim 한 내용으로 onQuickEntry(text) 를 호출하고 칸을 비웁니다. 빈 문자열과 한글 조합 중의 Enter 는 무시합니다.
+- 검색 버튼("검색 ⌘K", aria-keyshortcuts 지정)은 onSearch 를 줄 때만 보입니다. 테마 버튼(aria-label "다크 모드로 바꾸기"/"라이트 모드로 바꾸기")은 onToggleDark 를 줄 때만 보입니다. 순서는 빠른 기록 → 검색 → timerSlot → widgetSlot → 테마입니다.
 - 루트는 <header>, 제목은 h1(--text-xl/700) 입니다. 아래 여백은 --space-5 입니다.
 
 [Icon] import { Icon } from "@/components/Icon"; props { name: string; size?: number (기본 18); className?: string }. 24 격자, 선 굵기 1.6, currentColor, 항상 aria-hidden.
-전체 이름: home, wallet, repeat, crop, pdf, coin, cash, note, settings, bell, moon, sun, plus, check, x, play, pause, reset, arrow, arrowUp, arrowDown, search, trash, cal, sparkle, zap, coffee, target, flame, copy, folder, star, starFilled, pin, pinFilled, tag, bold, italic, list, image, link, more, history, quote, h1, logout, close, arrowRight, chevronLeft, chevronRight, chevronDown, chevronUp, filter, download, upload, receipt, board, timer, user, edit, calculator, alert
+전체 이름: home, wallet, repeat, crop, pdf, coin, cash, note, settings, bell, moon, sun, plus, check, x, play, pause, reset, arrow, arrowUp, arrowDown, search, trash, cal, sparkle, zap, coffee, target, flame, copy, folder, star, starFilled, pin, pinFilled, tag, bold, italic, list, image, link, more, history, quote, h1, logout, close, arrowRight, chevronLeft, chevronRight, chevronDown, chevronUp, filter, download, upload, receipt, board, timer, user, edit, calculator, alert, info, minus, rotateLeft, rotateRight, flipHorizontal, clock, mail, lock, key, shield, eye, eyeOff
 (close 는 x 와 모양이 같습니다. more 는 가로 점 3개입니다.)
 
 [Sidebar] <Sidebar active={NavKey | null} />. 예전 onSelect prop 은 없앴고, 항목이 next/link 로 직접 이동합니다.
 active 키(NavKey, src/lib/nav.ts 의 NAV_KEYS): "home" | "txns" | "subs" | "calendar" | "memo" | "salary" | "loan" | "crop" | "pdf" | "settings". "settings" 이면 하단 환경설정 버튼이 눌린 모양이 됩니다.
 pathToNavKey(pathname) 대응: /dashboard → home, /dashboard/ledger → txns, /dashboard/cash → loan, /tools/crop·/tools/pdf → crop·pdf, 그 밖의 경로는 null.
 
-[기타 export] Shell.tsx 의 AppFrame({ sidebar, top?, children }) 는 .app 2단 틀이고 top 은 본문 칸 맨 위 띠(데모 배너) 자리입니다. LoadingScreen 은 전체 화면 로고 + 뼈대, PageSkeleton 은 본문 자리 뼈대입니다. 두 화면 모두 role=status, 0.15초 늦게 나타나며 prefers-reduced-motion 을 따릅니다. 타입 AppFrameProps, SidebarProps, TopbarProps.
+[기타 export] Shell.tsx 의 AppFrame({ sidebar?, top?, children }) 는 2단 틀이고(sidebar 가 없으면 한 칸) top 은 본문 칸 맨 위 띠(데모 배너) 자리입니다. LoadingScreen 은 전체 화면 로고 + 뼈대, PageSkeleton 은 본문 자리 뼈대입니다. 두 화면 모두 role=status, 0.15초 늦게 나타나며 prefers-reduced-motion 을 따릅니다. 타입 AppFrameProps, SidebarProps, TopbarProps.
 nav.ts 의 export 는 NAV_KEYS, type NavKey, navKeyToHref(key)(기존과 동일), pathToNavKey(pathname) 입니다.
 
 ### 8.5 공용 연결부 (이미 구현됨 — 그대로 쓴다)

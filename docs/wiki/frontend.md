@@ -75,11 +75,17 @@ flowchart LR
 | `Segmented` | 몇 개 중 하나만 고르는 전환(필터, 주기). 그룹 이름(`aria-label`/`aria-labelledby`)이 타입으로 필수 |
 | `Chip` | 선택형 알약 버튼(분류 고르기 등). `selected` 를 주면 `aria-pressed` |
 | `Card` | 카드 틀. `heading`·`actions` 로 머리줄, `padding` 으로 안쪽 여백 |
-| `PageHeader` | 화면 제목(h1). `sub`(제목 위 줄), `children`(제목 옆), `actions`(오른쪽) |
+| `PageHeader` | 화면 제목(h1). `sub` + `subPlacement`(위·옆·아래), `children`(제목 옆), `actions`(오른쪽) |
 | `Amount` / `formatAmount` | 금액 표시. ₩·쉼표·부호(지출은 U+2212)·수입 색을 한 곳에서 |
-| `Badge` | 작은 라벨. `tone`: `neutral` · `highlight` · `income` · `alert` |
+| `Badge` | 작은 라벨. `tone`: `neutral` · `highlight` · `income` · `alert` · `soon`(준비중) |
 | `Field` | 라벨 + 입력 하나 + 도움말·오류. `id`·`aria-describedby`·`aria-invalid` 를 자동으로 잇는다 |
 | `EmptyState` | 빈 목록·오류 화면. 제목 + 설명 + 선택 액션 |
+| `SegmentedNav` / `TextLink` | 주소로 나뉘는 탭 한 줄 / 밑줄 글자 링크 |
+| `Switch` / `Checkbox` | 바로 저장되는 설정 / 저장 버튼이 있는 폼과 할 일 |
+| `ProgressBar` / `StackedBar` | 비율 막대 / 전체를 몫으로 나눈 막대 |
+| `Notice` | 화면 안 알림 한 줄 |
+| `RowList`+`Row` / `KeyValueList` / `Table` | 카드 안 줄 목록 / 이름–값 줄 / 실제 표 |
+| `Avatar` / `Dot` / `Marker` / `DoneMark` | 사용자 원 / 색 점 / 형광펜 / 완료 체크 원 |
 
 ### 그 밖의 공용 컴포넌트
 
@@ -88,7 +94,10 @@ flowchart LR
 | `Modal` | `src/components/Modal.tsx` | PC 대화상자. `role="dialog"`, `aria-modal`, `label` 필수. 포커스 가두기·ESC·포커스 복귀는 `src/hooks/useDialog.ts` |
 | `ModalCloseButton`, `ModalEditActions`, `useModalAction` | `src/components/ModalActions.tsx` | 모달 닫기 버튼, 저장·삭제(삭제 확인 포함) 하단 줄, 저장 상태 |
 | `ModalForm.module.css` | `src/components/ModalForm.module.css` | 모달 안 폼 뼈대(`form`, `fields`, `group`, `chipRow`, `error`) |
-| `AppFrame`, `Sidebar`, `Topbar`, `LoadingScreen`, `PageSkeleton` | `src/components/Shell.tsx` | PC 셸. `Topbar` 는 지금 PC 홈에서만 쓴다 |
+| `AppFrame`, `Sidebar`, `Topbar`, `LoadingScreen`, `PageSkeleton` | `src/components/Shell.tsx`(모아서 내보내기) | PC 셸. 실제 파일은 `AppFrame`·`Sidebar`·`Topbar`·`Loading` 으로 나뉜다. `Topbar` 는 PC 홈에서만 쓴다 |
+| `Brand` | `src/components/Brand.tsx` | D 마크 + 이름. `href` 를 주면 링크 |
+| `ConfirmActions` | `src/components/ConfirmActions.tsx` | 목록 줄의 삭제처럼 버튼을 확인 묶음으로 바꾸는 부품. 포커스를 함께 옮긴다 |
+| `Desk`, `StickyPaper` | `src/components/Paper.tsx` | 점 무늬 판과 스티커 종이의 모양 |
 | `Icon` | `src/components/Icon.tsx` | 모든 아이콘. 이름 목록은 스펙 §8.4 |
 | `SearchOverlay` | `src/components/SearchOverlay/SearchOverlay.tsx` | ⌘K 전체 검색. 레이아웃이 그리고, 열기는 `useSearchStore` |
 | `CalendarEventRow` | `src/components/CalendarEventRow.tsx` | 일정 한 줄(홈 미니 캘린더·캘린더 화면) |
@@ -103,7 +112,8 @@ flowchart LR
 | `sheets/useSheet.ts` | `Sheet` 안에서 쓰는 동작: ESC, 포커스 가두기, 배경 inert, 끌어내려 닫기 |
 | `sheets/useSheetAction.ts` + `sheets/SheetFormActions.tsx` | 시트 저장·삭제 상태와 하단 버튼 줄. 성공하면 토스트를 띄우고 닫는다 |
 | `sheets/MobileSheets.tsx` | 어떤 시트가 무엇을 들고 열렸는지 관리. 새 시트는 여기와 `MobileApp` 에 연결한다 |
-| `shared/SubHeader.tsx` | 스택 화면 머리줄(뒤로 + h1 + 액션) |
+| `shared/SubHeader.tsx` | 스택 화면 머리줄(뒤로 + h1 + 액션, 아래 설명) |
+| `shared/ChipRow.tsx` | 가로로 넘기는 칩 한 줄. `ChipNav`(보기 나누기), `ChipFilter`(거르기) |
 | `shared/SwipeRow.tsx` | 옆으로 밀어 삭제(`onDelete`)나 다른 동작(`actions`)을 여는 목록 행 |
 | `shared/Toast.tsx` | `showToast(message, tone)`, `showSaveError()` |
 | `shared/MobileScreenState.tsx` | `MobileListState` 로 목록의 로딩·오류·빈 상태 |
@@ -181,7 +191,7 @@ stateDiagram-v2
 | 변수 | 글꼴 | 쓰는 곳 |
 | --- | --- | --- |
 | `--sans` | Pretendard 가변(`pretendard` 패키지 woff2 를 `next/font/local` 로) | 본문 전체 |
-| `--hand` | Gaegu | 로고(`src/components/Shell.module.css` 의 `.brandName`), 모바일 프로필 아바타(`src/screens/mobile/screens/Profile.module.css`), 랜딩(`src/styles/landing.css`) |
+| `--hand` | Gaegu | 로고(`src/components/Brand.module.css` 의 `.name`), 모바일 프로필 아바타(`src/screens/mobile/screens/Profile.module.css`), 랜딩(`src/styles/landing.css`) |
 | `--code` | JetBrains Mono(`preload: false`) | 코드 블록(`src/screens/memo/MemoEditor.module.css`, `src/components/Modal.css`) |
 
 - 숫자는 `body` 의 `font-variant-numeric: tabular-nums` 로 폭이 고정된다. 금액에 고정폭 글꼴을 따로 쓰지 않는다. `--mono` 는 `--sans` 의 레거시 별칭이다.
@@ -204,7 +214,7 @@ flowchart LR
 라우트와 연결
 
 - [ ] `app/dashboard/<이름>/page.tsx` → `<이름>Client.tsx`("use client") → `src/screens/<이름>/<이름>Page.tsx` 구조로 만든다. `useSearchParams` 를 쓰면 Client 에서 `Suspense` 로 감싼다(`app/dashboard/memo/MemoClient.tsx`).
-- [ ] 메뉴에 넣을 거면 `src/lib/nav.ts` 의 `NAV_KEYS`, `src/components/Shell.tsx` 의 `NAV_GROUPS`, `src/components/SearchOverlay/SearchOverlay.tsx` 의 `PAGE_INDEX` 를 같이 고친다.
+- [ ] 메뉴에 넣을 거면 `src/lib/nav.ts` 의 `NAV_KEYS`, `src/components/Sidebar.tsx` 의 `NAV_GROUPS`, `src/components/SearchOverlay/SearchOverlay.tsx` 의 `PAGE_INDEX` 를 같이 고친다.
 - [ ] 모바일에서도 보여야 하면 `src/screens/mobile/navigation.ts` 의 `ROUTES` 와 `src/screens/mobile/MobileApp.tsx`·`src/screens/mobile/tabs/Menu.tsx` 에 연결한다. 모바일은 라우트 page 를 그리지 않는다.
 
 화면
