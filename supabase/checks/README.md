@@ -20,8 +20,6 @@ PGOPTIONS='-c default_transaction_read_only=on' \
   psql "$DB_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --file=supabase/checks/release.sql
 ```
 
-Session pooler 를 거치면 `PGOPTIONS` 가 먹지 않을 수 있다. 그래도 파일에는 `select` 문 하나뿐이다.
-
 - 결과는 테이블마다 한 행, 모두 **18행**이다. 모든 행의 `structural_check` 가 `expected structure` 인지 본다. `psql` 이 성공으로 끝났다는 것은 쿼리가 돌았다는 뜻일 뿐이다.
 - 한 행에는 처음 걸린 문제 하나만 나온다. 고친 뒤 다시 실행한다.
 - `details` 열에는 정책의 식과 역할이 나온다. `(select auth.uid())` 형태인지 눈으로 확인한다.
