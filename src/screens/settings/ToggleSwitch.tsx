@@ -1,4 +1,4 @@
-import styles from "@/screens/settings/SettingsPage.module.css";
+import { Switch } from "@/components/ui";
 
 export interface ToggleSwitchProps {
   on: boolean;
@@ -8,18 +8,7 @@ export interface ToggleSwitchProps {
   label: string;
 }
 
-// 환경설정용 on/off 스위치 (controlled)
+/** @deprecated 공용 Switch 를 쓴다. 설정 화면이 모두 옮겨 가면 지운다. */
 export function ToggleSwitch({ on, onChange, label }: ToggleSwitchProps) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      className={styles.toggle + (on ? " " + styles.on : "")}
-      onClick={() => onChange?.(!on)}
-    >
-      <span className={styles.toggleThumb} />
-    </button>
-  );
+  return <Switch checked={on} onChange={onChange} aria-label={label} />;
 }

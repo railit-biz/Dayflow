@@ -1,0 +1,9 @@
+.dot {
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  forced-color-adjust: none;
+}
+.square {
+  border-radius: 3px;
+}

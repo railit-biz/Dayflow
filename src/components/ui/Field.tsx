@@ -14,6 +14,7 @@ import accessibility from "./visuallyHidden.module.css";
 // 라벨 + 입력 상자(44px) + 도움말/오류 문구.
 // 입력 컨트롤은 children 으로 하나만 넣는다 (<input>, <select>, <textarea>).
 // Field 가 컨트롤에 id · aria-describedby · aria-invalid 를 채워 라벨/문구와 연결한다.
+// labelPosition="inside" 는 상자 안 왼쪽에 라벨을 둔다(모바일 시트). 진짜 <label> 이라 연결은 같다.
 // 컨트롤 자체의 테두리·바탕은 지우고 바깥 상자가 그린다 → 화면 쪽 스타일 불필요.
 //
 //   <Field label="금액" error={amountError}>
@@ -35,6 +36,12 @@ interface FieldOwnProps {
   label: ReactNode;
   /** 라벨을 화면에서 숨긴다(스크린리더에는 읽힘). 검색창처럼 자리표시자로 충분할 때. */
   hideLabel?: boolean;
+  /** above: 상자 위(기본) · inside: 상자 안 왼쪽. 여러 칸의 값이 한 줄로 서게 labelWidth 를 맞춘다. */
+  labelPosition?: "above" | "inside";
+  /** inside 라벨의 최소 폭(px). 짧은 라벨 44(기본), 구독처럼 긴 라벨 88. */
+  labelWidth?: 44 | 88;
+  /** md: 44px(inside 는 48) · lg: 60px. 높이만 바꾸고, 큰 글자는 시트의 forms.amount · forms.quick 으로 준다. */
+  size?: "md" | "lg";
   /** 도움말 한 줄. 오류가 있으면 오류 문구가 대신 보인다. */
   hint?: ReactNode;
   /** 오류 문구. 값이 있으면 상자 테두리가 --alert, 컨트롤에 aria-invalid. */
@@ -59,6 +66,9 @@ function hasContent(node: ReactNode): boolean {
 export function Field({
   label,
   hideLabel = false,
+  labelPosition = "above",
+  labelWidth = 44,
+  size = "md",
   hint,
   error,
   leading,
@@ -83,18 +93,28 @@ export function Field({
     "aria-invalid": invalid ? true : childProps["aria-invalid"],
   });
 
+  const inside = labelPosition === "inside";
+  const labelElement = (
+    <label
+      htmlFor={controlId}
+      className={cx(
+        inside ? styles.insideLabel : styles.label,
+        inside && labelWidth === 88 && styles.wideLabel,
+        hideLabel && accessibility.visuallyHidden,
+      )}
+    >
+      {label}
+    </label>
+  );
+
   return (
     <div
       {...rest}
       className={cx(styles.field, invalid && styles.invalid, className)}
     >
-      <label
-        htmlFor={controlId}
-        className={cx(styles.label, hideLabel && accessibility.visuallyHidden)}
-      >
-        {label}
-      </label>
-      <div className={styles.box}>
+      {!inside && labelElement}
+      <div className={cx(styles.box, inside && styles.inside, size === "lg" && styles.lg)}>
+        {inside && labelElement}
         {hasContent(leading) && <span className={styles.affix}>{leading}</span>}
         {control}
         {hasContent(trailing) && (

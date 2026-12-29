@@ -1,0 +1,26 @@
+.link {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.link:hover:not(:disabled) {
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .link::after {
+    content: "";
+    position: absolute;
+    inset: -13px -8px;
+  }
+}

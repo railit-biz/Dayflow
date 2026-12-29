@@ -19,6 +19,8 @@ interface CardOwnProps {
   headingLevel?: 2 | 3;
   /** 머리줄 오른쪽 슬롯 (예: "전체 거래" 링크) */
   actions?: ReactNode;
+  /** 모바일 카드 머리 — 높이 44 로 넓혀 링크를 누르기 쉽게 하고, 넓어진 만큼 위아래를 당긴다. */
+  touchHead?: boolean;
   className?: string;
   children?: ReactNode;
 }
@@ -39,6 +41,7 @@ export function Card({
   heading,
   headingLevel = 2,
   actions,
+  touchHead = false,
   className,
   children,
   ...rest
@@ -57,7 +60,7 @@ export function Card({
       className={cx(styles.card, PADDING_CLASS[padding], className)}
     >
       {hasHead && (
-        <div className={styles.head}>
+        <div className={cx(styles.head, touchHead && styles.touchHead)}>
           {hasHeading && (
             <Heading id={headingId} className={styles.heading}>{heading}</Heading>
           )}

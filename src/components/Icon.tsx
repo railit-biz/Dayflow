@@ -347,6 +347,74 @@ const Icon = ({ name, size = 18, className }: IconProps) => {
         <path d="M12 9v4M12 17h.01" />
       </>
     ),
+    info: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 8h.01" />
+      </>
+    ),
+    minus: <path d="M5 12h14" />,
+    rotateLeft: (
+      <>
+        <path d="M4 4v5h5" />
+        <path d="M4.6 9A8.5 8.5 0 1 1 3.5 13" />
+      </>
+    ),
+    rotateRight: (
+      <>
+        <path d="M20 4v5h-5" />
+        <path d="M19.4 9A8.5 8.5 0 1 0 20.5 13" />
+      </>
+    ),
+    flipHorizontal: (
+      <>
+        <path d="M12 3v18" strokeDasharray="2 3" />
+        <path d="M8.5 7.5v9H3z" />
+        <path d="M15.5 7.5v9H21z" />
+      </>
+    ),
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3.5 2" />
+      </>
+    ),
+    mail: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3.5 7.5L12 13l8.5-5.5" />
+      </>
+    ),
+    lock: (
+      <>
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+      </>
+    ),
+    key: (
+      <>
+        <circle cx="8" cy="15.5" r="4.5" />
+        <path d="M11.2 12.3L20 3.5M16.5 7l3 3M13.8 9.7l1.8 1.8" />
+      </>
+    ),
+    shield: (
+      <>
+        <path d="M12 3l7.5 3v5.5c0 4.5-3.1 8-7.5 9.5-4.4-1.5-7.5-5-7.5-9.5V6z" />
+        <path d="M9 12l2 2 4-4" />
+      </>
+    ),
+    eye: (
+      <>
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    ),
+    eyeOff: (
+      <>
+        <path d="M9.9 5.7A9.4 9.4 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.8 3.5M6.2 7.2A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9.3 9.3 0 0 0 4.4-1.1" />
+        <path d="M10 10a3 3 0 0 0 4 4M4 4l16 16" />
+      </>
+    ),
   };
   return <svg {...props}>{paths[name] || null}</svg>;
 };

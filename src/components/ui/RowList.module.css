@@ -1,0 +1,92 @@
+.list {
+  --row-inset: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.insetNone {
+  --row-inset: 0px;
+}
+.insetMd {
+  --row-inset: var(--space-6);
+}
+.insetSm {
+  --row-inset: var(--space-4);
+}
+/* 구분선은 줄 안쪽 여백에 맞추고, 밀어서 삭제하는 줄의 내용보다 위에 그린다 */
+.list > li {
+  position: relative;
+}
+.list > li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: var(--row-inset);
+  left: var(--row-inset);
+  z-index: 3;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1) var(--row-inset, 0px);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+  text-align: left;
+  text-decoration: none;
+}
+.action {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.action:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .action:hover:not(:disabled) {
+    background: var(--paper);
+  }
+}
+
+.leading,
+.trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+}
+.trailing {
+  max-width: 55%;
+  text-align: right;
+}
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.title {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.sub {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
