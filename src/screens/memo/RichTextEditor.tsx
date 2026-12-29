@@ -307,6 +307,18 @@ export default function RichTextEditor({
     }
   };
 
+  // 삭제하는 동안 편집기가 inert 라 포커스를 잃는다. 지우지 못했으면 누른 버튼으로 돌려준다.
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const deleteStarted = useRef(false);
+  useEffect(() => {
+    if (deletePending) {
+      deleteStarted.current = true;
+    } else if (deleteStarted.current) {
+      deleteStarted.current = false;
+      if (!deletedRef.current && document.activeElement === document.body) deleteButton.current?.focus();
+    }
+  }, [deletePending]);
+
   // ── 정보 팝오버 ──
   const [infoOpen, setInfoOpen] = useState(false);
   const infoButton = useRef<HTMLButtonElement>(null);
@@ -420,6 +432,7 @@ export default function RichTextEditor({
             <Icon name={copied ? "check" : "link"} size={16} />
           </IconButton>
           <IconButton
+            ref={deleteButton}
             size="sm"
             variant="ghost"
             className={styles.danger}
