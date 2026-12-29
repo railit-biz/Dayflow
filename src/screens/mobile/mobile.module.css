@@ -37,8 +37,8 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: calc(var(--dfm-safe-top) + var(--space-4))
-    calc(var(--dfm-safe-right) + var(--space-5)) var(--space-3)
-    calc(var(--dfm-safe-left) + var(--space-5));
+    calc(var(--dfm-safe-right) + var(--space-4)) var(--space-2)
+    calc(var(--dfm-safe-left) + var(--space-4));
   background: var(--paper);
 }
 .dfmTitleBlock {
@@ -48,6 +48,7 @@
 .dfmDate {
   margin: 0;
   font-size: var(--text-sm);
+  line-height: var(--leading-snug);
   color: var(--ink-3);
 }
 .dfmTitle {
@@ -60,10 +61,19 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* 홈 제목은 이름과 예산 상태가 함께 들어가 길다. 두 줄까지 보여 준다. */
+.dfmTitleLong {
+  display: -webkit-box;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .dfmTopActions {
   display: flex;
   flex-shrink: 0;
-  gap: var(--space-2);
+  margin-right: calc(var(--space-1) * -1);
 }
 .dfmAvatarBtn {
   display: grid;
@@ -71,30 +81,15 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--highlight);
-  color: var(--on-highlight);
+  background: none;
   font: inherit;
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
   cursor: pointer;
 }
-
-/* 공용 아이콘 버튼 (SubHeader 뒤로, 구독 추가 등) */
-.dfmIconBtn {
-  position: relative;
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
+.dfmAvatarBtn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 
 /* ---------- 스크롤 본문 ---------- */
@@ -114,10 +109,20 @@
 
 /* ---------- 스택 화면 머리 ---------- */
 .dfmSubHead {
+  margin-bottom: var(--space-4);
+}
+.dfmSubRow {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  min-height: 44px;
+}
+.dfmSubDesc {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  word-break: keep-all;
+  color: var(--ink-3);
 }
 .dfmSubTitle {
   flex: 1;
@@ -217,8 +222,10 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
-  padding: var(--space-2) calc(var(--dfm-safe-right) + var(--space-2))
-    calc(var(--dfm-safe-bottom) + var(--space-2))
+  box-sizing: border-box;
+  /* 내용 72 + 홈 인디케이터 여백 */
+  min-height: calc(72px + var(--dfm-safe-bottom));
+  padding: 0 calc(var(--dfm-safe-right) + var(--space-2)) var(--dfm-safe-bottom)
     calc(var(--dfm-safe-left) + var(--space-2));
   border-top: 1px solid var(--line);
   background: var(--surface);
@@ -228,9 +235,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
-  min-height: 48px;
+  min-height: 52px;
   padding: 0;
   border: none;
   background: none;
@@ -265,7 +272,6 @@
   border: none;
   border-radius: 50%;
   background: var(--ink);
-  box-shadow: var(--shadow-md);
   color: var(--highlight);
   cursor: pointer;
 }

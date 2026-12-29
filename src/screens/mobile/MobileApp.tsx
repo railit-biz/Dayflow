@@ -7,7 +7,7 @@ import { useTransactions } from "@/data/transactions";
 import { toLocalYmd } from "@/lib/date";
 import { EnvBadge } from "@/components/EnvBadge";
 import { Icon } from "@/components/Icon";
-import { IconButton } from "@/components/ui";
+import { Avatar, IconButton } from "@/components/ui";
 
 import { MobileHome } from "@/screens/mobile/tabs/Home";
 import { MobileLedger } from "@/screens/mobile/tabs/Ledger";
@@ -72,7 +72,6 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     });
   const { user } = useAuth();
   const userName = user?.displayName || user?.email?.split("@")[0] || "";
-  const avatarChar = (userName[0] ?? "나").toUpperCase();
   const { all: txnsAll } = useTransactions();
   const budget = useMonthBudget(txnsAll);
 
@@ -209,11 +208,11 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         <header className={styles.dfmTop} inert={memoDetailsOpen}>
           <div className={styles.dfmTitleBlock}>
             <p className={styles.dfmDate}>{todayLabel()} <EnvBadge /></p>
-            <h1 className={styles.dfmTitle}>{title}</h1>
+            <h1 className={`${styles.dfmTitle} ${tab === "home" ? styles.dfmTitleLong : ""}`}>{title}</h1>
           </div>
           <div className={styles.dfmTopActions}>
-            <IconButton aria-label="검색" onClick={sheets.search.show}>
-              <Icon name="search" />
+            <IconButton variant="ghost" aria-label="검색" onClick={sheets.search.show}>
+              <Icon name="search" size={20} />
             </IconButton>
             <button
               type="button"
@@ -221,7 +220,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
               onClick={() => navigate("menu")}
               aria-label="내 메뉴 (구독·프로필·테마·도구)"
             >
-              <span aria-hidden="true">{avatarChar}</span>
+              <Avatar name={userName} fallback="나" />
             </button>
           </div>
         </header>
@@ -252,7 +251,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
               onClick={fabAction.run}
               aria-label={fabAction.label}
             >
-              <Icon name="plus" size={24} />
+              <Icon name="plus" size={22} />
             </button>
           </div>
           {TABS_AFTER_ADD.map((item) => (
@@ -296,7 +295,7 @@ const TabButton = ({
     onClick={() => onSelect(tab)}
     aria-current={active ? "page" : undefined}
   >
-    <Icon name={TAB_ITEMS[tab].icon} size={22} />
+    <Icon name={TAB_ITEMS[tab].icon} size={20} />
     <span className={styles.label}>{TAB_ITEMS[tab].label}</span>
   </button>
 );

@@ -60,6 +60,7 @@ export function HomePage({
   return (
     <>
       <Topbar
+        today={today}
         headline={budgetHeadline(budget)}
         onQuickEntry={onQuickEntry}
         onSearch={onSearch}

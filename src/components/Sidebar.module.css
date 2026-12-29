@@ -1,0 +1,208 @@
+/* PC 사이드바. docs/redesign-2026-12.md §5.1. 색·글자·모서리·간격은 §3 토큰만 쓴다. */
+
+/* ============== SIDEBAR ============== */
+/* 브랜드와 하단은 고정, 가운데 내비만 스크롤 → 높이 700px 에서도 잘리지 않는다. */
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-3);
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+
+/* ---- 내비 ---- */
+.nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 스크롤바가 항목 위에 겹치지 않게 사이드바 안쪽 여백까지 넓힌다 */
+  margin: 0 calc(var(--space-3) * -1);
+  padding: 0 var(--space-3);
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.sidebar:hover .nav,
+.nav:focus-within {
+  scrollbar-color: var(--line-strong) transparent;
+}
+.nav::-webkit-scrollbar {
+  width: 6px;
+}
+.nav::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+.sidebar:hover .nav::-webkit-scrollbar-thumb,
+.nav:focus-within::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+}
+
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.groupLabel {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+  color: var(--ink-3);
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.navItem > svg {
+  flex: none;
+}
+.navItem:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.navItem:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.navItem[aria-current="page"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+.navLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 하단: Pro 안내 + 사용자 행 ---- */
+.foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.proCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.12s;
+}
+.proCard:hover {
+  border-color: var(--line-strong);
+}
+.proCard:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.proTitle {
+  grid-column: 1;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.proSub {
+  grid-column: 1;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--ink-2);
+}
+.proChevron {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--ink-3);
+  transition: color 0.12s;
+}
+.proCard:hover .proChevron {
+  color: var(--ink);
+}
+
+.brand {
+  flex: none;
+  padding: 0 var(--space-2);
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+
+.userMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: var(--leading-snug);
+}
+.userName {
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.userPlan {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 설정 화면에 있을 때 환경설정 버튼을 눌린 모양으로 */
+.footButton[aria-current="page"] {
+  background: var(--sunken);
+  color: var(--ink);
+}

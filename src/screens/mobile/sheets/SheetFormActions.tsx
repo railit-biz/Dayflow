@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui";
 import type { useSheetAction } from "./useSheetAction";
@@ -10,6 +10,8 @@ interface SheetFormActionsProps {
   formId: string;
   action: Pick<ReturnType<typeof useSheetAction>, "busy" | "confirmingDelete" | "setDeleteConfirmation">;
   submitLabel: string;
+  /** 새 기록일 때 삭제 자리에 놓을 버튼 ("빠른 기록"으로 돌아가기 등) */
+  leading?: ReactNode;
   deleteAction?: {
     message: string;
     label?: string;
@@ -21,6 +23,7 @@ export function SheetFormActions({
   formId,
   action,
   submitLabel,
+  leading,
   deleteAction,
 }: SheetFormActionsProps) {
   const { busy, confirmingDelete, setDeleteConfirmation } = action;
@@ -63,6 +66,7 @@ export function SheetFormActions({
 
   return (
     <>
+      {leading}
       {deleteAction && (
         <Button ref={deleteButton} variant="danger" size="lg" disabled={busy} onClick={() => setDeleteConfirmation(true)}>
           <Icon name="trash" size={16} />

@@ -152,7 +152,7 @@
   top: var(--space-6);
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 192px);
+  max-height: calc(100vh - 196px);
   overflow: hidden;
 }
 .listHead {
@@ -324,7 +324,7 @@
 .editorCol {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 192px);
+  height: calc(100vh - 196px);
   min-height: 520px;
   overflow: hidden;
   border: 1px solid var(--line);
