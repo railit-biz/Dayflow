@@ -4,7 +4,7 @@
 홈에서 이번 달 남은 예산, 다가오는 결제·일정, 최근 거래, 할 일을 한눈에 보고,
 이미지 자르기·PDF 만들기 같은 무료 도구도 쓸 수 있다. 운영: https://www.dayflow.cloud
 
-**개발은 [개발 위키](./docs/wiki/README.md)에서 시작한다.** 이 파일은 실행·결제·배포에 꼭 필요한 것만 모았다.
+**처음이라면 [서비스 한눈에](./docs/wiki/overview.md)를 먼저 본다.** 화면·시스템·데이터·결제·배포를 그림으로 설명한다. **개발은 [개발 위키](./docs/wiki/README.md)에서 시작한다.** 이 파일은 실행·결제·배포에 꼭 필요한 것만 모았다.
 
 ## 기술 스택
 
@@ -51,7 +51,7 @@ pnpm dev:demo          # http://localhost:3000/dashboard
 | `pnpm test` | 단위 테스트와 서버 전용(결제) 테스트 |
 | `pnpm verify` | typecheck + lint + test + build 일괄 — **커밋 전 게이트** |
 | `pnpm test:db` | 임시 Postgres 에 마이그레이션을 모두 적용하고 `tests/db/*.test.sql` 실행. Postgres 15 이상의 서버(`initdb`·`postgres`)와 `psql` 이 필요하고 원격 DB 에는 연결하지 않는다 |
-| `pnpm test:e2e` | 데모 서버와 Chromium 으로 화면 동작 검사 |
+| `pnpm test:e2e` | 데모 서버와 Chromium 으로 화면 동작 검사. 로그인·저장·결제 흐름은 [e2e/live](./docs/wiki/testing.md#4-로그인저장결제-e2e-e2elive) |
 | `pnpm test:production` | 직전 운영 빌드의 랜딩과 비로그인 리다이렉트 검사 |
 | `pnpm billing:refund` | Pro 결제 환불. 기본은 미리 보기([아래](#환불)) |
 
@@ -115,7 +115,8 @@ sequenceDiagram
 | `GET /api/cron/billing` | 매일 01:00 UTC(한국 10시) 청구·만료. `CRON_SECRET` 으로 보호 |
 | `POST /api/webhooks/toss` | 토스에서 취소된 결제를 반영 |
 
-- 청구가 3번 연달아 실패하면 무료로 바뀐다. 그 전까지는 하루에 한 번 다시 시도하고 Pro 를 유지한다.
+- 청구가 3번 연달아 실패하거나 결제일 뒤 4일이 지나도록 결제되지 않으면 무료로 바뀐다. 그 전까지는 하루에 한 번 다시 시도하고 Pro 를 유지한다.
+- 정기 청구 직전에 지난 결제가 환불됐는지 토스에 확인한다. 확인하지 못하면 청구를 미룬다.
 - 결과를 모르는 청구는 같은 주문번호로 다음 실행에서 다시 확인한다. 새 주문으로 두 번 청구하지 않는다.
 - 결제 테이블(`billing_*`)과 `profiles.plan` 은 서버(service role)만 바꾼다.
 
@@ -192,7 +193,7 @@ flowchart LR
   M -. "핫픽스 뒤 병합" .-> D
 ```
 
-- 그 외 브랜치는 Preview 배포다. PR 에서는 [verify.yml](./.github/workflows/verify.yml) 이 `pnpm verify` 와 브라우저 테스트를 돌린다.
+- 그 외 브랜치는 Preview 배포다. 푸시와 PR 마다 [verify.yml](./.github/workflows/verify.yml) 이 `pnpm verify` 와 브라우저 테스트를 돌린다.
 - 스키마 변경은 개발 Supabase 에 먼저, 운영은 `main` 병합 **전에** 적용한다. 자동으로 적용되지 않는다. 순서는 [DB](./docs/wiki/database.md).
 - 개발 서버도 `VERCEL_ENV` 가 `production` 이라 운영·개발 구분은 `NEXT_PUBLIC_APP_ENV` 로 한다.
 - 환경을 처음부터 다시 만드는 절차는 [운영 · 개발 환경](./docs/dev-environment.md).
@@ -257,6 +258,7 @@ docs/                 위키와 설계 문서
 
 | 문서 | 내용 |
 | --- | --- |
+| [서비스 한눈에](./docs/wiki/overview.md) | 그림으로 보는 서비스 전체 |
 | [개발 위키](./docs/wiki/README.md) | 시작하기 · 아키텍처 · 기능 · DB · 환경 · 테스트 · 운영 대응 |
 | [CLAUDE.md](./CLAUDE.md) | 작업 규칙 요약 |
 | [운영 · 개발 환경](./docs/dev-environment.md) | 두 환경의 구성, 환경 변수, 처음부터 다시 만드는 절차 |

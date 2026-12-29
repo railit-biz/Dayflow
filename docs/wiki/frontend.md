@@ -101,7 +101,8 @@ flowchart LR
 | --- | --- |
 | `sheets/Sheet.tsx` | 모든 바텀시트의 틀(머리·본문·고정 하단 줄). `size="full"` 은 긴 화면 |
 | `sheets/useSheet.ts` | `Sheet` 안에서 쓰는 동작: ESC, 포커스 가두기, 배경 inert, 끌어내려 닫기 |
-| `sheets/useSheetAction.ts` + `sheets/SheetFormActions.tsx` | 시트 저장·삭제 상태와 하단 버튼 줄. 성공하면 토스트를 띄우고 닫는다 |
+| `sheets/useSheetAction.ts` + `sheets/SheetFormActions.tsx` | 시트 저장·삭제 상태와 하단 버튼 줄. 성공하면 토스트를 띄우고 닫는다. 둘째 인자(`discardQuestion`)를 주면 적던 내용을 버리기 전에 묻는다 |
+| `useOverlayHistory.ts` | 뒤로가기가 시트·새 메모만 닫게 한다. `MobileApp` 이 한 번만 쓰므로 새 시트에서 따로 부르지 않는다 |
 | `sheets/MobileSheets.tsx` | 어떤 시트가 무엇을 들고 열렸는지 관리. 새 시트는 여기와 `MobileApp` 에 연결한다 |
 | `shared/SubHeader.tsx` | 스택 화면 머리줄(뒤로 + h1 + 액션) |
 | `shared/SwipeRow.tsx` | 옆으로 밀어 삭제(`onDelete`)나 다른 동작(`actions`)을 여는 목록 행 |
@@ -110,9 +111,9 @@ flowchart LR
 
 ## PC 와 모바일
 
-- 분기는 대시보드 레이아웃 한 곳이다. `useMediaQuery("(max-width: 768px)")` 또는 환경설정 `forceMobile` 이면 `MobileApp` 을 그린다. 화면 안에서 다시 PC·모바일을 가르지 않는다. 구조는 [아키텍처](architecture.md#화면-srcscreens과-pc모바일-공유).
+- 분기는 대시보드 레이아웃 한 곳이다. `useIsMobileScreen()` 또는 환경설정 `forceMobile` 이면 `MobileApp` 을 그린다. 화면 안에서 다시 PC·모바일을 가르지 않고, 폭을 직접 비교하는 새 조건도 만들지 않는다(기준은 `src/lib/useMediaQuery.ts` 의 `MOBILE_QUERY`). 구조는 [아키텍처](architecture.md#화면-srcscreens과-pc모바일-공유).
 - **첫 렌더에서 `window`·`matchMedia`·`localStorage` 를 읽어 분기하지 않는다.** 서버 HTML 과 달라져 hydration 오류가 난다. `src/lib/useMediaQuery.ts` 는 서버와 hydration 첫 렌더에 `false` 를 주고 그 뒤 실제 값으로 다시 그린다. `window` 는 effect·이벤트 핸들러 안에서만 쓴다.
-- 인증 화면은 PC·모바일과 다크 설정을 서버가 모르므로 hydration 이 끝난 뒤에만 그린다(`src/screens/auth/authRoute.ts` 의 `useAuthScreen().hydrated`). 같은 문제가 있는 새 화면은 이 방식을 따른다.
+- 인증 화면은 PC·모바일과 다크 설정을 서버가 모르므로 hydration 이 끝난 뒤에만 그린다(`src/screens/auth/authRoute.ts` 의 `useAuthScreen().hydrated`). 그전에는 `app/(auth)/AuthSkeleton.tsx` 가 로고와 폼 뼈대를 보여 주고, PC·모바일은 CSS 로만 나눈다. 같은 문제가 있는 새 화면은 이 방식을 따른다.
 - 같은 기능을 PC·모바일 둘 다에 만들 때는 로직을 훅으로 빼서 함께 쓴다. 예: `src/hooks/useTxnForm.ts` 를 PC `TxnModal` 과 모바일 `TxnForm` 이 같이 쓴다. 겉모양(모달 vs 시트)만 따로 만든다.
 
 ## 폼과 모달
@@ -161,6 +162,8 @@ stateDiagram-v2
 - 누르는 것은 진짜 `<button type="button">` 이나 `<a href>` 로 만든다. `Button`·`IconButton`·`Chip` 이 이를 대신해 준다.
 - `div`·`span` 에 `onClick` 을 달아야만 하는 예외는 해당 줄에 `eslint-disable-next-line <규칙> -- <이유>` 로 이유를 적는다. 예: `src/components/SearchOverlay/SearchOverlay.tsx`(대화상자 패널의 클릭 전파 차단). 같은 형식으로 다른 규칙을 끈 예는 `src/screens/loan/LoanSearch.tsx`(`no-noninteractive-tabindex`).
 - 대화상자는 `Modal`, 시트는 `Sheet` 를 쓴다. 둘 다 포커스 가두기·ESC·포커스 복귀를 한다.
+- PC 대시보드 맨 앞에는 "본문으로 바로가기"가 있다(`src/components/Shell.tsx` 의 `MAIN_ID`). 본문은 레이아웃의 `<main>` 하나다.
+- 확인 버튼으로 바뀌거나 항목이 사라질 때 포커스를 잃지 않게 한다. 거래 관리 화면은 `src/screens/txns/ConfirmActions.tsx` 를 쓴다.
 - 아이콘은 항상 `aria-hidden` 이다. 버튼 이름은 글자나 `aria-label` 로 준다.
 - 색만으로 뜻을 전하지 않는다. `Amount` 는 수입·지출에 부호를 붙인다.
 - 저장 중 상태는 화면에 안 보여도 `role="status"` 로 알린다(`ModalEditActions` 의 `visuallyHidden` 영역, `src/components/ui/visuallyHidden.module.css`).
@@ -175,14 +178,15 @@ stateDiagram-v2
 ## 아이콘과 글꼴
 
 - 아이콘은 `Icon`(`src/components/Icon.tsx`)만 쓴다. 24 격자, 선 굵기 1.6, `currentColor`. 없는 아이콘은 같은 격자·굵기로 `paths` 에 추가한다. 없는 이름은 빈 `<svg>` 가 된다.
-- 이모지를 아이콘처럼 쓰지 않는다. 인증 화면(`src/screens/auth/PcForgot.tsx` 등)에 남은 이모지는 예전 코드라 따라 하지 않는다.
-- 글꼴은 `app/layout.tsx` 의 `next/font` 가 넣는다. `@import url(...)` 로 웹폰트를 부르지 않는다.
+- 이모지를 아이콘처럼 쓰지 않는다.
+- 글꼴은 `app/layout.tsx` 가 넣는다. 모두 미리 받지 않고 **화면에 나온 글자의 조각만** 받는다. `@import url(...)` 로 웹폰트를 부르지 않는다.
+- Pretendard 는 `next/font` 를 쓰지 않는다. 통파일이 2MB 라 패키지의 조각 CSS(`pretendardvariable-dynamic-subset.css`)를 불러오고, 변수와 대체 글꼴은 `app/fonts.module.css` 에 있다.
 
 | 변수 | 글꼴 | 쓰는 곳 |
 | --- | --- | --- |
-| `--sans` | Pretendard 가변(`pretendard` 패키지 woff2 를 `next/font/local` 로) | 본문 전체 |
-| `--hand` | Gaegu | 로고(`src/components/Shell.module.css` 의 `.brandName`), 모바일 프로필 아바타(`src/screens/mobile/screens/Profile.module.css`), 랜딩(`src/styles/landing.css`) |
-| `--code` | JetBrains Mono(`preload: false`) | 코드 블록(`src/screens/memo/MemoEditor.module.css`, `src/components/Modal.css`) |
+| `--sans` | Pretendard 가변(`pretendard` 패키지의 조각 CSS) | 본문 전체 |
+| `--hand` | Gaegu(`next/font/google`, `preload: false`) | 로고(`src/components/Shell.module.css` 의 `.brandName`), 모바일 프로필 아바타(`src/screens/mobile/screens/Profile.module.css`), 랜딩(`src/styles/landing.css`) |
+| `--code` | JetBrains Mono(`next/font/google`, `preload: false`) | 코드 블록(`src/screens/memo/MemoEditor.module.css`, `src/components/Modal.css`) |
 
 - 숫자는 `body` 의 `font-variant-numeric: tabular-nums` 로 폭이 고정된다. 금액에 고정폭 글꼴을 따로 쓰지 않는다. `--mono` 는 `--sans` 의 레거시 별칭이다.
 
@@ -209,6 +213,7 @@ flowchart LR
 
 화면
 
+- [ ] 탭 제목은 `src/lib/page-title.ts` 의 `DASHBOARD_TITLES` 에 넣고 `page.tsx` 의 `metadata.title` 로 쓴다(`tests/page-title.test.ts`). 화면 제목(h1)과 같게 한다.
 - [ ] 제목은 `PageHeader`, 버튼·입력·선택은 `src/components/ui`, 아이콘은 `Icon`.
 - [ ] 스타일은 옆에 `<이름>Page.module.css`. 토큰만 쓰고 hex·새 글로벌 클래스 없음. 다크 모드에서 한 번 본다.
 - [ ] 첫 렌더에서 `window` 를 읽지 않는다.

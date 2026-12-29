@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌트·화면별 규칙은 **`docs/redesign-2026-12.md` 가 단일 스펙**이다.
 
-**개발 위키는 `docs/wiki/README.md`** 에서 시작한다(시작하기·아키텍처·기능별 가이드·프론트 규칙·DB·환경과 배포·테스트·운영 대응). 이 파일은 지켜야 할 규칙의 요약이고, 설명·코드 위치는 위키에 있다. 코드를 바꿔 위키 내용이 달라지면 같은 커밋에서 위키도 고친다.
+**개발 위키는 `docs/wiki/README.md`** 에서 시작한다(서비스 한눈에(`overview.md`)·시작하기·아키텍처·기능별 가이드·프론트 규칙·DB·환경과 배포·테스트·운영 대응). 이 파일은 지켜야 할 규칙의 요약이고, 설명·코드 위치는 위키에 있다. 코드를 바꿔 위키 내용이 달라지면 같은 커밋에서 위키도 고친다.
 
 ## Commands
 
@@ -24,6 +24,7 @@ UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌�
 - `pnpm billing:refund` — Pro 환불. 기본은 미리 보기, `--execute` 를 적어야 실제로 취소한다. 사용자가 시킬 때만 실행한다.
 
 - `pnpm test` — Node 내장 테스트 러너와 tsx로 회귀 테스트를 실행한다.
+- 로그인·저장·결제 화면 테스트는 `pnpm exec playwright test --config e2e/live/playwright.config.ts` (가짜 Supabase·토스, `.next` 를 다시 빌드). CI 는 푸시마다 verify·e2e·live 를 돌린다.
 - `pnpm dev:demo` — 로컬 설정 파일을 유지하면서 Supabase 연결 없이 데모 데이터로 개발 서버를 띄운다.
 
 Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
@@ -106,7 +107,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 - **새 항목을 만들 때 `id` 를 보내지 않는다.** id 는 저장소가 정한다(Supabase 는 uuid, mock 은 `Date.now()` 기반 문자열). `id: Date.now()` 로 만들면 저장된 행과 id 가 달라진다. 만든 직후 그 항목을 열어야 하면 `const saved = await upsert(draft)` 의 `saved.id` 를 쓴다.
 - 수정은 `upsert({ ...기존, ...변경 })`.
-- DB 에 없는 상태·필드를 UI 에 두지 않는다. 예: 구독 상태는 `active | paused` 뿐(해지 = 삭제), 구독 색은 카테고리를 따라감, 거래의 결제수단은 저장되지 않음.
+- DB 에 없는 상태·필드를 UI 에 두지 않는다. 예: 구독 상태는 `active | paused` 뿐(해지 = 삭제), 구독 색은 카테고리를 따라감, 거래의 결제수단은 저장되지 않아 화면에도 없음. 구독 합계는 어디서나 `monthlyTotal()`(연 결제 ÷ 12) 하나를 쓴다.
 - 구독 결제일: `day` 는 일(1~31). 연 결제의 결제 월은 `next`("MM.DD")에 담는다. 표기는 `formatBillingRule(sub)`, 카테고리는 `SUB_CATEGORY_OPTIONS` (`src/data/subscriptions.ts`).
 - 반복 일정은 `src/lib/event-occurrences.ts` 로 펼쳐서 그린다. 월급일은 `src/lib/payday.ts` + `inferPayday`.
 
@@ -115,6 +116,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - `proxy.ts` — `/dashboard/*` 진입 전 세션 갱신 + 미인증 시 `/login?next=...`. `/` 는 세션 쿠키가 있는 요청만 검사해 로그인 사용자를 `/dashboard` 로 보낸다(쿠키 없으면 Supabase 호출 없이 통과). env 미설정 시 통과.
 - 클라: `useAuth()` — status `'unknown' | 'authed' | 'guest'`.
 - Google OAuth·가입 확인 메일·비밀번호 재설정 메일 모두 `/auth/callback` 으로 돌아온다. 재설정은 `next=/reset-password`.
+- 탈퇴 함수 `delete-account` 는 비밀번호 계정이면 5분 안의 재확인을 서버에서도 본다. 함수 배포는 수동이다.
 - `next` 는 내부 경로만 허용(`src/lib/auth/flow.ts`). Supabase 오류 메시지는 `src/lib/auth/errors.ts` 에서 한국어로 바꾼다.
 - Supabase 대시보드의 Site URL / Redirect URLs 에 없는 주소로는 돌아오지 못한다(Site URL 로 떨어짐).
 
@@ -124,7 +126,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - Pro 한도는 클라 상수와 DB 트리거 **두 곳**에 있다. 스티커(무료 3·Pro 12, 0015), 반복 거래·예산(종류별 무료 3, 0016), 자동 분류(무료 5, 0017), 저축 목표(무료 1, 0018). 연간 분석·분류별 지출 비교·홈 위젯 편집 등은 클라에서만 Pro 로 연다. 전체 표는 `docs/wiki/architecture.md` "플랜으로 막힌 기능". 한도를 바꿀 때는 상수와 새 마이그레이션을 함께 낸다.
 - 판매 문구에 없는 기능을 적지 않는다.
 - `src/lib/payments/pricing.ts` 는 표시 가격이자 실제 청구 금액이다. 바꾸면 기존 구독자의 다음 청구에 바로 적용된다.
-- 결제 흐름은 `src/lib/billing/` (상태 `cycle.ts`, 청구 `service.ts`, 환불 반영 `reconcile.ts`). 결과를 모르는 청구를 새 주문으로 다시 보내지 않는다. 고치면 `tests/server/billing-*.test.ts` 를 돌린다. 설명은 `docs/wiki/billing.md`.
+- 결제 흐름은 `src/lib/billing/` (상태 `cycle.ts`, 청구 `service.ts`, 환불 반영 `reconcile.ts`). 결과를 모르는 청구를 새 주문으로 다시 보내지 않는다. 정기 청구 직전에 지난 결제의 환불 여부를 확인하고, 결제일 뒤 4일(`GRACE_MS`)이 지나면 Pro 를 끝낸다. 고치면 `tests/server/billing-*.test.ts` 를 돌린다. 설명은 `docs/wiki/billing.md`.
 
 ### Tweaks / 데모
 
@@ -136,7 +138,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 ## 스타일
 
 - 토큰은 `src/styles/styles.css` 에 정의: `--paper/--surface/--sunken/--line/--line-strong/--ink/--ink-2/--ink-3/--on-ink/--highlight/--on-highlight/--income/--alert`, 글자 `--text-hero…--text-xs`, 모서리 `--radius-sm/md/lg/pill`, 간격 `--space-1…7`. 옛 이름(`--bg`, `--card`, `--ink-mute`, `--red` …)은 별칭으로 남아 있다.
-- 글꼴: Pretendard(`next/font/local`, `--font-sans`). Gaegu(`--hand`)는 로고·랜딩·모바일 프로필 아바타에만(스티커 메모도 본문 글꼴). 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
+- 글꼴: Pretendard(패키지의 조각 CSS + `app/fonts.module.css`, `--font-sans`). 글꼴을 통째로 preload 하지 않는다. Gaegu(`--hand`)는 로고·랜딩·모바일 프로필 아바타에만(스티커 메모도 본문 글꼴). 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
 - 공용 디자인 토큰은 `styles.css`에서 관리한다. 셸과 캘린더는 CSS 모듈을 쓰고, 랜딩 전용 `landing.css`는 랜딩 화면에서만 불러온다.
 - **새 글로벌 클래스 금지.** 컴포넌트 옆 `*.module.css` 를 쓴다. 새 CSS 에 hex 를 직접 쓰지 않고 토큰을 쓴다.
 - 화면 머리는 `PageHeader`, 버튼·칩·세그먼트·입력은 `src/components/ui` 를 쓴다. 아이콘은 `Icon`. UI 에 이모지를 아이콘처럼 쓰지 않는다.
@@ -147,7 +149,9 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - 실제로 동작하지 않는 것을 화면에 두지 않는다: 빈 핸들러 버튼, 가짜 수치·후기, 저장 안 되는 입력 금지. 아직 없으면 빼거나 "준비중" 으로 비활성 표시.
 - TypeScript: `@ts-nocheck` 추가 금지. 정 필요하면 `@ts-expect-error` + 사유. 신규 코드는 `any` 없이 실 타입.
 - 라우트 page.tsx 는 가능한 RSC. 인터랙션 leaf 만 `'use client'`.
-- 첫 렌더에서 `window` 를 읽어 분기하지 않는다(hydration 오류). `useMediaQuery` 는 hydration 뒤에 실제 값을 준다.
+- 첫 렌더에서 `window` 를 읽어 분기하지 않는다(hydration 오류). `useMediaQuery` 는 hydration 뒤에 실제 값을 준다. PC·모바일 판정은 `useIsMobileScreen()`(`MOBILE_QUERY`)만 쓴다.
+- 새 페이지는 `page.tsx` 에서 `metadata.title` 을 정한다. 대시보드 이름은 `src/lib/page-title.ts`.
+- 모바일 시트·새 메모의 뒤로가기는 `useOverlayHistory` 가 한 곳에서 처리한다. 시트에서 `history` 를 직접 만지지 않는다.
 - **a11y (jsx-a11y, `--max-warnings 0`)**: 클릭 가능한 요소는 진짜 `<button>` / `<a href>`. 전환이 어려운 div/span 은 `eslint-disable-next-line <규칙> -- <사유>` 로 예외와 사유를 적는다(예: `src/components/SearchOverlay/SearchOverlay.tsx`). 모달은 `Modal`(role="dialog") 을 쓴다. `no-autofocus` 는 off — 모달 첫 입력 포커스는 허용.
 
 ## Commit message convention
@@ -158,9 +162,9 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## 도메인 ↔ DB 스키마
 
-- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0023). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
+- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0024). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
 - `supabase/bootstrap/` — 빈 Supabase 프로젝트(개발 환경 등)용. `0000_base.sql`(0003 이전 객체 재구성) → migrations 전부 순서대로. 운영에는 실행하지 않는다. 절차는 `supabase/bootstrap/README.md`.
-- `src/data/source/db.types.ts` 는 0023 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
+- 사용자가 쓰는 글자 열에는 `<표>_<열>_size` 상한을 둔다(0024). `src/data/source/db.types.ts` 는 0024 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
 - `docs/wiki/database.md` — 테이블 지도·마이그레이션 목록·트리거·RPC·RLS 규칙. 권한 구조·결제 상태·설계 결정은 `docs/supabase-plan.md`.
 - `docs/supabase-e2e-checklist.md` — Supabase·결제 수동 점검표.

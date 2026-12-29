@@ -121,12 +121,12 @@ pnpm dev                 # http://localhost:3000
 
 ```mermaid
 flowchart LR
-  A["typecheck"] --> B["lint<br/>경고도 실패"] --> C["test"] --> D["build"] --> E["커밋"] --> F["PR: CI 가 e2e 까지"]
+  A["typecheck"] --> B["lint<br/>경고도 실패"] --> C["test"] --> D["build"] --> E["커밋"] --> F["푸시: CI 가 e2e 까지"]
 ```
 
 - `typecheck → lint → test → build` 순서로 돌고, 하나라도 실패하면 거기서 멈춘다.
 - git hook 으로 강제하지 않는다(husky 같은 도구가 없다). 커밋 전에 직접 돌린다.
-- PR 을 열면 CI(`.github/workflows/verify.yml`)가 같은 `pnpm verify` 와 함께 `test:production`, `test:e2e` 를 돌린다.
+- 푸시하거나 PR 을 열면 CI(`.github/workflows/verify.yml`)가 같은 `pnpm verify` 와 함께 `test:production`, `test:e2e`, `e2e/live` 를 돌린다.
 - 빌드 단계는 Google Fonts 에 접속한다(`app/layout.tsx` 가 `next/font/google` 으로 `Gaegu`, `JetBrains_Mono` 를 불러온다). 오프라인이면 `pnpm typecheck`, `pnpm lint`, `pnpm test` 만 돌린다.
 - 자주 걸리는 규칙
   - `--max-warnings 0` 이라 jsx-a11y 경고도 실패다.
@@ -162,10 +162,10 @@ flowchart LR
 | `src/` | 화면과 로직. `screens/`(화면), `components/`(공용 UI), `data/`(저장소·도메인 훅), `lib/`(인증·결제·날짜 등 도우미), `hooks/`, `store/`(Zustand), `server/`, `styles/` |
 | `supabase/` | `migrations/`(스키마 변경), `bootstrap/`(빈 프로젝트용 기본 스키마), `checks/`(배포 전 구조 확인 SQL), `functions/delete-account/`(Edge Function) |
 | `tests/` | `node:test` 단위 테스트, `server/`(서버 전용 모듈 테스트), `db/`(SQL 테스트), `production/`(운영 빌드 스모크) |
-| `e2e/` | Playwright 브라우저 테스트 (데모 모드) |
+| `e2e/` | Playwright 브라우저 테스트(데모 모드). `live/` 는 가짜 서버로 로그인·저장·결제를 확인한다 |
 | `scripts/` | `refund.ts`(운영자 환불), `test-db.sh`(DB 테스트) |
 | `docs/` | 설계·런북·스펙 문서. 이 위키는 `docs/wiki/` |
-| `.github/` | `workflows/verify.yml`(PR 검사), `workflows/supabase-health.yml`(Supabase 가용성 점검) |
+| `.github/` | `workflows/verify.yml`(푸시·PR 검사), `workflows/supabase-health.yml`(Supabase 가용성 점검) |
 | `.claude/` | Claude Code 서브에이전트 정의(`agents/`) |
 | `.vscode/` | 워크스페이스 TypeScript 를 쓰게 하는 설정 |
 
@@ -175,7 +175,7 @@ flowchart LR
 | --- | --- |
 | `proxy.ts` | `/`, `/dashboard/*` 진입 전 세션 갱신·로그인 리다이렉트 (Next 16 의 middleware) |
 | `instrumentation.ts`, `instrumentation-client.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts` | Sentry 초기화 |
-| `next.config.ts` | 앱 버전 주입, DSN 이 있을 때만 Sentry 빌드 래핑 |
+| `next.config.ts` | 앱 버전 주입, 보안 헤더, DSN 이 있을 때만 Sentry 빌드 래핑 |
 | `playwright.config.ts`, `playwright.production.config.ts` | e2e·운영 빌드 스모크 설정 |
 | `vercel.json` | `framework: nextjs`, `regions: ["icn1"]`, 매일 청구 작업(`crons`) |
 | `.env.example` | 환경 변수 목록. 비밀 값은 비어 있다 |
