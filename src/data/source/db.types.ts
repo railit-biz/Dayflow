@@ -497,6 +497,7 @@ export type Database = {
           failed_count: number;
           pending_order_id: string | null;
           plan_off_at: string | null;
+          cancel_requested_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -513,6 +514,7 @@ export type Database = {
           failed_count?: number;
           pending_order_id?: string | null;
           plan_off_at?: string | null;
+          cancel_requested_at?: string | null;
         };
         Update: {
           billing?: string | null;
@@ -525,6 +527,7 @@ export type Database = {
           failed_count?: number;
           pending_order_id?: string | null;
           plan_off_at?: string | null;
+          cancel_requested_at?: string | null;
         };
         Relationships: [];
       };
