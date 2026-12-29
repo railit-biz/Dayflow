@@ -14,7 +14,7 @@ test("캘린더는 일정 입력창을 열고 닫아도 날짜와 선택 목록�
       return [rect.left + window.scrollX, rect.top + window.scrollY, rect.width];
     });
     const before = await position();
-    await day.getByRole("button", { name: /일에 일정 추가/ }).click();
+    await day.getByRole("button", { name: "이 날에 일정 추가", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "일정", exact: true });
     await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");

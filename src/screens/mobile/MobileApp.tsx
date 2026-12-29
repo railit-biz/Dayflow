@@ -138,16 +138,11 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   } else if (stackTop === "theme") {
     page = <ThemeScreen onBack={popStack} />;
   } else if (stackTop === "salary" || stackTop === "loan") {
-    // 계산기는 PC 화면을 그대로 쓴다(자체 제목·반응형 배치를 갖고 있다).
+    // 계산기는 PC 와 같은 화면을 쓴다. onBack 을 주면 뒤로 버튼이 있는 머리줄을 그린다.
     page = (
-      <>
-        <SubHeader title="도구" onBack={popStack} />
-        <div className={styles.dfmToolPage}>
-          <Suspense fallback={null}>
-            {stackTop === "salary" ? <SalaryCalcPage /> : <LoanCalcPage />}
-          </Suspense>
-        </div>
-      </>
+      <Suspense fallback={null}>
+        {stackTop === "salary" ? <SalaryCalcPage onBack={popStack} /> : <LoanCalcPage onBack={popStack} />}
+      </Suspense>
     );
   } else if (stackTop === "menu") {
     page = (

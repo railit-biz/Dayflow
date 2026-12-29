@@ -18,7 +18,7 @@ test("저장한 날짜로 이동하고 일정의 날짜와 시간을 다시 열�
   await create.getByLabel("빠르게 적기", { exact: true }).fill(`내일 23:30 ${name}`);
   await create.getByRole("button", { name: "채우기", exact: true }).tap();
   await expect(create.getByLabel("날짜", { exact: true })).toHaveValue("2027-01-01");
-  await create.getByRole("button", { name: "일정 추가", exact: true }).tap();
+  await create.getByRole("button", { name: "추가하기", exact: true }).tap();
   await expect(create).toBeHidden();
 
   const row = page.getByRole("button", { name: new RegExp(name) });
@@ -27,7 +27,7 @@ test("저장한 날짜로 이동하고 일정의 날짜와 시간을 다시 열�
   const date = edit.getByLabel("날짜", { exact: true });
   const start = edit.getByLabel("시작", { exact: true });
   const end = edit.getByLabel("끝", { exact: true });
-  const save = edit.getByRole("button", { name: "저장", exact: true });
+  const save = edit.getByRole("button", { name: "저장하기", exact: true });
 
   await expect(start).toHaveValue("23:30");
   await expect(end).toHaveValue("");
@@ -61,7 +61,7 @@ test("모바일에서 자세히 입력한 거래를 다시 열고 수정할 수 
   await expect(details.getByLabel("내용", { exact: true })).toHaveValue(name);
   await expect(details.getByLabel("금액", { exact: true })).toHaveValue("4,800");
   await details.getByLabel("메모", { exact: true }).fill("영수증 확인");
-  await details.getByRole("button", { name: "저장", exact: true }).tap();
+  await details.getByRole("button", { name: "저장하기", exact: true }).tap();
   await expect(details).toBeHidden();
 
   // 행을 밀면 나오는 수정·삭제 버튼도 이름에 거래 내용이 들어 있어 뺀다.
@@ -74,7 +74,7 @@ test("모바일에서 자세히 입력한 거래를 다시 열고 수정할 수 
   await expect(note).toHaveValue("영수증 확인");
   await amount.fill("5200");
   await note.fill("");
-  await edit.getByRole("button", { name: "저장", exact: true }).tap();
+  await edit.getByRole("button", { name: "저장하기", exact: true }).tap();
   await expect(edit).toBeHidden();
 
   await expect(row).toHaveCount(1);
@@ -90,7 +90,7 @@ test("모바일 빠른 기록에서 날짜를 검증하고 상세 입력에 넘�
   const quick = page.getByRole("dialog", { name: "빠른 기록", exact: true });
   const input = quick.getByLabel("한 줄 기록");
   await input.fill("2/30 커피 500");
-  await expect(quick.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
+  await expect(quick.getByRole("button", { name: "저장하기", exact: true })).toBeDisabled();
   await input.fill("커피 500 3월 2일");
   await expect(quick.getByText("2026-03-02")).toBeVisible();
   await quick.getByRole("button", { name: "자세히 입력" }).tap();

@@ -13,7 +13,7 @@ async function recordTxn(page: Page, name: string) {
   await tabs.getByRole("button", { name: "거래 기록하기" }).tap();
   const quick = page.getByRole("dialog", { name: "빠른 기록" });
   await quick.getByLabel("한 줄 기록").fill(`${name} 4800`);
-  await quick.getByRole("button", { name: "저장", exact: true }).tap();
+  await quick.getByRole("button", { name: "저장하기", exact: true }).tap();
   await expect(quick).toBeHidden();
 
   const ledger = page.getByRole("region", { name: "내역", exact: true });

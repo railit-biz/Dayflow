@@ -78,7 +78,7 @@ test("모바일 캘린더에서 23시대 일정을 종료 시간 없이 저장�
   await event.getByRole("button", { name: "채우기", exact: true }).tap();
   await expect(event.getByLabel("시작", { exact: true })).toHaveValue("23:30");
   await expect(event.getByLabel("끝", { exact: true })).toHaveValue("");
-  await event.getByRole("button", { name: "일정 추가", exact: true }).tap();
+  await event.getByRole("button", { name: "추가하기", exact: true }).tap();
   await expect(event).toBeHidden();
   await expect(page.getByRole("button", { name: /모바일 야간 점검/ })).toBeVisible();
 });

@@ -13,7 +13,7 @@ test("모바일에서 거래를 기록하고 고친 값과 삭제가 새로고�
 
   await addButton(page, "거래 기록하기").tap();
   await quick.getByLabel("한 줄 기록", { exact: true }).fill("동네 커피 4800");
-  await quick.getByRole("button", { name: "저장", exact: true }).tap();
+  await quick.getByRole("button", { name: "저장하기", exact: true }).tap();
   await expect(quick).toBeHidden();
   await expect(row).toContainText("4,800");
   await expect(row).toContainText("카페");
@@ -21,7 +21,7 @@ test("모바일에서 거래를 기록하고 고친 값과 삭제가 새로고�
   await row.tap();
   await edit.getByLabel("내용", { exact: true }).fill("동네 커피와 빵");
   await edit.getByLabel("금액", { exact: true }).fill("9300");
-  await edit.getByRole("button", { name: "저장", exact: true }).tap();
+  await edit.getByRole("button", { name: "저장하기", exact: true }).tap();
   await expect(edit).toBeHidden();
 
   await page.reload();
@@ -48,14 +48,14 @@ test("모바일에서 일정을 추가하고 고친 시간과 삭제가 새로�
 
   await addButton(page, "일정 추가").tap();
   await create.getByLabel("제목", { exact: true }).fill("치과 예약");
-  await create.getByRole("button", { name: "일정 추가", exact: true }).tap();
+  await create.getByRole("button", { name: "추가하기", exact: true }).tap();
   await expect(create).toBeHidden();
 
   await row.tap();
   await edit.getByLabel("제목", { exact: true }).fill("치과 정기 검진");
   await edit.getByLabel("시작", { exact: true }).fill("16:30");
   await edit.getByLabel("끝", { exact: true }).fill("17:10");
-  await edit.getByRole("button", { name: "저장", exact: true }).tap();
+  await edit.getByRole("button", { name: "저장하기", exact: true }).tap();
   await expect(edit).toBeHidden();
 
   await page.reload();
@@ -113,15 +113,15 @@ test("모바일에서 정기구독을 추가하고 고친 금액과 삭제가 �
   await addButton(page, "구독 추가").tap();
   await create.getByLabel("서비스 이름", { exact: true }).fill("영어 회화");
   await create.getByLabel("한 달 결제 금액", { exact: true }).fill("9900");
-  await create.getByRole("radio", { name: "15일", exact: true }).tap();
-  await create.getByRole("button", { name: "구독 추가", exact: true }).tap();
+  await create.getByLabel("결제일", { exact: true }).selectOption({ label: "매월 15일" });
+  await create.getByRole("button", { name: "추가하기", exact: true }).tap();
   await expect(create).toBeHidden();
   await expect(row).toContainText("9,900");
   await expect(row).toContainText("매월 15일");
 
   await row.tap();
   await edit.getByLabel("한 달 결제 금액", { exact: true }).fill("12900");
-  await edit.getByRole("button", { name: "저장", exact: true }).tap();
+  await edit.getByRole("button", { name: "저장하기", exact: true }).tap();
   await expect(edit).toBeHidden();
 
   await page.reload();
