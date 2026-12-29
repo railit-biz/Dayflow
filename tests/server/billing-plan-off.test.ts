@@ -73,11 +73,11 @@ for (const [name, end] of Object.entries(endings)) {
     assert.equal(env.profile.tier, "pro");
   });
 
-  test(`${name}: 플랜을 내리기 전에 다른 결제로 Pro 를 받았으면 내리지 않는다`, async () => {
+  test(`${name}: 플랜을 내리기 전에 다른 경로로 Pro 를 받았으면 내리지 않는다`, async () => {
     const env = await end();
     env.profile.down = false;
     env.advance(0.5);
-    assert.equal(await env.deps.setPlan("user-1", "pro", env.now()), true); // LemonSqueezy 웹훅
+    assert.equal(await env.deps.setPlan("user-1", "pro", env.now()), true); // 운영자가 준 Pro
     env.advance(0.5);
     await env.service.runDue();
     assert.equal(env.profile.tier, "pro");
