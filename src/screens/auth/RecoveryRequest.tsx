@@ -19,6 +19,9 @@ export interface RecoveryRequestProps {
 /** 비밀번호 찾기의 내용: 이메일 입력 → 메일 확인. */
 export function RecoveryRequest({ t, req, callbackError, showStep = false, autoFocus = false }: RecoveryRequestProps) {
   const [emailTouched, setEmailTouched] = useState(false);
+  // 메일을 보낸 화면에서 되돌아오면 누른 버튼이 사라진다. 그때는 이메일 칸으로 포커스를 보낸다.
+  const [wasSent, setWasSent] = useState(false);
+  if (req.sentTo && !wasSent) setWasSent(true);
 
   if (req.sentTo) {
     return (
@@ -60,8 +63,8 @@ export function RecoveryRequest({ t, req, callbackError, showStep = false, autoF
         onBlur={() => setEmailTouched(true)}
         placeholder="you@example.com"
         error={emailTouched && req.email.trim() && !isEmail(req.email) ? t.emailInvalid : null}
-        disabled={req.sending}
-        autoFocus={autoFocus}
+        readOnly={req.sending}
+        autoFocus={autoFocus || wasSent}
       />
       <div>
         <AuthFeedback error={req.error ?? (callbackError && t.forgotCallbackErrors[callbackError])} />

@@ -52,7 +52,8 @@ export function useRuleForm(rows: readonly Txn[], budget: boolean) {
     },
     remove: async (id: string) => {
       const removed = await run({ id });
-      if (removed) reset();
+      // 다른 규칙을 지울 때는 적던 내용을 남긴다.
+      if (removed && id === editingId) reset();
       return removed;
     },
   };

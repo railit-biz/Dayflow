@@ -151,7 +151,9 @@
   overflow-y: auto;
   list-style: none;
 }
+/* position 은 줄 안의 숨김 글자가 목록 밖으로 새어 빈 스크롤을 만들지 않게 한다. */
 .row {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--space-1);

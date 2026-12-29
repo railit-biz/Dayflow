@@ -60,7 +60,7 @@ export function RecoveryReset({ t, form, compact = false, autoFocus = false, onR
           onKeyDown={onEnter}
           placeholder={t.pwdPlaceholder}
           error={form.tooShort ? t.pwdTooShort : null}
-          disabled={form.saving}
+          readOnly={form.saving}
           autoFocus={autoFocus}
           shown={showPwd}
           onToggle={() => setShowPwd((s) => !s)}
@@ -75,7 +75,7 @@ export function RecoveryReset({ t, form, compact = false, autoFocus = false, onR
           onChange={(e) => form.setPwd2(e.target.value)}
           onKeyDown={onEnter}
           error={form.mismatch ? t.fpEmailNotMatch : null}
-          disabled={form.saving}
+          readOnly={form.saving}
           shown={showPwd}
         />
       </div>

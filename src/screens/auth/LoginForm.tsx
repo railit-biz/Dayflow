@@ -45,7 +45,7 @@ export function LoginForm({ t, form, google, callbackError, wide = false, onForg
           onBlur={() => setEmailTouched(true)}
           placeholder="you@example.com"
           error={emailTouched && form.email.trim() && !isEmail(form.email) ? t.emailInvalid : null}
-          disabled={busy}
+          readOnly={busy}
         />
         <PasswordField
           t={t}
@@ -56,7 +56,7 @@ export function LoginForm({ t, form, google, callbackError, wide = false, onForg
           onChange={(e) => form.setPwd(e.target.value)}
           onKeyDown={onEnter}
           placeholder="••••••••"
-          disabled={busy}
+          readOnly={busy}
           shown={showPwd}
           onToggle={() => setShowPwd((s) => !s)}
         />

@@ -92,8 +92,12 @@ test("인증하지 않은 계정은 인증 메일을 다시 받을 수 있고, �
 
 test("로그인하는 동안에는 입력과 버튼을 잠근다", () => {
   const view = login({ submitting: true, email, pwd: "short" });
-  for (const item of [view.get("button", "로그인하는 중…"), view.get("button", "구글로 계속하기"), view.field("이메일"), view.field("비밀번호")]) {
+  for (const item of [view.get("button", "로그인하는 중…"), view.get("button", "구글로 계속하기")]) {
     assert.ok(disabled(item), item.name);
+  }
+  // disabled 로 잠그면 모바일에서 포커스를 잃어 키보드가 닫힌다.
+  for (const field of [view.field("이메일"), view.field("비밀번호")]) {
+    assert.ok(!disabled(field) && field.attrs.readonly !== undefined, field.name);
   }
   assert.ok(disabled(login({}, { google: { ...google, pending: true } }).get("button", "구글로 이동하는 중…")));
 });

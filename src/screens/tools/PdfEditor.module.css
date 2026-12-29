@@ -200,3 +200,9 @@
     height: 44px;
   }
 }
+/* 좁은 폰에서는 44px 버튼 세 개가 한 칸에 들어가지 않는다. */
+@media (max-width: 359px) {
+  .compact .controls {
+    flex-wrap: wrap;
+  }
+}

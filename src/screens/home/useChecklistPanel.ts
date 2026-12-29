@@ -7,6 +7,12 @@ import type { ChecklistTask } from "@/types";
 import { neighborTask, splitTasks, taskInHash } from "./checklistOrder";
 import { keepFocus } from "./keepFocus";
 
+/** 주소의 # 가 이 할 일들을 가리키면 지운다. 남아 있으면 검색에서 다시 골라도 이동한 것으로 알아채지 못한다. */
+const clearTaskHash = (tasks: ChecklistTask[]) => {
+  if (!taskInHash(window.location.hash, tasks)) return;
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+};
+
 const rowOf = (task: ChecklistTask) => document.getElementById(`todo-${task.id}`);
 
 /**
@@ -56,6 +62,7 @@ export function useChecklistPanel() {
   const onToggle = (task: ChecklistTask) => {
     if (writing.current) return;
     const done = !task.done;
+    if (done) clearTaskHash([task]);
     // 되돌린 항목은 옮겨 간 자리에서 이어서 조작하게 둔다.
     focusAfter(task, done ? neighborTask(pending, task.id) : task);
     void run(() => upsert({ ...task, done, completedAt: done ? new Date().toISOString() : undefined }), SAVE_FAILED, () =>
@@ -102,10 +109,7 @@ export function useChecklistPanel() {
   }, [target]);
 
   const onToggleCompleted = () => {
-    // 주소에 남은 # 를 지워야 접은 뒤 같은 할 일을 다시 골라도 이동한 것으로 알아챈다.
-    if (completedOpen && taskInHash(window.location.hash, completed)) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
+    if (completedOpen) clearTaskHash(completed);
     setCompletedOpen(!completedOpen);
   };
 
