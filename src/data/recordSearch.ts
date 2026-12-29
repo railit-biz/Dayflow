@@ -1,6 +1,6 @@
 import { formatAmount } from "@/lib/format";
 import type { CalendarEvent, MemoDoc, Txn } from "@/types";
-import { memoPlainText } from "./memos";
+import { memoText } from "./memos";
 
 type SearchValue = string | number | null | undefined;
 
@@ -10,7 +10,7 @@ export function matches(query: string, ...fields: SearchValue[]) {
 
 export function transactionSummary(txn: Txn) {
   const money = formatAmount(txn.amount, { type: txn.type });
-  return [money, txn.cat, txn.counterparty].filter(Boolean).join(" · ");
+  return [txn.date, money, txn.cat, txn.counterparty].filter(Boolean).join(" · ");
 }
 
 export function eventSummary(event: CalendarEvent) {
@@ -30,7 +30,7 @@ export function matchesEvent(query: string, event: CalendarEvent) {
 }
 
 export function matchesMemo(query: string, memo: MemoDoc) {
-  return matches(query, memo.title, ...memo.tags) || matches(query, memoPlainText(memo.body), memo.excerpt);
+  return matches(query, memo.title, ...memo.tags) || matches(query, memoText(memo), memo.excerpt);
 }
 
 /** 결과가 많은 분류만 추가로 펼친다. 검색어가 바뀌면 호출부에서 크기를 초기화한다. */
