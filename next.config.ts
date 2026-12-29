@@ -2,6 +2,18 @@ import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
 import pkg from "./package.json";
 
+// 모든 응답에 붙이는 보안 헤더. 스크립트·연결을 막는 CSP 는 넣지 않는다
+// (토스 SDK, Supabase, Sentry, Google 프로필 사진, 메모의 외부 이미지가 막힐 수 있다).
+const securityHeaders = [
+  // 다른 사이트가 이 화면을 iframe 에 넣지 못하게 한다. 우리 화면이 토스 카드창을 여는 것은 막지 않는다.
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // 쓰지 않는 기기 기능만 끈다. 결제(payment)·복사(clipboard-write)·패스키는 막지 않는다.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Next 16: next lint 제거. lint 는 npm run lint 가 담당.
@@ -10,6 +22,7 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
   },
+  headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 
 // DSN 미설정 시 Sentry 빌드 래핑을 건너뛴다 — dev/CI 빌드 오버헤드·소스맵 업로드 시도 제거.
