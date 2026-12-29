@@ -25,6 +25,7 @@ const SPELLINGS: [RegExp, string][] = [
   [/챗\s*(?:gpt|지피티)/g, "chatgpt"], [/클로드/g, "claude"], [/노션/g, "notion"], [/피그마/g, "figma"],
   [/어도비/g, "adobe"], [/아이클라우드/g, "icloud"], [/애플/g, "apple"], [/구글/g, "google"],
   [/마이크로소프트/g, "microsoft"], [/드롭박스/g, "dropbox"], [/깃허브/g, "github"],
+  [/슬랙/g, "slack"], [/캔바/g, "canva"], [/네이버/g, "naver"],
   [/뮤직/g, "music"], [/프리미엄/g, "premium"], [/플러스|\+/g, "plus"],
 ];
 
@@ -53,8 +54,8 @@ const SUBSCRIPTION_HINTS: [RegExp, string][] = [
   [/music|spotify|melon|지니뮤직|벅스/, "음악"],
   [/netflix|youtube|tving|wavve|watcha|disney|라프텔|coupang(?:플레이|play)/, "엔터테인먼트"],
   [/icloud|dropbox|onedrive|googleone|구글원|google원|마이박스|mybox|클라우드/, "클라우드"],
-  [/chatgpt|openai|claude|notion|figma|adobe|github|microsoft|slack|슬랙|canva/, "업무 도구"],
-  [/coupang|컬리|네이버plus/, "쇼핑"],
+  [/chatgpt|openai|claude|notion|figma|adobe|github|microsoft|slack|canva/, "업무 도구"],
+  [/coupang|컬리|naverplus/, "쇼핑"],
   [/밀리의서재|리디|ridi|교보문고|윌라|예스24|yes24/, "독서"],
   [/헬스|필라테스|요가|피트니스|fitness|수영/, "건강"],
 ];
