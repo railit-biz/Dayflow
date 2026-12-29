@@ -29,7 +29,7 @@ function memoryStore() {
     async create(userId, customerKey) {
       const row = rows.get(userId) ?? {
         userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-        currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
+        currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null,
       };
       rows.set(userId, row);
       return { ...row };
@@ -196,7 +196,7 @@ function trialUsed(options?: Parameters<typeof setup>[0]) {
   const env = setup(options);
   env.rows.set(USER, {
     userId: USER, customerKey: CUSTOMER, billing: "month", status: "expired", billingKey: null, cardLabel: null, trialUsed: true,
-    currentPeriodEnd: "2026-11-20T03:00:00.000Z", nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
+    currentPeriodEnd: "2026-11-20T03:00:00.000Z", nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null,
   });
   return env;
 }

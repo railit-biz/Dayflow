@@ -50,6 +50,8 @@ export const ProfileScreen = ({
   const { all: txns } = useTransactions();
   const name = user?.displayName || user?.email?.split("@")[0] || "나";
   const email = user?.email ?? "";
+  // 무료 상태여도 재가입 결제를 확인하는 중이면 업그레이드 대신 확인 상태와 해지를 보여 준다.
+  const checkingPayment = access === "free" && !!checkout.summary?.pending;
   const avatarChar = (name[0] ?? "나").toUpperCase();
 
   const stats = useMemo(() => {
@@ -133,13 +135,13 @@ export const ProfileScreen = ({
         />
       )}
 
-      {access === "pro" && (checkout.summary || checkout.billingError) && (
+      {(checkingPayment || (access === "pro" && (checkout.summary || checkout.billingError))) && (
         <div className={styles.section}>
           <BillingStatus {...checkout} />
         </div>
       )}
 
-      {access === "free" && (
+      {access === "free" && !checkingPayment && (
         <button type="button" className={styles.upgrade} onClick={onUpgrade}>
           <span className={styles.upgradeIco} aria-hidden="true">
             <Icon name="sparkle" size={18} />

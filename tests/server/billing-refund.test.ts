@@ -415,7 +415,7 @@ test("저장소는 취소를 DB 함수 한 번으로 기록하고 결제 행을 
   const row = {
     order_id: ORDER, user_id: null, billing: "year", amount: 39000, status: "done", payment_key: "pay_1", failure_code: null,
     failure_message: null, approved_at: "2026-12-26T03:00:00+00:00", period_end: "2027-12-26T03:00:00+00:00", refunded_amount: 1000,
-    refunded_at: "2026-12-27T03:00:00+00:00", refund_applied_at: null, receipt_url: null, created_at: "", updated_at: "",
+    refunded_at: "2026-12-27T03:00:00+00:00", refund_applied_at: null, receipt_url: null, created_at: "2026-12-26T02:59:00+00:00", updated_at: "",
   };
   const admin = createClient<Database>("https://db.invalid", "test-service", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -437,7 +437,7 @@ test("저장소는 취소를 DB 함수 한 번으로 기록하고 결제 행을 
   assert.deepEqual(await store.payment(ORDER), {
     orderId: ORDER, userId: null, billing: "year", amount: 39000, status: "done", paymentKey: "pay_1",
     approvedAt: row.approved_at, periodEnd: row.period_end, refundedAmount: 1000, refundedAt: row.refunded_at,
-    refundAppliedAt: null, receiptUrl: null,
+    refundAppliedAt: null, receiptUrl: null, createdAt: row.created_at,
   });
   assert.deepEqual(await store.recordRefunds(ORDER, [
     { transactionKey: "c1", amount: 1000, reason: "고객 요청", canceledAt: "2026-12-27T12:00:00+09:00" },

@@ -132,6 +132,7 @@ export function usePlanCheckout(account: PlanAccount) {
     if (result.ok) client.setQueryData(queryKeys.billing, result.data);
     refresh();
     if (result.ok) return null;
+    if (result.reason === "not_subscribed") return "이미 해지했거나 끝난 구독이에요.";
     return result.reason === "payment_in_progress"
       ? "결제를 처리하고 있어 지금은 해지할 수 없어요. 잠시 후 다시 시도해 주세요."
       : "해지하지 못했어요. 잠시 후 다시 시도해 주세요.";

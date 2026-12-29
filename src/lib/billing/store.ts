@@ -34,6 +34,7 @@ export function fromRow(row: Row): BillingSubscription {
     failedCount: row.failed_count,
     pendingOrderId: row.pending_order_id,
     planOffAt: row.plan_off_at,
+    cancelRequestedAt: row.cancel_requested_at,
   };
 }
 
@@ -51,6 +52,7 @@ export function fromPaymentRow(row: PaymentRow): StoredPayment {
     refundedAt: row.refunded_at,
     refundAppliedAt: row.refund_applied_at,
     receiptUrl: row.receipt_url,
+    createdAt: row.created_at,
   };
 }
 
@@ -66,6 +68,7 @@ export function toUpdate(patch: SubscriptionPatch): Update {
   if (patch.failedCount !== undefined) update.failed_count = patch.failedCount;
   if (patch.pendingOrderId !== undefined) update.pending_order_id = patch.pendingOrderId;
   if (patch.planOffAt !== undefined) update.plan_off_at = patch.planOffAt;
+  if (patch.cancelRequestedAt !== undefined) update.cancel_requested_at = patch.cancelRequestedAt;
   return update;
 }
 
@@ -102,6 +105,7 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
         billing_key: guard.billingKey,
         next_charge_at: guard.nextChargeAt,
         plan_off_at: guard.planOffAt,
+        cancel_requested_at: guard.cancelRequestedAt,
       };
       for (const [column, value] of Object.entries(columns)) {
         if (value === undefined) continue;

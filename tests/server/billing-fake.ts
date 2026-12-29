@@ -10,7 +10,7 @@ export const account = { userId: "user-1", email: "local@example.invalid", tier:
 
 type StoreMethod = keyof BillingStore;
 
-function memoryStore() {
+function memoryStore(now: () => Date) {
   const rows = new Map<string, BillingSubscription>();
   const payments = new Map<string, StoredPayment>();
   const refunds = new Map<string, { orderId: string; amount: number; canceledAt: string }>();
@@ -29,7 +29,7 @@ function memoryStore() {
       if (!rows.has(userId)) {
         rows.set(userId, {
           userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
+          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null,
         });
       }
       return { ...rows.get(userId)! };
@@ -43,6 +43,8 @@ function memoryStore() {
       }
       const next = { ...row, ...patch };
       if (isRenewing(next.status) && !next.billingKey) throw new Error("billing_subscriptions_key_when_renewing");
+      // 0023 의 CHECK 제약과 같다.
+      if (next.cancelRequestedAt && !next.pendingOrderId) throw new Error("billing_subscriptions_cancel_request_when_pending");
       rows.set(userId, next);
       return true;
     },
@@ -61,7 +63,7 @@ function memoryStore() {
       if (payments.has(entry.orderId)) return;
       payments.set(entry.orderId, {
         ...entry, status: "pending", paymentKey: null, approvedAt: null, periodEnd: null,
-        refundedAmount: 0, refundedAt: null, refundAppliedAt: null, receiptUrl: null,
+        refundedAmount: 0, refundedAt: null, refundAppliedAt: null, receiptUrl: null, createdAt: now().toISOString(),
       });
     },
     async finishPayment(orderId, result) {
@@ -201,7 +203,7 @@ function fakeToss(now: () => Date) {
 export function setup() {
   let clock = START;
   let orders = 0;
-  const memory = memoryStore();
+  const memory = memoryStore(() => clock);
   const fake = fakeToss(() => clock);
   /** profiles 한 행. plan-sync 처럼 더 늦은 시각의 변경만 받고, 늦게 도착한 옛 변경은 할 일이 없는 것으로 본다. */
   const profile: { tier: PlanTier; at: number; down: boolean } = { tier: "free", at: 0, down: false };

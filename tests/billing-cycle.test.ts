@@ -27,7 +27,7 @@ const base: BillingSubscription = {
   nextChargeAt: null,
   failedCount: 0,
   pendingOrderId: null,
-  planOffAt: null,
+  planOffAt: null, cancelRequestedAt: null,
 };
 const iso = (offsetDays: number) => new Date(now.getTime() + offsetDays * DAY).toISOString();
 

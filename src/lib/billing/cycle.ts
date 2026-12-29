@@ -33,6 +33,11 @@ export interface BillingSubscription {
    * 이 시각보다 늦게 바뀐 플랜(재가입, 다른 경로로 받은 Pro)은 내리지 않는다.
    */
   planOffAt: string | null;
+  /**
+   * 청구 결과를 확인하는 동안 해지를 예약한 시각(ISO). pendingOrderId 가 있을 때만 값이 있고,
+   * 결과를 반영하는 같은 갱신에서 해지까지 하고 비운다.
+   */
+  cancelRequestedAt: string | null;
 }
 
 /** 화면에 보내는 구독 상태. 빌링키와 고객 키는 빼고 보낸다. */
@@ -45,6 +50,8 @@ export interface BillingSummary {
   amount: number | null;
   /** 결과를 아직 확인하지 못한 청구가 있다. */
   pending: boolean;
+  /** 확인이 끝나면 해지하도록 예약했다. */
+  cancelRequested: boolean;
   /** 무료 체험을 쓴 적이 없다. false 면 카드를 등록하는 즉시 청구한다. */
   trialAvailable: boolean;
 }
@@ -181,7 +188,7 @@ export function afterChargeFailure(sub: BillingSubscription, now: Date): { expir
 export function afterRefund(now: Date): SubscriptionPatch {
   return {
     status: "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0, pendingOrderId: null,
-    planOffAt: now.toISOString(),
+    cancelRequestedAt: null, planOffAt: now.toISOString(),
   };
 }
 
@@ -200,5 +207,21 @@ export function afterCancel(sub: BillingSubscription, now: Date): { endsNow: boo
       status: keep ? "canceled" : "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0,
       ...(keep ? {} : { planOffAt: now.toISOString() }),
     },
+  };
+}
+
+/** 해지를 예약한 청구가 승인된 뒤. 결제한 기간은 그대로 주고 다음 청구 없이 그 끝에 해지한다. */
+export function afterReservedSuccess(paid: SubscriptionPatch): SubscriptionPatch {
+  return { ...paid, status: "canceled", nextChargeAt: null, billingKey: null, cardLabel: null, cancelRequestedAt: null };
+}
+
+/**
+ * 해지를 예약한 청구가 결제되지 않은 것으로 정해진 뒤. 다시 청구하지 않고 지금 해지한 것과 같게 한다.
+ * 재가입 즉시 청구였으면 이미 끝난 구독이라 등록한 카드만 지운다.
+ */
+export function afterReservedFailure(sub: BillingSubscription, now: Date): SubscriptionPatch {
+  return {
+    ...(isRenewing(sub.status) ? afterCancel(sub, now).patch : { billingKey: null, cardLabel: null }),
+    pendingOrderId: null, cancelRequestedAt: null,
   };
 }
