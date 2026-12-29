@@ -16,6 +16,7 @@ import { useEvents } from "@/data/events";
 import type { CalendarEvent, EventDraft } from "@/types";
 import { cx } from "@/components/ui/cx";
 import { MonthNavigation } from "./MonthNavigation";
+import { monthGrid } from "./monthGrid";
 import styles from "./CalendarPage.module.css";
 
 export interface CalendarPageProps {
@@ -25,12 +26,8 @@ export interface CalendarPageProps {
   onEditEvent: (event: CalendarEvent) => void;
 }
 
-interface Cell {
-  d: number;
-  /** 이 칸의 연·월 (인접 달 칸은 앞뒤 달) */
-  date: Date;
-  muted: boolean;
-}
+/** 날짜 칸에 제목을 보여 줄 일정 수 */
+const MAX_CELL_EVENTS = 3;
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -46,14 +43,8 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
   const yr = cursor.getFullYear();
   const mo = cursor.getMonth();
   const monthKey = `${yr}-${pad2(mo + 1)}`;
-  const firstDay = new Date(yr, mo, 1).getDay();
   const daysInMonth = new Date(yr, mo + 1, 0).getDate();
-
-  const cells: Cell[] = [];
-  for (let i = 0; i < 42; i++) {
-    const date = new Date(yr, mo, i - firstDay + 1);
-    cells.push({ d: date.getDate(), date, muted: date.getMonth() !== mo });
-  }
+  const cells = monthGrid(yr, mo);
 
   const { data: rawEvents } = useEvents();
   // 이 달의 발생(반복 일정은 펼쳐서)을 일(day) → 목록으로 묶는다.
@@ -139,7 +130,12 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
                 const label =
                   `${c.date.getMonth() + 1}월 ${c.d}일` +
                   (isToday ? " 오늘" : "") +
-                  (dayEvents.length > 0 ? `, 일정 ${dayEvents.length}개` : "");
+                  (dayEvents.length > 0
+                    ? `, 일정 ${dayEvents.length}개: ${dayEvents
+                        .slice(0, MAX_CELL_EVENTS)
+                        .map((o) => `${o.event.cat} ${o.event.title}`)
+                        .join(", ")}`
+                    : "");
                 return (
                   <button
                     type="button"
@@ -162,10 +158,11 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
                       {isToday && <Badge tone="highlight" className={styles.todayPill}>오늘</Badge>}
                     </span>
                     <span className={styles.bigCellEvents}>
-                      {dayEvents.slice(0, 3).map((o) => (
+                      {dayEvents.slice(0, MAX_CELL_EVENTS).map((o) => (
                         <span
                           key={`${o.event.id}-${o.date}`}
                           className={styles.bigEvent}
+                          title={`${o.event.cat} · ${o.event.title}`}
                           style={{ background: o.event.color || "var(--ink)" }}
                         >
                           {!o.event.allDay && o.event.startTime && (
@@ -174,8 +171,8 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
                           {o.event.title}
                         </span>
                       ))}
-                      {dayEvents.length > 3 && (
-                        <span className={styles.bigEventMore}>+{dayEvents.length - 3}개</span>
+                      {dayEvents.length > MAX_CELL_EVENTS && (
+                        <span className={styles.bigEventMore}>+{dayEvents.length - MAX_CELL_EVENTS}개</span>
                       )}
                     </span>
                   </button>

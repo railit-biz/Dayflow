@@ -113,11 +113,14 @@
 }
 .bigCell.muted .bigCellNum {
   color: var(--ink-3);
-  opacity: 0.6;
 }
 /* 오늘·선택: 고정 밝은색 대신 --highlight 를 --surface 에 섞어 다크에서도 어둡게 */
 .bigCell.today {
   background: color-mix(in srgb, var(--highlight) 22%, var(--surface));
+}
+/* 다크에서는 바탕이 밝아질수록 주말 날짜와 보조 글자가 흐려져 섞는 양을 줄인다. */
+:global(body.dark) .bigCell.today {
+  background: color-mix(in srgb, var(--highlight) 12%, var(--surface));
 }
 .bigCell.selected:not(.today) {
   background: color-mix(in srgb, var(--highlight) 10%, var(--surface));
@@ -186,6 +189,9 @@
   color: var(--ink-3);
   font-weight: var(--weight-semibold);
   padding-left: var(--space-1);
+}
+.today .bigEventMore {
+  color: var(--ink-2);
 }
 
 .legend {
