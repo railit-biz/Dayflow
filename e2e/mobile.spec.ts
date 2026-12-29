@@ -79,3 +79,51 @@ test("모바일 캘린더에서 23시대 일정을 종료 시간 없이 저장�
   await expect(event).toBeHidden();
   await expect(page.getByRole("button", { name: /모바일 야간 점검/ })).toBeVisible();
 });
+
+test("모바일 메모 정보에서 Esc를 누르면 팝오버만 닫히고 정보 버튼으로 돌아온다", async ({ page }) => {
+  await page.goto("/dashboard/memo?id=1");
+  const memo = page.getByRole("dialog", { name: "메모 편집", exact: true });
+  const button = memo.getByRole("button", { name: "메모 정보", exact: true });
+  const info = memo.getByRole("dialog", { name: "메모 정보", exact: true });
+  await button.tap();
+  await expect(info).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(info).toBeHidden();
+  await expect(memo).toBeVisible();
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(memo).toBeHidden();
+});
+
+test("키보드가 뜬 채 화면만 밀리면 위쪽을 보던 메모가 커서로 끌려가지 않는다", async ({ page }) => {
+  await page.goto("/dashboard/memo?id=1");
+  const memo = page.getByRole("dialog", { name: "메모 편집", exact: true });
+  const body = memo.getByLabel("메모 본문");
+  await expect(body).toContainText("토큰 구조");
+  const scroller = memo.locator(":scope > header + div");
+  // Playwright 는 실제 키보드를 띄우지 않아 visualViewport 값을 바꿔 흉내 낸다.
+  const resize = (height: number, offsetTop: number) => page.evaluate(async (next) => {
+    const viewport = window.visualViewport!;
+    Object.defineProperties(viewport, {
+      height: { configurable: true, value: next.height },
+      offsetTop: { configurable: true, value: next.offsetTop },
+      scale: { configurable: true, value: 1 },
+    });
+    viewport.dispatchEvent(new Event("resize"));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }, { height, offsetTop });
+
+  await body.evaluate((element) => {
+    element.focus({ preventScroll: true });
+    window.getSelection()!.selectAllChildren(element.lastElementChild!);
+    window.getSelection()!.collapseToEnd();
+  });
+  await scroller.evaluate((element) => { element.scrollTop = 0; });
+  await resize(430, 120);
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  await scroller.evaluate((element) => { element.scrollTop = 0; });
+  await resize(430, 60);
+  await resize(430, 0);
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+});
