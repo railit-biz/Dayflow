@@ -35,7 +35,7 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
   const avatarChar = (name[0] ?? "나").toUpperCase();
   const activeSubs = subs.filter((s) => s.status === "active").length;
   const subsSub = activeSubs
-    ? `${activeSubs}개 사용 중 · 매달 ${formatWon(monthlyTotal(subs))}`
+    ? `${activeSubs}개 사용 중 · 월 환산 ${formatWon(monthlyTotal(subs))}`
     : "구독을 추가해 보세요";
 
   const settings: { icon: string; title: string; sub: string; route: MenuRoute }[] = [

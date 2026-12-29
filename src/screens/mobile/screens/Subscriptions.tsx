@@ -5,6 +5,7 @@ import {
   SUB_CATEGORY_OPTIONS,
   daysUntilBilling,
   formatBillingRule,
+  monthlyByCategory,
   monthlyTotal,
   subscriptionColor,
   subscriptionInitial,
@@ -49,14 +50,7 @@ export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScre
   const total = useMemo(() => monthlyTotal(all), [all]);
 
   // 분류별 월 구독료 상위 3개
-  const topCats = useMemo(() => {
-    const byCat = new Map<string, number>();
-    for (const s of active) {
-      if (s.cycle !== "월") continue;
-      byCat.set(s.cat, (byCat.get(s.cat) ?? 0) + s.price);
-    }
-    return [...byCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  }, [active]);
+  const topCats = useMemo(() => monthlyByCategory(all).slice(0, 3), [all]);
 
   // 데이터에 있는 분류만 칩으로 (정규 순서, 목록 밖 분류는 뒤에)
   const chips = useMemo(() => {
@@ -124,7 +118,7 @@ export const SubscriptionsScreen = ({ onBack, onAdd, onEdit }: SubscriptionsScre
 
       <section className={styles.hero} aria-labelledby="m-subs-total">
         <h2 id="m-subs-total" className={styles.heroLabel}>
-          매달 나가는 구독료
+          매달 나가는 구독료 (월 환산)
         </h2>
         <p className={styles.heroValue}>
           <Amount value={total} size="2xl" />
