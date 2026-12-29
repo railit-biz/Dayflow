@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildFullExportJson, buildTransactionsCsv } from "@/lib/exportData";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/data/source/db.types";
+import { buildFullExportJson, buildTransactionsCsv, loadLedgerSettings } from "@/lib/exportData";
 import type { Txn } from "@/types";
 
 const txn: Txn = {
@@ -51,5 +53,54 @@ test("설정과 월별 거래 CSV 모두 거래 상대를 안전하게 내보낸
     const [header, row] = buildTransactionsCsv([item], layout).split("\r\n");
     assert.ok(header.endsWith(",거래 상대"));
     assert.ok(row.endsWith(`,"'@가게, ""지점"""`));
+  }
+});
+
+/** 요청한 범위보다 적게(cap) 돌려주는 PostgREST 를 흉내 낸다. */
+function fakeClient(tables: Record<string, { id: string }[]>, cap: number, requests: URL[] = []) {
+  return createClient<Database>("https://dayflow-test.invalid", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: async (input) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        requests.push(url);
+        const rows = tables[url.pathname.split("/").pop()!];
+        if (!rows) return Response.json({ message: "unavailable" }, { status: 400 });
+        const from = Number(url.searchParams.get("offset") ?? 0);
+        const page = rows.slice(from, from + cap);
+        return Response.json(page, {
+          headers: { "Content-Range": `${page.length ? `${from}-${from + page.length - 1}` : "*"}/${rows.length}` },
+        });
+      },
+    },
+  });
+}
+
+const manyRows = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${i}` }));
+
+test("거래 규칙·자동 분류·저축 목표는 서버가 나눠 줘도 끝까지 읽고 내부 필드는 뺀다", async () => {
+  const requests: URL[] = [];
+  const tables = {
+    ledger_rules: manyRows("rule", 501),
+    category_rules: manyRows("category", 250),
+    savings_goals: [] as { id: string }[],
+  };
+  const data = await loadLedgerSettings(fakeClient(tables, 100, requests), "user-a");
+  assert.deepEqual(data, {
+    ledgerRules: tables.ledger_rules,
+    categoryRules: tables.category_rules,
+    savingsGoals: [],
+  });
+  for (const url of requests) {
+    assert.equal(url.searchParams.get("user_id"), "eq.user-a");
+    assert.doesNotMatch(url.searchParams.get("select")!, /\*|user_id/);
+  }
+});
+
+test("내보낼 목록을 하나라도 읽지 못하면 일부만 돌려주지 않고 실패한다", async () => {
+  const tables: Record<string, { id: string }[]> = { ledger_rules: [], category_rules: [], savings_goals: [] };
+  for (const missing of Object.keys(tables)) {
+    const { [missing]: _, ...rest } = tables;
+    await assert.rejects(loadLedgerSettings(fakeClient(rest, 100), "user-a"), { message: "unavailable" });
   }
 });
