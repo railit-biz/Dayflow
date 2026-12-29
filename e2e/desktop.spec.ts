@@ -201,6 +201,34 @@ test("통합 검색에서 할 일을 고르면 홈의 해당 항목으로 이동
   await expect(page.locator("#todo-6")).toBeInViewport();
 });
 
+test("홈에서 검색으로 찾은 할 일을 끝낸 뒤 다시 검색하면 완료 목록이 펼쳐지고 그 항목이 보인다", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto("/dashboard");
+  const tasks = page.getByRole("region", { name: "오늘 할 일", exact: true });
+  const completed = tasks.getByRole("button", { name: /^완료 \d+개$/ });
+  const task = page.locator("#todo-6");
+  const findTask = async () => {
+    const search = await openGlobalSearch(page, "포모도로 1세션");
+    await search.getByText("포모도로 1세션 — 카피 정리", { exact: true }).click();
+    await expect(search).toBeHidden();
+    await expect(page).toHaveURL(/dashboard#todo-6$/);
+  };
+  await expect(completed).toHaveAttribute("aria-expanded", "false");
+
+  await findTask();
+  await expect(task).toBeInViewport();
+  await task.getByRole("checkbox").click();
+  // 끝낸 할 일은 접힌 완료 목록으로 옮겨 간다.
+  await expect(task).toHaveCount(0);
+  await expect(completed).toHaveAttribute("aria-expanded", "false");
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await findTask();
+  await expect(completed).toHaveAttribute("aria-expanded", "true");
+  await expect(tasks.getByRole("list", { name: "완료한 일", exact: true }).locator("#todo-6")).toBeInViewport();
+  await expect(task.getByRole("checkbox")).toBeChecked();
+});
+
 for (const [place, remove] of [
   ["목록", (page: Page) => page.getByRole("button", { name: "이번 분기 회고 메모 삭제", exact: true })],
   ["편집기", (page: Page) => page.getByRole("region", { name: "메모 편집", exact: true })
