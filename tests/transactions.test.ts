@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { toDomain, toRow } from "@/data/source/mappers/transactions";
-import { parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
+import { catsFor, catsWith, parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
 
 // node:test는 테스트 파일마다 별도 프로세스를 사용한다.
 process.env.TZ = "Asia/Seoul";
@@ -107,4 +107,13 @@ test("빠른 기록은 날짜를 금액보다 먼저 분리하고 현지 연도�
   for (const word of ["2/29", "13월 1일", "어제 3/2"]) {
     assert.ok(parseQuickTxn(word + " 커피 4500", "out", now).dateError);
   }
+});
+
+test("외식을 고를 수 있고 목록에 없는 분류도 선택지에 남긴다", () => {
+  assert.ok(catsFor("out").includes("외식"));
+  assert.equal(catsFor("in").includes("외식"), false);
+  assert.equal(parseQuickTxn("팀 외식 42000", "out", now).cat, "외식");
+  assert.equal(parseQuickTxn("외식 42000", "out", now).label, "외식");
+  assert.equal(parseQuickTxn("점심 9000", "out", now).cat, "식비");
+  assert.deepEqual(catsWith("in", ["환불", undefined, "월급", " ", "환불"]), [...catsFor("in"), "환불"]);
 });

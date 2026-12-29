@@ -8,6 +8,7 @@ import type { Txn, TxnDraft, TxnType } from "@/types";
 
 export const OUT_CATS = [
   "식비",
+  "외식",
   "카페",
   "주거",
   "교통",
@@ -23,6 +24,13 @@ export const IN_CATS = ["월급", "보너스", "부수입", "환급", "이체", 
 
 export const catsFor = (type: TxnType): readonly string[] =>
   type === "in" ? IN_CATS : OUT_CATS;
+
+/** 기본 목록 뒤에 이미 쓰고 있는 분류를 이어 붙인다. 목록에 없는 분류도 다시 고를 수 있게 한다. */
+export const catsWith = (type: TxnType, used: Iterable<string | undefined>): string[] => {
+  const names = new Set<string>(catsFor(type));
+  for (const name of used) if (name?.trim()) names.add(name);
+  return Array.from(names);
+};
 
 /** 해석할 단서가 없을 때의 분류 (PC 빠른 기록과 같다) */
 export const fallbackCat = (type: TxnType): string =>
