@@ -39,9 +39,12 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
   const [type, setType] = useState<TxnType>(initialType);
   const { text, parsed, frequent, edit, pick } = useQuickTxn(all, type);
   const [detailInitial, setDetailInitial] = useState<TxnDraft>({});
-  const detailedEdited = useRef(false);
+  const [detailedChanged, setDetailedChanged] = useState(false);
   const [error, setError] = useState("");
-  const action = useSheetAction(onClose);
+  const action = useSheetAction(
+    onClose,
+    (detailedChanged || !!text.trim()) && "저장하지 않은 거래 기록을 지울까요?",
+  );
   const saving = action.busy;
 
   useEffect(() => {
@@ -81,19 +84,12 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
   };
 
   const leaveDetailed = () => {
-    if (detailedEdited.current &&
+    if (detailedChanged &&
       !window.confirm("자세히 입력에서 변경한 내용을 지울까요?")) return;
-    detailedEdited.current = false;
+    setDetailedChanged(false);
     action.clearError();
     setError("");
     setMode("quick");
-  };
-
-  const close = () => {
-    if (saving) return;
-    if ((detailedEdited.current || text.trim()) &&
-      !window.confirm("저장하지 않은 거래 기록을 지울까요?")) return;
-    action.close();
   };
 
   const pickFrequent = (r: FrequentRecord) => {
@@ -106,7 +102,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
     return (
       <Sheet
         open={open}
-        onClose={close}
+        onClose={action.close}
         title="자세히 입력"
         description="날짜·시간·메모까지 적을 수 있어요"
         error={error || action.error}
@@ -133,7 +129,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
           id={formId}
           initial={detailInitial}
           onSubmit={(d) => void save(d)}
-          onEdit={() => { detailedEdited.current = true; }}
+          onChangedChange={setDetailedChanged}
         />
       </Sheet>
     );
@@ -142,7 +138,7 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
   return (
     <Sheet
       open={open}
-      onClose={close}
+      onClose={action.close}
       title="빠른 기록"
       description="한 줄로 적으면 날짜와 금액, 분류를 알아서 채워요"
       error={parsed?.dateError || error || action.error}

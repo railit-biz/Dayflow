@@ -1,5 +1,5 @@
 "use client";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useTransactions } from "@/data/transactions";
 import { formatDateWithDow } from "@/lib/date";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
@@ -19,7 +19,8 @@ export interface TxnDetailSheetProps {
 
 export function TxnDetailSheet({ open, txn, onClose }: TxnDetailSheetProps) {
   const { upsert, remove } = useTransactions();
-  const action = useSheetAction(onClose);
+  const [changed, setChanged] = useState(false);
+  const action = useSheetAction(onClose, changed && "저장하지 않은 거래 수정 내용을 지울까요?");
   const { error, run, runDelete, close } = action;
   const formId = useId();
 
@@ -53,7 +54,7 @@ export function TxnDetailSheet({ open, txn, onClose }: TxnDetailSheetProps) {
         />
       }
     >
-      <TxnForm id={formId} initial={txn} onSubmit={(d) => void save(d)} />
+      <TxnForm id={formId} initial={txn} onSubmit={(d) => void save(d)} onChangedChange={setChanged} />
     </Sheet>
   );
 }
