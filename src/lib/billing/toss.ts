@@ -24,13 +24,40 @@ export interface TossBillingAuth {
   card?: { number?: string | null; issuerCode?: string | null; cardType?: string | null } | null;
 }
 
+/** 취소 한 건. transactionKey 로 구분한다. */
+export interface TossCancel {
+  cancelAmount: number;
+  cancelReason: string;
+  canceledAt: string;
+  transactionKey: string;
+  /** DONE 이면 취소가 끝났다. */
+  cancelStatus: string;
+}
+
 /** Payment 객체 중 쓰는 값. */
 export interface TossPayment {
   paymentKey: string;
   orderId: string;
+  /** 승인되면 DONE, 일부 취소되면 PARTIAL_CANCELED, 전액 취소되면 CANCELED. */
   status: string;
+  /** 취소돼도 바뀌지 않는 최초 결제 금액. */
   totalAmount: number;
   approvedAt: string | null;
+  /** 취소하고 남은 금액. */
+  balanceAmount?: number;
+  cancels?: TossCancel[] | null;
+  receipt?: { url?: string | null } | null;
+  /** false 면 전액 취소만 된다. */
+  isPartialCancelable?: boolean;
+}
+
+export interface TossCancelRequest {
+  paymentKey: string;
+  /** 최대 200자. */
+  reason: string;
+  /** 없으면 남은 금액을 모두 취소한다. */
+  amount?: number;
+  idempotencyKey: string;
 }
 
 export interface TossChargeRequest {
@@ -53,6 +80,9 @@ export interface TossClient {
   /** 주문번호를 멱등키로 쓴다. 같은 주문을 다시 요청하면 토스가 첫 응답을 돌려준다(15일). */
   chargeBillingKey(request: TossChargeRequest, options?: TossCallOptions): Promise<TossResult<TossPayment>>;
   paymentByOrderId(orderId: string): Promise<TossResult<TossPayment>>;
+  paymentByKey(paymentKey: string): Promise<TossResult<TossPayment>>;
+  /** 결제를 취소한다. 결과를 모르면(unknown) 조회로 확인하거나 같은 멱등키로 다시 부른다. */
+  cancelPayment(request: TossCancelRequest): Promise<TossResult<TossPayment>>;
   deleteBillingKey(billingKey: string): Promise<TossResult<unknown>>;
 }
 
@@ -121,6 +151,12 @@ export function createTossClient({
         timeout: options?.timeoutMs,
       }),
     paymentByOrderId: (orderId) => call<TossPayment>("GET", `/v1/payments/orders/${path(orderId)}`),
+    paymentByKey: (paymentKey) => call<TossPayment>("GET", `/v1/payments/${path(paymentKey)}`),
+    cancelPayment: ({ paymentKey, reason, amount, idempotencyKey }) =>
+      call<TossPayment>("POST", `/v1/payments/${path(paymentKey)}/cancel`, {
+        body: { cancelReason: reason, cancelAmount: amount },
+        idempotencyKey,
+      }),
     deleteBillingKey: (billingKey) => call<unknown>("DELETE", `/v1/billing/${path(billingKey)}`),
   };
 }
@@ -129,6 +165,20 @@ export function createTossClient({
 export function tossClientFromEnv(): TossClient | null {
   const secretKey = process.env.TOSS_SECRET_KEY;
   return secretKey ? createTossClient({ secretKey }) : null;
+}
+
+/** 우리 쪽에서 더 쓰지 않는 빌링키를 토스에서도 지운다. */
+export async function discardBillingKey(toss: TossClient, billingKey: string | null) {
+  if (!billingKey) return;
+  const result = await toss.deleteBillingKey(billingKey);
+  // 키를 못 지워도 우리 쪽에서 지웠으므로 다시 청구하지 않는다. 토스 대시보드에서 정리할 수 있게 남긴다.
+  if (!result.ok) console.warn(`[billing] 빌링키 삭제 실패: ${result.kind === "rejected" ? result.code : result.reason}`);
+}
+
+/** 저장할 영수증 주소. https 가 아니거나 비정상적으로 길면 버린다(영수증 때문에 승인 기록이 막히지 않게). */
+export function receiptUrlOf(payment: TossPayment): string | null {
+  const url = payment.receipt?.url;
+  return typeof url === "string" && url.startsWith("https://") && url.length <= 2000 ? url : null;
 }
 
 // 카드 발급사 코드(https://docs.tosspayments.com/codes/org-codes).

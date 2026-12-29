@@ -73,6 +73,16 @@ function memoryStore() {
     async email() {
       return "local@example.invalid";
     },
+    // 환불은 billing-refund.test.ts 에서 따로 확인한다.
+    async payment() {
+      return null;
+    },
+    async recordRefunds() {
+      throw new Error("not used");
+    },
+    async markRefundApplied() {
+      throw new Error("not used");
+    },
   };
   return { store, rows, payments, stale };
 }
@@ -88,13 +98,22 @@ function fakeToss() {
     ok: true,
     data: { paymentKey: "pay_" + req.orderId, orderId: req.orderId, status: "DONE", totalAmount: req.amount, approvedAt: "2026-12-26T12:00:00+09:00" },
   });
+  const approved = new Map<string, ChargeReply>();
   const toss: TossClient = {
     async issueBillingKey(_authKey: string, customerKey: string) {
       return issue ?? { ok: true, data: { billingKey: "billing-key", customerKey, card: { number: "43301234****123*", issuerCode: "61", cardType: "신용" } } };
     },
     async chargeBillingKey(req) {
       charges.push(req);
-      return (replies.shift() ?? done)(req);
+      const reply = (replies.shift() ?? done)(req);
+      if (reply.ok) approved.set(reply.data.paymentKey, reply);
+      return reply;
+    },
+    async paymentByKey(key) {
+      return approved.get(key) ?? { ok: false, kind: "rejected", status: 404, code: "NOT_FOUND_PAYMENT", message: "" };
+    },
+    async cancelPayment() {
+      throw new Error("not used");
     },
     async paymentByOrderId() {
       return { ok: false, kind: "rejected", status: 404, code: "NOT_FOUND_PAYMENT", message: "" };
