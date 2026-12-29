@@ -69,7 +69,7 @@ app/
 │  ├ layout.tsx        — 인증 확인 → PC 셸(AppFrame+Sidebar) 또는 MobileApp. 모달·검색·Tweaks 마운트
 │  ├ page.tsx          — 홈의 HomeClient 진입점
 │  ├ txns/ calendar/ memo/ subs/ : page.tsx 에서 *Client.tsx 를 내보낸다
-│  │                     PC 거래는 ?tab= 으로 탭이 나뉜다 (analysis·budget·goals·auto, 없으면 내역)
+│  │                     거래는 PC·모바일 모두 ?tab= 으로 나뉜다 (analysis·budget·goals·auto, 없으면 내역)
 │  ├ ledger/           — /dashboard/txns 로 redirect (가계부·거래내역 통합)
 │  ├ settings/         — 단일 라우트, 8개 섹션을 탭으로 전환
 │  └ salary/ loan/ — 계산기 (클라 전용). cash/ 는 loan 과 같은 화면(옛 경로)
@@ -92,7 +92,7 @@ app/
 - `subs/` — `SubsPage` → `SubsView`(`SubsOverview`·`SubsTable`), 계산 `subsModel.ts`, `SubFormModal` → `SubFormDialog`(추가·수정 공용)
 - `settings/` — `SettingsPage` + `SettingsNav` + `sections/*`. 섹션 목록은 `settingsSections.ts`. 저장 로직이 없는 항목은 `comingSoonItems.ts` 에 적고 `ComingSoonCard` 가 누를 수 없는 "준비중" 목록으로 보여 준다.
 - `salary/`(계산 `salary.ts`), `loan/`(계산 `calculator.ts`), `tools/`(틀 판정 `toolShell.ts`)
-- `mobile/` — `MobileApp`(탭 홈/거래/＋/캘린더/메모), `useMobileNavigation`(경로·방문 기록), `sheets/MobileSheets`(시트 대상과 열림 상태), `tabs/*`, `sheets/*`(공용 `Sheet`·`useSheet`·`useSheetAction`), `screens/*`, `shared/*`. 내 메뉴에서 구독·테마·월급일·계산기(PC 화면 재사용)·프로필(계정 삭제 포함)로 들어간다.
+- `mobile/` — `MobileApp`(탭 홈/거래/＋/캘린더/메모), 거래 탭의 다섯 보기 `tabs/ledger/*`(칩 `ChipNav`, 주소 `useLedgerView`), `useMobileNavigation`(경로·방문 기록), `sheets/MobileSheets`(시트 대상과 열림 상태), `tabs/*`, `sheets/*`(공용 `Sheet`·`useSheet`·`useSheetAction`), `screens/*`, `shared/*`. 내 메뉴에서 구독·테마·월급일·계산기(PC 화면 재사용)·프로필(계정 삭제 포함)로 들어간다.
 
 공용: `src/components/ui/`(Button, IconButton, TextLink, Segmented, SegmentedNav, Chip, Switch, Checkbox, Field, Card, PageHeader, Notice, Amount, Badge, ProgressBar, StackedBar, RowList·Row, KeyValueList, Table, Avatar, Dot, Marker, DoneMark, EmptyState), `Shell.tsx`(AppFrame/Sidebar/Topbar/Loading 을 모아 내보냄), `Brand.tsx`, `Paper.tsx`, `ConfirmActions.tsx`, `Modal.tsx`, `ModalActions.tsx`, `Icon.tsx`, `SearchOverlay/`, `billing/`(PlanComparison·PlanPicker·BillingStatus·PaymentHistory).
 
@@ -157,7 +157,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - **화면은 셋으로 나눈다.** 계산은 순수 함수(`*.ts`), 상태·저장은 훅(`use*.ts`), 그리기는 props 만 받는 컴포넌트. 그리는 컴포넌트에서 저장소 훅·`useAuth`·`fetch` 를 부르지 않고, 오늘 날짜는 인자나 props 로 받는다. PC·모바일이 같은 내용이면 계산과 훅을 함께 쓴다. 두세 줄짜리를 억지로 쪼개지 않는다.
 - 상태가 여럿인 컴포넌트(빈 목록·불러오는 중·실패·Pro 잠김·초과)는 `tests/support/render.ts` 의 `render()` 로 상태별 문구와 역할을 확인한다. 컴포넌트보다 먼저 import 하고 역할·이름으로 찾는다. 누르는 흐름은 e2e.
 - 예산 상태는 `budgetUsage()`(`src/lib/budget-status.ts`) 하나로 정한다. 85%부터 "거의 다 썼어요", 쓴 돈이 예산 이상이면 "초과". 화면에서 85나 100과 직접 비교하지 않는다. 목록의 짧은 날짜는 `src/lib/day-label.ts`.
-- PC 거래 탭의 주소는 `src/screens/txns/txnTabs.ts` 의 `txnTabHref()` 로 만든다.
+- 거래 탭의 이름과 주소는 PC·모바일이 `src/screens/txns/txnTabs.ts` 를 함께 쓴다. 다른 화면에서 이을 때는 `txnTabHref()` 로 만든다.
 - 라우트 page.tsx 는 가능한 RSC. 인터랙션 leaf 만 `'use client'`.
 - 첫 렌더에서 `window` 를 읽어 분기하지 않는다(hydration 오류). `useMediaQuery` 는 hydration 뒤에 실제 값을 준다. PC·모바일 판정은 `useIsMobileScreen()`(`MOBILE_QUERY`)만 쓴다.
 - 새 페이지는 `page.tsx` 에서 `metadata.title` 을 정한다. 대시보드 이름은 `src/lib/page-title.ts`.
