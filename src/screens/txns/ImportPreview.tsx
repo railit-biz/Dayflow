@@ -7,7 +7,7 @@ import { Amount, Badge, Button, Chip, Segmented, type BadgeTone } from "@/compon
 import { DOW } from "@/lib/date";
 import { formatAmount } from "@/lib/format";
 import { catsWith } from "@/lib/txn-parse";
-import { applyPrevious, editImportLabel, type ImportRow, type reviewStatement } from "@/lib/transaction-import";
+import { applyPrevious, importCategories, editImportLabel, type ImportRow, type reviewStatement } from "@/lib/transaction-import";
 import type { TxnType } from "@/types";
 import styles from "./TransactionImport.module.css";
 
@@ -295,10 +295,7 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
   const [closed, setClosed] = useState<ReadonlySet<string>>(() =>
     new Set(byMonth(rows.filter((row) => !needsReview(row))).slice(1).map((month) => month.key)));
   const reviewList = useRef<HTMLDivElement>(null);
-  const [choices] = useState(() => {
-    const used = (type: TxnType) => catsWith(type, rows.filter((row) => row.txn.type === type).map((row) => row.txn.cat));
-    return { in: used("in"), out: used("out") };
-  });
+  const [choices] = useState(() => ({ in: importCategories(rows, "in"), out: importCategories(rows, "out") }));
   const year = useMemo(() => new Date().getFullYear(), []);
   const update = useCallback<Update>((line, change) =>
     changeRows((row) => row.line === line ? change(row) : row), [changeRows]);
