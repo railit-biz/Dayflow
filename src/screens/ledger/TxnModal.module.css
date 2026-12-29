@@ -1,5 +1,7 @@
-/* TxnModal — §3 토큰. 지출은 --ink + "−", 수입은 --income + "+". */
-/* 금액 — 입력칸 자체가 큰 숫자다. Field 상자의 기본 글자 크기를 이긴다. */
+/* TxnModal — 지출은 --ink + "−", 수입은 --income + "+". */
+/* 큰 입력칸: Field 의 상자 높이와 글자 크기를 이긴다. */
+.amountField.amountField > div { min-height: 54px; }
+.quickField.quickField > div { min-height: 56px; }
 .amountInput.amountInput {
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
@@ -7,27 +9,40 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-.amountInput.in {
-  color: var(--income);
-}
+.amountInput.in { color: var(--income); }
+.quickInput.quickInput { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.quickInput::placeholder { font-weight: var(--weight-regular); }
 
-.when {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* 한 줄을 해석한 결과 */
+.parsed {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
-  align-items: start;
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
 }
-
-.parsedMemo {
-  flex: 1;
-  min-width: 0;
+/* 12자리 금액도 좁은 화면에서 상자를 넘지 않는다. */
+.parsed .parsedAmount { white-space: normal; overflow-wrap: anywhere; }
+.parsedList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
+}
+.parsedList dt { font-size: var(--text-xs); color: var(--ink-2); }
+.parsedList dd {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  color: var(--ink-2);
+  margin: var(--space-1) 0 0;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
 }
-.parsedDate {
-  font-size: var(--text-xs);
-  color: var(--ink-3);
-}
+.recordChip { max-width: 100%; }
+.recordLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.recordAmount { flex-shrink: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
