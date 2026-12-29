@@ -239,7 +239,7 @@ export const SwipeRow = ({
         {children}
       </div>
       {acts.length > 0 && (
-        <div className={styles.dfmSwipeActions} style={{ width: totalWidth }}>
+        <div className={styles.dfmSwipeActions + (dx === 0 ? " " + styles.resting : "")} style={{ width: totalWidth }}>
           {acts.map((a, i) => {
             const colorKey = a.color || "neutral";
             const colorCls = ACT_CLASS[colorKey] ?? styles.actNeutral;

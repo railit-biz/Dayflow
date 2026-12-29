@@ -153,6 +153,11 @@
   inset: 0 0 0 auto;
   display: flex;
 }
+/* 닫힌 행에서는 카드의 둥근 모서리로 버튼 색이 비치지 않게 숨긴다. 닫히는 움직임이 끝난 뒤에 숨긴다. */
+.dfmSwipeActions.resting:not(:has(:focus-visible)) {
+  opacity: 0;
+  transition: opacity 0s 0.22s;
+}
 /* 키보드로 숨은 동작 버튼에 들어오면 내용 위로 올려 보이게 한다.
    손가락으로 눌러 남은 포커스는 제외한다. 닫힌 행을 버튼이 가리지 않게. */
 .dfmSwipeActions:has(:focus-visible) {
