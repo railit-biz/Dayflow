@@ -14,7 +14,7 @@ test("모달의 역방향 Tab은 숨겨진 컨트롤을 건너뛴다", async ({ 
 
   await dialog.getByRole("button", { name: "닫기", exact: true }).focus();
   await page.keyboard.press("Shift+Tab");
-  await expect(dialog.getByRole("button", { name: "저장", exact: true })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "저장하기", exact: true })).toBeFocused();
 });
 
 test("거래 삭제 확인은 취소 버튼에 포커스하고 취소하면 삭제 버튼으로 돌려준다", async ({ page }) => {
@@ -22,7 +22,7 @@ test("거래 삭제 확인은 취소 버튼에 포커스하고 취소하면 삭�
   await page.getByRole("button", { name: "기록 추가", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "거래", exact: true });
   await dialog.getByRole("textbox", { name: "한 줄 기록" }).fill("포커스 검증 4500");
-  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  await dialog.getByRole("button", { name: "저장하기", exact: true }).click();
   await expect(dialog).toBeHidden();
 
   await page.getByRole("button", { name: "포커스 검증", exact: true }).click();
@@ -45,7 +45,7 @@ test("빠른 기록에서 날짜를 검증하고 상세 입력에 넘긴다", as
   const input = dialog.getByLabel("한 줄 기록");
   await input.fill("2025-02-29 커피 500");
   await expect(dialog.getByText("달력에 있는 날짜를 적어 주세요.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "저장하기", exact: true })).toBeDisabled();
   await input.fill("2024-02-29 커피 500");
   await expect(dialog.getByText("2024-02-29")).toBeVisible();
   await dialog.getByRole("button", { name: "자세히 입력" }).click();

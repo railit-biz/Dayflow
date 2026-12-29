@@ -32,7 +32,7 @@ test("키보드가 시트를 가려도 포커스된 메모와 저장 버튼이 �
 
   const sheet = page.getByRole("dialog", { name: "새 일정", exact: true });
   const memo = sheet.getByLabel("메모", { exact: true });
-  const submit = sheet.getByRole("button", { name: "일정 추가", exact: true });
+  const submit = sheet.getByRole("button", { name: "추가하기", exact: true });
   await expect(sheet).toBeFocused();
   await memo.evaluate((element) => element.focus({ preventScroll: true }));
   const viewportHeight = 430;

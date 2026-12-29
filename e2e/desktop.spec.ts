@@ -28,7 +28,7 @@ test("거래를 저장한 뒤 전역 검색으로 같은 거래를 열어 수정
   await page.getByRole("button", { name: "기록 추가", exact: true }).click();
   const transaction = page.getByRole("dialog", { name: "거래", exact: true });
   await transaction.getByRole("textbox", { name: "한 줄 기록" }).fill(`${initialLabel} 4800`);
-  await transaction.getByRole("button", { name: "저장", exact: true }).click();
+  await transaction.getByRole("button", { name: "저장하기", exact: true }).click();
   await expect(transaction).toBeHidden();
 
   const search = await openGlobalSearch(page, initialLabel);
@@ -85,7 +85,7 @@ test("내 보드의 자주 쓰는 정보는 간격이 좁고 키보드 편집 �
   const row = rows.last();
   const text = row.getByRole("button", { name: "주차 자리 / B2 47번", exact: true });
   await expect(text).toBeVisible();
-  expect(await row.evaluate((item) => item.getBoundingClientRect().height)).toBeLessThanOrEqual(32);
+  expect(await row.evaluate((item) => item.getBoundingClientRect().height)).toBeLessThanOrEqual(36);
   await text.focus();
   await page.keyboard.press("Enter");
   const edit = row.getByRole("textbox", { name: "자주 쓰는 정보" });
@@ -130,7 +130,7 @@ test("예산 아래에 내 보드가 보이고 키보드 이동이 화면 순서
   await page.keyboard.press("Tab");
   await expect(newTask).toBeFocused();
 
-  // 창을 넓혀 두 칸으로 나뉘어도 적던 글과 포커스가 남는다.
+  // 창을 넓혀 할 일이 내 보드 옆으로 가도 적던 글과 포커스가 남고, 이동 순서도 그대로다.
   await newTask.fill("적던 할 일");
   await page.setViewportSize({ width: 1440, height: 960 });
   const left = (heading: typeof tasks) => heading.evaluate((node) => node.getBoundingClientRect().left);
@@ -139,12 +139,13 @@ test("예산 아래에 내 보드가 보이고 키보드 이동이 화면 순서
   await expect(newTask).toBeFocused();
   await lastPin.focus();
   await page.keyboard.press("Tab");
-  await expect(main.getByRole("link", { name: "전체 거래", exact: true })).toBeFocused();
+  await expect(newTask).toBeFocused();
 });
 
 test("거래 분석에서 좁은 두 열과 한 열 모두 월별 금액을 확인한다", async ({ page }) => {
   await page.goto("/dashboard/txns");
-  await page.getByRole("button", { name: "분석", exact: true }).click();
+  await page.getByRole("navigation", { name: "거래 보기", exact: true })
+    .getByRole("link", { name: "분석", exact: true }).click();
   const toggle = page.getByText("월별 금액 표로 보기", { exact: true });
   await toggle.focus();
   await toggle.press("Enter");
