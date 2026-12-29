@@ -1,0 +1,212 @@
+/* 랜딩은 늘 라이트다. 대시보드와 인증 화면이 떠날 때 body.dark 를 지운다. */
+.root {
+  --landing-gutter: clamp(var(--space-4), 4vw, var(--space-7));
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 112px;
+  box-sizing: border-box;
+  max-width: 1184px;
+  margin: 0 auto;
+  padding: 72px max(var(--landing-gutter), env(safe-area-inset-right)) 96px
+    max(var(--landing-gutter), env(safe-area-inset-left));
+}
+/* 고정된 머리에 가리지 않게 */
+.main > section {
+  min-width: 0;
+  scroll-margin-top: 96px;
+}
+.narrow {
+  display: none;
+}
+
+/* ---- 구역 제목 ---- */
+.sectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 640px;
+  margin-bottom: 40px;
+}
+.title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-2xl);
+  line-height: 1.25;
+}
+.lead {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checks > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.checks svg {
+  flex: none;
+  margin-top: 2px;
+}
+.checksInline {
+  flex-flow: row wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- 첫 화면 ---- */
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+.heroTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-7) 64px;
+}
+.heroTitle {
+  flex: 1 1 440px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-hero);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-hero);
+  line-height: 1.2;
+}
+.heroSide {
+  display: flex;
+  flex: 0 1 460px;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  color: var(--ink-2);
+}
+.heroLead {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+
+/* ---- 마무리 ---- */
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-7) 64px;
+  padding: clamp(var(--space-7), 5vw, 56px);
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.ctaText {
+  display: flex;
+  flex: 1 1 420px;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ctaText p {
+  max-width: 480px;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+.ctaSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.cta .onInk,
+.cta .onInk:hover:not(:disabled) {
+  border-color: var(--ink-3);
+  background: transparent;
+  color: var(--on-ink);
+}
+.cta .onInk:hover:not(:disabled) {
+  border-color: var(--on-ink);
+}
+/* 어두운 바탕에서는 기본 포커스 선(--ink)이 보이지 않는다 */
+.cta a:focus-visible {
+  outline-color: var(--on-ink);
+}
+
+@media (max-width: 640px) {
+  .root {
+    --landing-gutter: var(--space-5);
+  }
+  .main {
+    gap: 72px;
+    padding-top: 40px;
+    padding-bottom: 56px;
+  }
+  .main > section {
+    scroll-margin-top: 80px;
+  }
+  .narrow {
+    display: inline;
+  }
+  .wide {
+    display: none;
+  }
+  .sectionHead {
+    margin-bottom: var(--space-6);
+  }
+  .title {
+    font-size: var(--text-xl);
+    letter-spacing: var(--tracking-xl);
+  }
+  .hero,
+  .heroTop {
+    gap: var(--space-6);
+  }
+  .heroTitle,
+  .heroSide,
+  .ctaText,
+  .ctaSide {
+    flex: 1 1 100%;
+  }
+  .heroTitle {
+    font-size: var(--text-2xl);
+    letter-spacing: var(--tracking-2xl);
+    line-height: 1.25;
+  }
+  .heroLead {
+    font-size: var(--text-md);
+  }
+  .buttons {
+    flex-direction: column;
+  }
+  .cta {
+    padding: var(--space-7) var(--space-5);
+  }
+}
