@@ -136,7 +136,7 @@ function fakeToss() {
     return send(reply);
   };
   return {
-    fetch, approved, chargeKeys, deleted, state,
+    fetch, approve, approved, chargeKeys, deleted, state,
     next: (...handlers: Handler[]) => charges.push(...handlers),
     /** 멱등키에 저장된 응답이 없는 상황(만료, 아직 처리 중)을 만든다. */
     forget: (key: string) => replayed.delete(key),
@@ -250,6 +250,16 @@ test("카드 등록 단계에서 정지된 카드면 청구를 시도하지 않�
   assert.equal(env.plan.tier, "free");
   assert.equal(env.toss.chargeKeys.length, 0);
 });
+
+for (const [name, body] of [["빈 본문", ""], ["끊긴 본문", '{"billingKey":'], ["빌링키 없는 본문", "{}"]] as const) {
+  test(`카드 등록 응답이 200 인데 ${name}이면 등록하지 않고 다시 시도할 수 있게 둔다`, async () => {
+    const env = setup({ wrap: () => async () => new Response(body, { status: 200 }) });
+    assert.deepEqual(await env.register(), { ok: false, reason: "toss_unavailable" });
+    assert.equal(env.row().status, "none");
+    assert.equal(env.row().trialUsed, false);
+    assert.equal(env.plan.tier, "free");
+  });
+}
 
 // ── 시간 초과 ───────────────────────────────────────────────────
 
@@ -513,26 +523,24 @@ test("cron: 비밀값이 맞으면 청구 작업을 실행하고, 결제를 켜�
   });
 });
 
-// ── 아직 고치지 않은 문제 ───────────────────────────────────────
-// 아래 테스트는 지금 실패한다. 고친 뒤 todo 를 떼면 회귀 테스트가 된다.
+// ── 결과를 모르는 주문 ──────────────────────────────────────────
+// 확실한 답을 받을 때까지 새 주문으로 청구하지 않는다.
 
-test("결과를 모르는 주문을 다시 물을 때 토스 키 오류(401)가 나도 그 주문을 버리지 않는다", {
-  todo: "service.ts charge(): 이전에 결과를 모르던 주문도 merchant/temporary 거절이면 pending_order_id 를 비워, 키를 고친 뒤 새 주문으로 두 번 청구한다",
-}, async () => {
+test("결과를 모르는 주문을 다시 물을 때 토스 키 오류(401)가 나도 그 주문을 버리지 않는다", async () => {
   const env = await dueToday({ wrap: loseResponse });
   assert.equal((await env.service.runDue()).unknown, 1); // 승인됐지만 응답을 잃었다.
   env.advance(1);
   env.toss.state.authFailure = reject(401, "UNAUTHORIZED_KEY");
-  await env.service.runDue();
+  assert.equal((await env.service.runDue()).halted, true, "키가 틀리면 나머지도 실패하므로 멈춘다");
+  assert.equal(env.row().pendingOrderId, "pro_order_0001");
+  assert.equal(env.payments.get("pro_order_0001")!.status, "pending");
   env.toss.state.authFailure = undefined;
   env.advance(1);
   await env.service.runDue();
   assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
 });
 
-test("이미 승인된 주문의 조회 응답이 도중에 끊기면 거절로 보지 않는다", {
-  todo: "service.ts settle(): 조회가 200 인데 본문을 못 읽으면(data=null) declined 로 처리해, 다음 날 새 주문으로 두 번 청구한다",
-}, async () => {
+test("이미 승인된 주문의 조회 응답이 도중에 끊기면 거절로 보지 않는다", async () => {
   const env = await dueToday({ wrap: loseResponse });
   assert.equal((await env.service.runDue()).unknown, 1);
   // 멱등키가 만료된 뒤처럼, 다시 요청하면 이미 승인된 주문이라고 답한다.
@@ -546,9 +554,88 @@ test("이미 승인된 주문의 조회 응답이 도중에 끊기면 거절로 
   assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
 });
 
-test("같은 주문이 처리 중이라는 응답(ALREADY_PROCESSING_REQUEST)이면 선점을 풀지 않는다", {
-  todo: "toss.ts TEMPORARY_CODES: 처리 중이라는 응답을 '청구되지 않음'으로 봐 pending_order_id 를 비우고, 먼저 보낸 요청이 승인되면 새 주문으로 두 번 청구한다",
-}, async () => {
+test("결과를 모르는 주문을 다시 물을 때 일시적인 거절이 와도 그 주문을 버리지 않는다", async () => {
+  const env = await dueToday({ wrap: loseResponse });
+  assert.equal((await env.service.runDue()).unknown, 1);
+  env.toss.state.authFailure = reject(403, "FORBIDDEN_CONSECUTIVE_REQUEST");
+  assert.equal((await env.service.runDue()).unknown, 1);
+  env.toss.state.authFailure = undefined;
+  assert.equal((await env.service.runDue()).paid, 1);
+  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+});
+
+for (const [name, reply] of [
+  ["키 오류(401)", reject(401, "UNAUTHORIZED_KEY")],
+  ["권한 오류(403)", reject(403, "FORBIDDEN_REQUEST")],
+  ["다른 이유의 404", reject(404, "NOT_FOUND_MERCHANT")],
+  ["아직 끝나지 않은 결제", { status: 200, body: { paymentKey: "pay_1", orderId: "pro_order_0001", status: "IN_PROGRESS", totalAmount: 3900, approvedAt: null } }],
+] as const) {
+  test(`이미 승인된 주문의 조회가 ${name}이면 거절로 보지 않고, 조회가 되면 그 주문을 반영한다`, async () => {
+    const env = await dueToday({ wrap: loseResponse });
+    assert.equal((await env.service.runDue()).unknown, 1);
+    env.advance(1);
+    env.toss.forget("pro_order_0001");
+    env.toss.next(() => reject(400, "DUPLICATED_ORDER_ID"));
+    env.toss.state.lookup = async () => Response.json(reply.body, { status: reply.status });
+    assert.equal((await env.service.runDue()).unknown, 1);
+    assert.equal(env.row().pendingOrderId, "pro_order_0001");
+    assert.equal(env.row().failedCount, 0);
+    env.toss.state.lookup = undefined;
+    assert.equal((await env.service.runDue()).paid, 1);
+    assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+  });
+}
+
+test("멱등키가 만료된 뒤 다시 물어 카드 거절이 와도, 처음 요청이 승인돼 있으면 결제로 반영한다", async () => {
+  const env = await dueToday({ wrap: loseResponse });
+  assert.equal((await env.service.runDue()).unknown, 1);
+  env.advance(16);
+  env.toss.forget("pro_order_0001");
+  env.toss.next(() => STOPPED_CARD);
+  assert.equal((await env.service.runDue()).paid, 1);
+  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+  assert.equal(env.row().failedCount, 0);
+});
+
+test("승인에 실패한 결제로 조회되면 거절로 확정하고 다음 날 새 주문으로 청구한다", async () => {
+  const env = await dueToday();
+  env.toss.next(() => { throw new TypeError("fetch failed"); }, () => LIMIT_EXCEEDED);
+  assert.equal((await env.service.runDue()).unknown, 1);
+  env.toss.state.lookup = async () => Response.json({ paymentKey: "pay_1", orderId: "pro_order_0001", status: "ABORTED", totalAmount: 3900, approvedAt: null });
+  assert.equal((await env.service.runDue()).failed, 1);
+  assert.deepEqual(env.payments.get("pro_order_0001"), { status: "failed", code: "REJECT_CARD_PAYMENT" });
+  env.toss.state.lookup = undefined;
+  env.advance(1);
+  assert.equal((await env.service.runDue()).paid, 1);
+  assert.deepEqual(env.toss.approved, ["pro_order_0002"]);
+});
+
+test("처음 보낸 청구에 처리 중(DUPLICATED_REQUEST)이라고 답해도 새 주문으로 청구하지 않는다", async () => {
+  const env = await dueToday();
+  env.toss.next((order) => {
+    env.toss.approve(order);
+    return reject(400, "DUPLICATED_REQUEST");
+  });
+  assert.equal((await env.service.runDue()).unknown, 1);
+  assert.equal(env.row().pendingOrderId, "pro_order_0001");
+  // 같은 응답이 되풀이돼도 조회로 승인을 확인한다.
+  assert.equal((await env.service.runDue()).paid, 1);
+  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+});
+
+test("결과를 모르는 주문을 토스가 찾지 못해도, 거절 응답이 아니면 새 주문으로 청구하지 않는다", async () => {
+  const env = await dueToday();
+  const processing = () => reject(400, "ALREADY_PROCESSING_REQUEST");
+  env.toss.next(processing);
+  for (let day = 0; day < 3; day += 1) {
+    assert.equal((await env.service.runDue()).unknown, 1);
+    env.advance(1);
+  }
+  assert.deepEqual([...new Set(env.toss.chargeKeys)], ["pro_order_0001"]);
+  assert.equal(env.row().failedCount, 0);
+});
+
+test("같은 주문이 처리 중이라는 응답(ALREADY_PROCESSING_REQUEST)이면 선점을 풀지 않는다", async () => {
   const env = await dueToday({ wrap: loseResponse });
   assert.equal((await env.service.runDue()).unknown, 1);
   env.toss.forget("pro_order_0001");

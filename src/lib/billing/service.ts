@@ -127,7 +127,8 @@ type ChargeOutcome =
   | { kind: "refunded" }
   /** 고객 탓이 아닌 거절. 선점을 풀었고 구독은 그대로다. merchant 면 이번 실행을 멈춘다. */
   | { kind: "retry"; code: string; merchant: boolean }
-  | { kind: "unknown" }
+  /** 결과를 모른다. pending_order_id 를 남겨 다음 실행이 확인한다. halt 면 우리 키·계약 문제라 이번 실행을 멈춘다. */
+  | { kind: "unknown"; halt?: boolean }
   | { kind: "busy" };
 
 type Settled =
@@ -135,12 +136,13 @@ type Settled =
   | { kind: "approved"; payment: TossPayment }
   | { kind: "declined"; code: string; message: string }
   | { kind: "retry"; code: string; message: string; merchant: boolean }
-  | { kind: "unknown" };
+  | { kind: "unknown"; halt?: boolean };
 
 /** 함수 실행 시간(최대 60초) 안에 끝내기 위한 토스 호출 시간 제한. 넘기면 결과를 모르는 것으로 보고 다음 실행이 확인한다. */
 const CRON_CHARGE_TIMEOUT_MS = 15_000;
 const CONFIRM_ISSUE_TIMEOUT_MS = 15_000;
 const CONFIRM_CHARGE_TIMEOUT_MS = 30_000;
+const LOOKUP = { timeoutMs: 4_000 };
 /** 한 번에 읽는 청구 대상 수. 시간 안에 못 끝낸 나머지는 다음 실행으로 넘어간다. */
 const DUE_BATCH = 100;
 /** 이보다 오래 밀린 청구가 있으면 청구 작업이 제대로 돌지 않는 것으로 보고 경고한다. */
@@ -184,29 +186,41 @@ export function createBillingService(deps: BillingDeps) {
 
   /**
    * 승인 응답을 승인·고객 거절·다시 시도·모름으로 나눈다.
-   * resumed: 예전에 보낸 주문을 다시 물었다. 멱등키 재요청은 승인 당시의 응답을 그대로 돌려주므로
-   * 그사이 취소됐는지 조회로 확인한다. 확인하지 못하면 모름으로 두고 다음 실행에서 다시 한다.
+   * resumed: 예전에 보낸 주문을 다시 물었다. 처음 요청이 승인됐을 수 있으므로 어떤 응답이든 조회로 확인하고,
+   * 확실한 답이 아니면 모름으로 두어 새 주문으로 두 번 청구하지 않는다.
+   * - 멱등키 재요청은 승인 당시의 응답을 그대로 돌려줘 그사이 취소됐는지 알려 주지 않는다.
+   * - 키 오류나 일시적인 거절은 이번 요청만 막힌 것이라 처음 요청의 결과가 아니다.
+   * - 카드 거절도 멱등키가 만료된 뒤의 새 응답일 수 있다.
    */
   async function settle(result: TossResult<TossPayment>, orderId: string, resumed: boolean): Promise<Settled> {
     if (result.ok) {
       if (!isApproved(result.data, orderId)) return { kind: "unknown" };
       if (!resumed) return { kind: "approved", payment: result.data };
-      const current = await toss.paymentByKey(result.data.paymentKey);
+      const current = await toss.paymentByKey(result.data.paymentKey, LOOKUP);
       return current.ok && isApproved(current.data, orderId) ? { kind: "approved", payment: current.data } : { kind: "unknown" };
     }
-    if (result.kind === "unknown") return { kind: "unknown" };
-    const rejection = classifyRejection(result.code);
-    if (rejection === "merchant" || rejection === "temporary") {
-      return { kind: "retry", code: result.code, message: result.message, merchant: rejection === "merchant" };
+
+    const rejection = result.kind === "rejected" ? classifyRejection(result.code) : null;
+    const unknown: Settled = { kind: "unknown", halt: rejection === "merchant" };
+    const declined: Settled | null = result.kind === "rejected" && (rejection === "declined" || rejection === "lookup")
+      ? { kind: "declined", code: result.code, message: result.message }
+      : null;
+    if (!resumed && rejection !== "lookup") {
+      if (result.kind === "unknown") return unknown;
+      return declined ?? { kind: "retry", code: result.code, message: result.message, merchant: rejection === "merchant" };
     }
-    if (rejection === "declined") return { kind: "declined", code: result.code, message: result.message };
-    // 이미 처리된 주문이라는 응답(멱등키 만료 뒤 재요청 등). 실제로 승인됐는지 조회한다.
-    const lookup = await toss.paymentByOrderId(orderId);
-    if (!lookup.ok) {
-      return lookup.kind === "unknown" ? { kind: "unknown" } : { kind: "declined", code: result.code, message: result.message };
+
+    const lookup = await toss.paymentByOrderId(orderId, LOOKUP);
+    if (lookup.ok) {
+      if (isApproved(lookup.data, orderId)) return { kind: "approved", payment: lookup.data };
+      const failed = lookup.data.orderId === orderId && ["ABORTED", "EXPIRED"].includes(lookup.data.status);
+      return failed ? declined ?? { kind: "declined", code: lookup.data.status, message: "" } : unknown;
     }
-    if (isApproved(lookup.data, orderId)) return { kind: "approved", payment: lookup.data };
-    return { kind: "declined", code: lookup.data?.status ?? result.code, message: result.message };
+    // 결제가 없다는 답은 거절 응답과 함께일 때만 확실하다. 다른 응답이면 처음 요청이 아직 처리 중일 수 있다.
+    const missing = lookup.kind === "rejected" && lookup.status === 404 && lookup.code === "NOT_FOUND_PAYMENT";
+    if (missing && declined) return declined;
+    if (unknown.halt) console.error(`[billing] 토스 키·계약을 확인하세요. 청구 작업을 멈춰요 (order=${orderId})`);
+    return unknown;
   }
 
   /**
@@ -284,6 +298,7 @@ export function createBillingService(deps: BillingDeps) {
   /** 청구 작업 한 건과 결과 반영. */
   async function renew(sub: BillingSubscription): Promise<RenewResult> {
     const outcome = await charge(sub, CRON_CHARGE_TIMEOUT_MS);
+    if (outcome.kind === "unknown" && outcome.halt) return "halt";
     if (outcome.kind === "busy" || outcome.kind === "unknown") return outcome.kind;
     if (outcome.kind === "retry") return outcome.merchant ? "halt" : "retry";
     if (outcome.kind === "refunded") return "expired";
