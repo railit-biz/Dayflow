@@ -1,6 +1,7 @@
 import { createMockSource } from "@/data/source/mock";
 import { createSupabaseSource } from "@/data/source/supabase";
 import type { DataSource } from "@/data/source/types";
+import { reportDataLoadFailure } from "@/lib/report-data-load";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { DataMode } from "@/store/dataMode";
 
@@ -28,6 +29,8 @@ const supersededError = () => new Error("Data source was superseded");
 export function createDataSourceController(
   createLiveSource?: LiveSourceFactory,
   startupTimeoutMs = 30_000,
+  /** 취소되지 않은 로드가 실패하면 시도마다 한 번 부른다. stage 는 저장소 이름, connect, timeout 중 하나. */
+  onFailure?: (stage: string, error: unknown) => void,
 ) {
   let configuration: ConfigureOptions = { mode: "live", userId: null };
   let attempt: SourceAttempt = {};
@@ -83,6 +86,7 @@ export function createDataSourceController(
     current.controller = controller;
     const { signal } = controller;
     const { mode, userId } = configuration;
+    let failedStage: string | undefined;
     const assertActive = () => {
       if (current !== attempt || current.invalidated) {
         throw supersededError();
@@ -94,6 +98,7 @@ export function createDataSourceController(
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     });
     const timer = setTimeout(() => {
+      failedStage = "timeout";
       controller.abort(new Error("Data source initialization timed out"));
     }, startupTimeoutMs);
     const initialize = async () => {
@@ -107,13 +112,22 @@ export function createDataSourceController(
       }
 
       assertActive();
-      await Promise.all(Object.values(source).map((repository) => repository.init()));
+      await Promise.all(Object.entries(source).map(async ([name, repository]) => {
+        try {
+          await repository.init();
+        } catch (error) {
+          failedStage ??= name;
+          throw error;
+        }
+      }));
       assertActive();
       current.source = source;
     };
     current.ready = Promise.race([Promise.resolve().then(initialize), cancelled])
       .catch((error: unknown) => {
         current.failed = true;
+        // 계정 전환·로그아웃·화면 이탈은 취소이지 실패가 아니다.
+        if (current === attempt && !current.invalidated) onFailure?.(failedStage ?? "connect", error);
         controller.abort(error);
         throw error;
       })
@@ -170,6 +184,8 @@ export const {
         return createSupabaseSource(supabase, userId, assertActive, signal);
       }
     : undefined,
+  undefined,
+  reportDataLoadFailure,
 );
 
 export type { DataSource, Repository } from "@/data/source/types";
