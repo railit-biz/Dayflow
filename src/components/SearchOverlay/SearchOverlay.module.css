@@ -47,6 +47,11 @@
   font-weight: var(--weight-medium);
   color: var(--ink);
 }
+@media (pointer: coarse) {
+  .searchInputWrap input {
+    font-size: 16px;
+  }
+}
 .searchInputWrap input::placeholder {
   color: var(--ink-3);
   font-weight: var(--weight-regular);
