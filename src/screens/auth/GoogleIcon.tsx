@@ -1,5 +1,5 @@
 export const GoogleIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 18 18">
+  <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true">
     <path
       fill="#4285F4"
       d="M17.64 9.2c0-.64-.06-1.25-.17-1.84H9v3.49h4.84a4.14 4.14 0 0 1-1.8 2.71v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"

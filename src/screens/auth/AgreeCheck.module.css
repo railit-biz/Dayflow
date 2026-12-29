@@ -1,7 +1,44 @@
+.box {
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  cursor: pointer;
+}
+.invalid,
+.required,
 .error {
-  margin: var(--space-1) 0 0 28px; /* 체크박스 18px + 간격 10px 만큼 들여 글과 맞춘다 */
   color: var(--alert);
+}
+.check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.check:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* 체크박스 18px + 간격 12px 만큼 들여 글과 맞춘다 */
+.error,
+.note {
+  margin: 0;
+  padding: 0 0 var(--space-3) 30px;
+}
+.error {
+  padding-bottom: var(--space-2);
   font-size: var(--text-xs);
   line-height: var(--leading-normal);
-  word-break: keep-all;
 }

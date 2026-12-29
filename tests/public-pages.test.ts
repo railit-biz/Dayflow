@@ -115,7 +115,7 @@ test("가입 완료 화면의 재발송 초읽기는 알림 영역 밖에 있다
     t: AUTH_TEXT.ko, email: "user@example.invalid", onResend: () => {}, resending: false,
     resendRemaining: 59, notice: "메일을 다시 보냈어요.", error: null,
   });
-  assert.match(html, /<h2[^>]*tabindex="-1"/i);
+  assert.match(html, /<h1[^>]*tabindex="-1"/i);
   assert.deepEqual([...html.matchAll(/<div role="status"[^>]*>(.*?)<\/div>/g)].map((m) => m[1]), ["메일을 다시 보냈어요."]);
   assert.ok(html.includes(AUTH_TEXT.ko.resendIn(59)));
 });

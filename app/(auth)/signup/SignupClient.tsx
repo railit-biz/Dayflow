@@ -9,7 +9,7 @@ import { authNextFromSearch, DEFAULT_AFTER_AUTH } from "@/lib/auth/flow";
 import { AuthSkeleton } from "../AuthSkeleton";
 
 export default function SignupClient() {
-  const { router, hydrated, isMobile, dark, onSwitch } = useAuthScreen();
+  const { router, hydrated, isMobile, onSwitch } = useAuthScreen();
   const auth = useAuth();
 
   // 이메일 인증 없이 바로 세션이 생기는 설정이거나 이미 로그인한 경우 → 대시보드.
@@ -21,7 +21,7 @@ export default function SignupClient() {
 
   if (!hydrated) return <AuthSkeleton />;
   if (isMobile) {
-    return <SignupScreen lang="ko" dark={dark} onSwitch={onSwitch} />;
+    return <SignupScreen lang="ko" onSwitch={onSwitch} />;
   }
-  return <PCSignup lang="ko" dark={dark} onSwitch={onSwitch} />;
+  return <PCSignup lang="ko" onSwitch={onSwitch} />;
 }
