@@ -8,10 +8,13 @@ export function createMemoEdits(persist: (patch: Patch) => Promise<void>) {
   let submitted: Patch = {};
   let draft: Pick<Patch, "title" | "body"> = {};
   let status: SaveStatus = "idle";
+  let reason: unknown;
   const snapshot = () => ({
     patch: { ...submitted, ...draft },
     dirty: draft.title !== undefined || draft.body !== undefined,
     status,
+    /** 마지막 저장이 실패한 이유. 실패한 상태가 아니면 undefined. */
+    reason,
   });
   let current = snapshot();
   const listeners = new Set<() => void>();
@@ -20,8 +23,9 @@ export function createMemoEdits(persist: (patch: Patch) => Promise<void>) {
     listeners.forEach((listener) => listener());
   }
 
-  const queue = createSaveQueue<Patch>(persist, (next) => {
+  const queue = createSaveQueue<Patch>(persist, (next, failure) => {
     status = next;
+    reason = failure;
     if (next === "saved") submitted = {};
     notify();
   });

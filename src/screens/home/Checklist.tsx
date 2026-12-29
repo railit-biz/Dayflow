@@ -4,6 +4,7 @@ import { Fragment, useMemo, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { Card, EmptyState, Field, IconButton } from "@/components/ui";
 import { useChecklist } from "@/data/checklist";
+import { saveFailure } from "@/data/source/save-error";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import type { ChecklistTask } from "@/types";
 import { neighborTask, splitTasks } from "./checklistOrder";
@@ -39,8 +40,8 @@ export function Checklist({ className }: ChecklistProps) {
     try {
       await work();
       onSuccess?.();
-    } catch {
-      setError(failure);
+    } catch (reason) {
+      setError(saveFailure(reason, failure));
     } finally {
       writing.current = false;
       setSaving(false);

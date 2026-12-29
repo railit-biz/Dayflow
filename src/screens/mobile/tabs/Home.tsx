@@ -161,8 +161,8 @@ export const MobileHome = ({
     try {
       await upsertTodo({ text, done: false });
       setNewTodo((current) => current === newTodo ? "" : current);
-    } catch {
-      showSaveError();
+    } catch (reason) {
+      showSaveError(reason);
     } finally {
       todoPending.current = false;
       setAddingTodo(false);

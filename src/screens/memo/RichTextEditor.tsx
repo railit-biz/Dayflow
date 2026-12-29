@@ -14,6 +14,7 @@ import { Button, IconButton } from "@/components/ui";
 import { memoFolderLabel, MEMO_REAL_FOLDERS, useMemos, memoUpdatedLabel } from "@/data/memos";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import { getDataSource } from "@/data/source";
+import { saveFailure } from "@/data/source/save-error";
 import { createMemoEdits } from "./memoEdits";
 import styles from "./MemoEditor.module.css";
 
@@ -53,7 +54,7 @@ export default function RichTextEditor({
       if (mounted.current) onSavedRef.current?.(saved);
     });
   });
-  const { patch, dirty, status: saveStatus } = useSyncExternalStore(
+  const { patch, dirty, status: saveStatus, reason: saveReason } = useSyncExternalStore(
     edits.subscribe, edits.getSnapshot, edits.getSnapshot,
   );
   const active = { ...stored, ...patch };
@@ -541,7 +542,7 @@ export default function RichTextEditor({
         </div>
         {saveStatus === "error" && (
           <div className={styles.saveError}>
-            <span role="alert">{SAVE_FAILED}</span>
+            <span role="alert">{saveFailure(saveReason, SAVE_FAILED)}</span>
             <Button size="sm" variant="secondary" onClick={() => void flushEdits()}>
               다시 저장
             </Button>

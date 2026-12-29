@@ -1,5 +1,6 @@
 "use client";
 
+import { saveFailure } from "@/data/source/save-error";
 import { MonthlyReport } from "./MonthlyReport";
 import { LedgerTools } from "@/screens/txns/LedgerTools";
 import { memo, useMemo, useRef, useState } from "react";
@@ -426,9 +427,9 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                   await upsert({ ...t, memo, note: memo });
                   clearFailedMemo(t.id);
                   return true;
-                } catch {
+                } catch (reason) {
                   setFailedMemos((drafts) => ({ ...drafts, [t.id]: memo }));
-                  setDetailError(`${t.label} 메모를 저장하지 못했어요. 다시 시도해 주세요.`);
+                  setDetailError(saveFailure(reason, `${t.label} 메모를 저장하지 못했어요. 다시 시도해 주세요.`));
                   return false;
                 } finally {
                   setSavingMemo(false);

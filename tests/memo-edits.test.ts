@@ -78,3 +78,16 @@ test("저장이 실패하면 삭제하지 않고 재시도 때 최신 입력을 
   assert.deepEqual(writes, [{ body: "수정한 초안" }]);
   assert.equal(removed, false);
 });
+
+test("저장하지 못한 이유를 남기고 다시 저장하면 지운다", async () => {
+  const limit = new Error("너무 길어요");
+  let failing = true;
+  const edits = createMemoEdits(async () => { if (failing) throw limit; });
+  edits.stage("body", "긴 글");
+  assert.equal(await edits.flush(), false);
+  assert.equal(edits.getSnapshot().reason, limit);
+  failing = false;
+  assert.equal(await edits.flush(), true);
+  assert.equal(edits.getSnapshot().status, "saved");
+  assert.equal(edits.getSnapshot().reason, undefined);
+});

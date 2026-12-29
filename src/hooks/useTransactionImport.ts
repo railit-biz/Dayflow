@@ -1,6 +1,7 @@
 import { useLedgerRules } from "@/data/LedgerProvider";
 import { useCallback, useRef, useState } from "react";
 import { getDataSource, isCurrentRepository } from "@/data/source";
+import { saveFailure } from "@/data/source/save-error";
 import { importSummary, readStatement, reviewStatement, type ImportRow } from "@/lib/transaction-import";
 import type { Txn } from "@/types";
 
@@ -25,7 +26,7 @@ export function useTransactionImport() {
     try {
       await work();
     } catch (reason) {
-      setError(fallback ?? (reason instanceof Error ? reason.message : "내역을 읽지 못했어요."));
+      setError(fallback ? saveFailure(reason, fallback) : reason instanceof Error ? reason.message : "내역을 읽지 못했어요.");
     } finally {
       pending.current = false;
       setBusy(false);

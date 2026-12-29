@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Button, EmptyState, Field, IconButton } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import { usePinnedInfo, type PinnedInfo } from "@/data/pinned-info";
+import { saveFailure } from "@/data/source/save-error";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import { Panel, type PaperProps } from "./BoardPanel";
 import { keepFocus, neighborRow } from "./keepFocus";
@@ -23,8 +24,8 @@ function usePinDraft() {
     try {
       await work();
       setDraft(null);
-    } catch {
-      setError(failure);
+    } catch (reason) {
+      setError(saveFailure(reason, failure));
     } finally {
       writing.current = false;
       setSaving(false);
