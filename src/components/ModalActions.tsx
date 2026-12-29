@@ -80,7 +80,7 @@ export function ModalEditActions({
               <Button
                 ref={deleteButton}
                 variant="ghost"
-                className={styles.del}
+                className={`${styles.del} ${styles.edge}`}
                 onClick={() => changeConfirmation(true)}
                 disabled={busy}
               >
@@ -88,12 +88,12 @@ export function ModalEditActions({
               </Button>
             )}
             {onBack && (
-              <Button variant="ghost" onClick={onBack} disabled={busy}>
+              <Button variant="ghost" className={onDelete ? undefined : styles.edge} onClick={onBack} disabled={busy}>
                 한 줄로 적기
               </Button>
             )}
             <div className={styles.spacer} />
-            <Button onClick={action.close} disabled={busy}>취소</Button>
+            <Button variant="ghost" onClick={action.close} disabled={busy}>취소</Button>
             <Button variant="primary" type="submit" form={formId} disabled={busy}>
               {busy ? pendingLabel : isExisting ? "저장하기" : "추가하기"}
             </Button>

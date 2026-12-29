@@ -12,6 +12,8 @@
       다시 계산되도록 별칭 블록은 `:root, body` 에 둔다 (커스텀 속성은
       선언된 요소에서 값이 확정된 뒤 상속되므로, :root 에만 두면 body.dark
       의 값을 못 따라온다).
+   4) 라이트 화면 안의 어두운 구역은 data-theme="dark" 를 붙인다. 토큰만 바뀌므로
+      그 요소가 background: var(--paper); color: var(--ink) 를 직접 줘야 한다.
    ============================================================ */
 :root {
   color-scheme: light;
@@ -44,6 +46,14 @@
   --pink-edge: #e89aac;
   --blue: #b9dcec;
   --blue-edge: #8ec0d6;
+  /* ---- 색: 일정 분류 점 (lib/categories 의 eventColor 로 고른다) ----
+     개인·운동은 밝은 바탕에서 대비가 낮다. 점으로만 쓰고 분류 이름을 꼭 함께 적는다. */
+  --cat-work: #b73b0c; /* 업무 */
+  --cat-me: #e89aac; /* 개인 */
+  --cat-body: #8ec0d6; /* 운동 */
+  --cat-money: #3f8a56; /* 금융 */
+  --cat-etc: #55514a; /* 기타 */
+
   --green: #c5e4a8; /* 레거시 — 신규 사용 금지 */
   --tape: rgba(255, 240, 180, 0.7);
   --tape-edge: rgba(220, 200, 130, 0.5);
@@ -114,7 +124,8 @@
 
 /* ---- 기존 변수명 별칭 — 신규 코드는 정식 토큰을 쓴다 ---- */
 :root,
-body {
+body,
+[data-theme="dark"] {
   --bg: var(--paper);
   --bg-paper: var(--sunken);
   --card: var(--surface);
@@ -128,7 +139,8 @@ body {
 }
 
 /* ===== THEME: dark — 정식 토큰만 재정의, 별칭은 자동으로 따라온다 ===== */
-body.dark {
+body.dark,
+[data-theme="dark"] {
   color-scheme: dark;
 
   --paper: #171614;
@@ -146,6 +158,10 @@ body.dark {
   --success: #8dd7a4;
   --warning: #efc26b;
   --alert: #f0895a;
+
+  --cat-work: #f0895a;
+  --cat-money: #8dd7a4;
+  --cat-etc: #a09a8d;
 
   --scrim: rgba(0, 0, 0, 0.6);
 
@@ -218,14 +234,14 @@ body {
   }
 }
 .modal-head {
-  padding: var(--space-5) var(--space-6) var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
   border-bottom: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
 }
-.modal-head h3 {
+.modal-head :is(h2, h3) {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
@@ -233,12 +249,12 @@ body {
 }
 .modal-head small {
   font-size: var(--text-sm);
-  color: var(--ink-3);
+  color: var(--ink-2);
   display: block;
   margin-top: var(--space-1);
 }
 .modal-body {
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-5) var(--space-6);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

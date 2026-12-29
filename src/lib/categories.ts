@@ -38,14 +38,24 @@ export const EVENT_COLOR_PALETTE = [
   "var(--ink)",
 ];
 
-/** Calendar legend mapping (event category → display color). */
-export const EVENT_CATEGORY_COLORS = [
-  ["업무", "var(--red)"],
-  ["개인", "#e89aac"],
-  ["운동", "#8ec0d6"],
-  ["금융", "#4a8d5a"],
-  ["기타", "var(--ink-soft)"],
+/** 일정 분류 → 색 토큰. 값은 styles.css 의 --cat-* (라이트·다크). */
+export const EVENT_CATEGORY_COLORS: ReadonlyArray<readonly [string, string]> = [
+  ["업무", "var(--cat-work)"],
+  ["개인", "var(--cat-me)"],
+  ["운동", "var(--cat-body)"],
+  ["금융", "var(--cat-money)"],
+  ["기타", "var(--cat-etc)"],
 ];
+
+const eventColors = new Map(EVENT_CATEGORY_COLORS);
+
+/**
+ * 화면에 그릴 일정 색. 아는 분류면 토큰, 아니면 저장된 색, 둘 다 없으면 기타 색.
+ * 예전 행에는 옛 색 문자열이 남아 있어 화면에서 event.color 를 직접 읽지 않는다.
+ */
+export function eventColor(event: { cat?: string; color?: string }): string {
+  return eventColors.get(event.cat ?? "") ?? (event.color || "var(--cat-etc)");
+}
 
 /** 정기구독 카테고리 ({ id, label, color }). */
 export const SUBS_CATEGORIES = [

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Icon } from "@/components/Icon";
 import { Badge, Button, IconButton } from "@/components/ui";
 import { useEvents } from "@/data/events";
+import { eventColor } from "@/lib/categories";
 import { DOW, MONTHS } from "@/lib/date";
 import { expandEvents } from "@/lib/event-occurrences";
 import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
@@ -186,7 +187,7 @@ export const MobileCalendar = ({
                   </span>
                   <span
                     className={styles.card}
-                    style={e.color ? { borderLeftColor: e.color } : undefined}
+                    style={{ borderLeftColor: eventColor(e) }}
                   >
                     <span className={styles.title}>{e.title}</span>
                     {(e.place || e.cat || (e.repeat && e.repeat !== "none")) && (

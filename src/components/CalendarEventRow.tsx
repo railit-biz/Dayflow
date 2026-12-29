@@ -1,5 +1,6 @@
 import { Icon } from "./Icon";
 import { Badge, IconButton } from "./ui";
+import { eventColor } from "@/lib/categories";
 import type { CalendarEvent } from "@/types";
 import styles from "./CalendarEventRow.module.css";
 
@@ -18,7 +19,7 @@ export function CalendarEventRow({ event, onEdit, dateLabel, upcoming, compact }
   const repeat = event.repeat && event.repeat !== "none" ? `${event.repeat} 반복` : "";
   return (
     <div className={styles.row}>
-      <span aria-hidden="true" className={styles.marker} style={{ background: event.color || "var(--ink)" }} />
+      <span aria-hidden="true" className={styles.marker} style={{ background: eventColor(event) }} />
       <div className={styles.body}>
         <div className={styles.meta}>{[dateLabel, time, repeat, event.cat].filter(Boolean).join(" · ")}</div>
         <div className={styles.title}>{event.title}</div>

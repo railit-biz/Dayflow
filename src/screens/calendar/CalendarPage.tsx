@@ -10,7 +10,7 @@ import {
   PageHeader,
 } from "@/components/ui";
 import { DOW, toLocalYmd } from "@/lib/date";
-import { EVENT_CATEGORY_COLORS } from "@/lib/categories";
+import { EVENT_CATEGORY_COLORS, eventColor } from "@/lib/categories";
 import { expandEvents, type EventOccurrence } from "@/lib/event-occurrences";
 import { useEvents } from "@/data/events";
 import type { CalendarEvent, EventDraft } from "@/types";
@@ -163,7 +163,7 @@ export function CalendarPage({ onAdd, onEditEvent }: CalendarPageProps) {
                           key={`${o.event.id}-${o.date}`}
                           className={styles.bigEvent}
                           title={`${o.event.cat} · ${o.event.title}`}
-                          style={{ background: o.event.color || "var(--ink)" }}
+                          style={{ background: eventColor(o.event) }}
                         >
                           {!o.event.allDay && o.event.startTime && (
                             <span className={styles.bigEventTime}>{o.event.startTime}</span>
