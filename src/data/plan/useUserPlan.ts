@@ -106,6 +106,13 @@ export function useOfferSummary(account: PlanAccount) {
   return access === "free" ? confirmedBilling(access, query) : null;
 }
 
+/** 결제 화면과 같은 캐시에서 읽는 구독 상태. 확인 전이거나 실패하면 null. */
+export function useBillingSummary(account: PlanAccount) {
+  const { access } = usePlanAccess(account);
+  const query = useBillingQuery(access === "free" || access === "pro");
+  return confirmedBilling(access, query);
+}
+
 /** 플랜과 자동결제 상태, 카드 등록·변경·해지. 설정(PC)과 업그레이드 시트·프로필(모바일)이 함께 쓴다. */
 export function usePlanCheckout(account: PlanAccount) {
   const client = useQueryClient();

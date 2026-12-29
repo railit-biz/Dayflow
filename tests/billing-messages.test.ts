@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { BillingSummary } from "@/lib/billing/cycle";
-import { billingDate, cancelNotice, cardChangeFailure, checkoutTerms, describeBilling, failureMessage, proOffer } from "@/lib/billing/messages";
+import { billingDate, cancelNotice, cardChangeFailure, checkoutTerms, deletionNotice, describeBilling, failureMessage, proOffer } from "@/lib/billing/messages";
 
 const base: BillingSummary = {
   status: "active", billing: "month", cardLabel: "현대 4330****", currentPeriodEnd: "2027-01-30T15:30:00.000Z",
@@ -86,4 +86,15 @@ test("explains what a cancellation does while the payment result is unknown, bef
     assert.equal(reserved.title, "해지를 예약했어요");
     assert.ok(reserved.lines.some((line) => outcome.test(line)));
   }
+});
+
+test("탈퇴 안내는 자동결제 구독 중이거나 결제를 확인하는 중에만 보여 준다", () => {
+  for (const status of ["trialing", "active", "past_due"] as const) {
+    assert.match(deletionNotice({ ...base, status })!, /남은 기간도.*더 결제되지 않아요.*카드.*먼저 구독을 해지/);
+  }
+  assert.match(deletionNotice({ ...base, status: "expired", pending: true })!, /확인 중인 결제.*먼저 해지를 예약/);
+  assert.match(deletionNotice({ ...base, pending: true, cancelRequested: true })!, /예약한 해지가 끝난 뒤/);
+  for (const status of ["none", "canceled", "expired"] as const) assert.equal(deletionNotice({ ...base, status }), null);
+  // 조회에 실패했거나 아직 모르면 안내 없이 탈퇴할 수 있다.
+  assert.equal(deletionNotice(null), null);
 });

@@ -63,6 +63,21 @@ export function cancelNotice({ status, currentPeriodEnd, pending }: BillingSumma
     : `해지해도 ${billingDate(currentPeriodEnd)}까지 Pro를 쓸 수 있고, 그 뒤로는 결제되지 않아요.`;
 }
 
+/** 탈퇴 전 구독 안내. 자동결제가 이어지거나 결제를 확인하는 중이 아니면(조회하지 못했을 때 포함) null. */
+export function deletionNotice(summary: BillingSummary | null): string | null {
+  if (!summary) return null;
+  const lost = "탈퇴하면 Pro의 남은 기간도 사라지고";
+  if (summary.pending) {
+    const card = summary.cancelRequested
+      ? "예약한 해지가 끝난 뒤 탈퇴해 주세요."
+      : "먼저 해지를 예약하고, 결제 확인이 끝난 뒤 탈퇴해 주세요.";
+    return `${lost}, 확인 중인 결제 말고는 더 결제되지 않아요. 토스에 등록된 카드까지 지우려면 ${card}`;
+  }
+  return isRenewing(summary.status)
+    ? `${lost} 더 결제되지 않아요. 토스에 등록된 카드까지 지우려면 먼저 구독을 해지해 주세요.`
+    : null;
+}
+
 /** 결제 전에 보여 줄 조건. 체험을 이미 썼으면 바로 결제된다는 걸 분명히 적는다. */
 export function checkoutTerms(billing: CheckoutBilling, trial: boolean): { button: string; terms: string } {
   const price = pricePerPeriodLabel(billing);
