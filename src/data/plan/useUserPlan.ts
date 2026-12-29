@@ -106,7 +106,7 @@ export function useOfferSummary(account: PlanAccount) {
   return access === "free" ? confirmedBilling(access, query) : null;
 }
 
-/** 플랜과 자동결제 상태, 카드 등록·해지. 설정(PC)과 업그레이드 시트·프로필(모바일)이 함께 쓴다. */
+/** 플랜과 자동결제 상태, 카드 등록·변경·해지. 설정(PC)과 업그레이드 시트·프로필(모바일)이 함께 쓴다. */
 export function usePlanCheckout(account: PlanAccount) {
   const client = useQueryClient();
   const { access, retry } = usePlanAccess(account);
@@ -116,7 +116,7 @@ export function usePlanCheckout(account: PlanAccount) {
     void client.invalidateQueries({ queryKey: queryKeys.userPlan });
     void client.invalidateQueries({ queryKey: queryKeys.billing });
   }, [client]);
-  const { busy, notice, start } = useCheckout(refresh);
+  const { busy, notice, start, changeCard } = useCheckout(refresh);
   const summary = confirmedBilling(access, query);
   // 결제를 아직 열지 않은 환경(501)이면 구독 정보가 없는 것이지 오류가 아니다.
   const closed = query.error instanceof BillingError && query.error.status === 501;
@@ -138,7 +138,7 @@ export function usePlanCheckout(account: PlanAccount) {
   };
 
   return {
-    access, retry, busy, notice, checkout, resume, cancel, summary, closed,
+    access, retry, busy, notice, checkout, resume, changeCard, cancel, summary, closed,
     billingError: known && query.isError && !closed,
     retryBilling: () => void query.refetch(),
   };
