@@ -1,26 +1,53 @@
+/* 대출 이자 계산기. 사이드바가 있어 창 폭이 아니라 본문 폭(@container)으로 나눈다. */
 .page {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
+  word-break: keep-all;
+}
+/* 모바일 머리줄(SubHeader)은 자기 아래 여백이 있어 간격과 겹친다 */
+.page > header {
+  margin-bottom: 0;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 1fr) minmax(0, 1.57fr);
+  gap: var(--space-5);
 }
 
-.loanGrid2,
-.loanGrid3 {
+/* ---- 대출 조건 ---- */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  gap: var(--space-3);
 }
-.loanGrid3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
-.loanHint {
+.label {
   font-size: var(--text-xs);
-  color: var(--ink-3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--ink-2);
 }
-
+.fields .segment > button {
+  padding: 0 var(--space-1);
+  font-size: var(--text-sm);
+}
+/* 양끝 버튼이 상자 안에 들어가도록 상자(Field 의 직계 div) 안쪽을 줄인다 */
+.step > div {
+  gap: 0;
+  padding: 0 var(--space-1);
+}
 .stepInput {
   appearance: textfield;
   text-align: center;
@@ -31,134 +58,232 @@
   margin: 0;
 }
 
-.loanTypeTabs {
-  margin-top: var(--space-2);
+/* ---- 상환 요약 ---- */
+.summary {
+  display: flex;
+  flex-direction: column;
 }
-
-/* ==== Summary ==== */
-.loanSummaryGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
+.summaryBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 36px;
 }
-.loanStat {
-  overflow-wrap: anywhere;
-  background: var(--sunken);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-}
-.lsLbl {
-  font-size: var(--text-xs);
+.payLabel {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   color: var(--ink-2);
-  margin-bottom: var(--space-2);
 }
-.lsVal {
-  font-size: var(--text-xl);
+.pay {
+  display: block;
+  font-size: var(--text-hero);
   font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-xl);
-  color: var(--ink);
-  margin-bottom: var(--space-2);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-hero);
+  overflow-wrap: anywhere;
 }
-.lsSub {
-  font-size: var(--text-xs);
-  color: var(--ink-3);
-  line-height: 1.4;
-}
-
-.loanChips {
+.badges {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  margin-top: var(--space-2);
 }
-.loanDisclaimer {
-  margin: var(--space-2) 0 0;
-  font-size: var(--text-xs);
-  color: var(--ink-3);
-}
-
-/* ==== Schedule ==== */
-.loanScheduleHead {
+.breakdown {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: inherit;
+  padding-top: 36px;
+  border-top: 1px solid var(--line);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.stat dt {
+  display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.loanTableWrap:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.loanTableWrap {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.loanTable {
-  width: 100%;
-  border-collapse: collapse;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-}
-.loanTable thead th {
-  text-align: left;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--line);
-  background: var(--sunken);
-}
-.loanTable tbody td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px dashed var(--line);
-}
-.loanTable tbody tr:hover {
-  background: var(--sunken);
-}
-.loanNo {
-  font-weight: var(--weight-bold);
+  gap: var(--space-2);
+  font-size: var(--text-base);
   color: var(--ink-2);
 }
-.loanNum {
-  font-size: var(--text-sm);
-  text-align: left;
+.stat dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
 }
-.loanNum b {
+.stat b {
+  font-size: var(--text-lg);
   font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
 }
-.loanNum.loanNumOrange {
-  color: var(--alert);
+.statHelp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-3);
 }
-.loanNum.loanNumMuted {
+.disclaimer {
+  margin: auto 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
   color: var(--ink-3);
 }
 
-@container (width < 920px) {
-  .loanSummaryGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* ---- 월별 상환 일정 ---- */
+.schedule {
+  overflow: hidden;
+}
+.scheduleHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-6) var(--space-3);
+}
+.scheduleTitle {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.scheduleTitle h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.scheduleTitle p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-3);
+}
+.unit {
+  display: none;
+}
+.region {
+  overflow-x: auto;
+}
+.region:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+/* 포커스를 받는 바깥 영역이 스크롤을 맡는다. Table 안쪽 스크롤을 그대로 두면 방향키가 듣지 않는다. */
+.region > div {
+  overflow: visible;
+}
+.region .table {
+  min-width: 640px;
+  white-space: nowrap;
+}
+.colNo {
+  width: 12%;
+}
+.colPay,
+.colPrincipal {
+  width: 22%;
+}
+.colInterest {
+  width: 20%;
+}
+.colBalance {
+  width: 24%;
+}
+.table .plain {
+  font-weight: var(--weight-regular);
+}
+.table .quiet {
+  color: var(--ink-2);
+}
+
+@container (width < 880px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
   }
-  .lsVal {
-    font-size: var(--text-lg);
+  .layout > .card {
+    padding: var(--space-4);
+  }
+  .summaryBody {
+    gap: var(--space-4);
+  }
+  .breakdown {
+    padding-top: var(--space-4);
+  }
+  .pay {
+    font-size: clamp(24px, 9cqi, 36px);
+    letter-spacing: var(--tracking-2xl);
   }
 }
-@container (width < 680px) {
-  .loanGrid3 {
-    grid-template-columns: minmax(0, 1fr);
+/* 좁은 표 — ₩ 를 빼고 칸 여백을 줄여 가로 스크롤 없이 담는다. 큰 금액만 스크롤된다. */
+@container (width < 688px) {
+  .scheduleHead {
+    padding: var(--space-4) var(--space-4) var(--space-2);
+  }
+  .more {
+    width: 100%;
+  }
+  .unit {
+    display: inline;
+  }
+  .symbol {
+    display: none;
+  }
+  .region .table {
+    min-width: 0;
+    font-size: var(--text-sm);
+  }
+  .table th,
+  .table td {
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
+  }
+  .table tr > :first-child {
+    padding-left: var(--space-4);
+  }
+  .table tr > :last-child {
+    padding-right: var(--space-4);
+  }
+  .colNo {
+    width: 14%;
+  }
+  .colPay {
+    width: 21%;
+  }
+  .colPrincipal,
+  .colInterest {
+    width: 20%;
+  }
+  .colBalance {
+    width: 25%;
   }
 }
-@container (width < 520px) {
-  .loanGrid2,
-  .loanSummaryGrid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 768px) {
+  .page {
+    gap: var(--space-3);
   }
-  .loanTypeTabs[role="group"] {
-    grid-auto-flow: row;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .fields .segment > button,
+  .scheduleHead .more {
+    min-height: 44px;
+  }
+  .step button {
+    width: 44px;
+    height: 44px;
   }
 }
