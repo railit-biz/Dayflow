@@ -7,8 +7,9 @@ import { Icon } from "@/components/Icon";
 import { Button, Field, IconButton } from "@/components/ui";
 import { DOW, toLocalYmd } from "@/lib/date";
 import { useAuth } from "@/data/auth";
-import { useUserPlan } from "@/data/plan/useUserPlan";
-import { BILLING_UNIT, TRIAL_DAYS, priceLabel } from "@/lib/payments/pricing";
+import { useOfferSummary, useUserPlan } from "@/data/plan/useUserPlan";
+import { proOffer } from "@/lib/billing/messages";
+import { BILLING_UNIT, priceLabel } from "@/lib/payments/pricing";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 import { navKeyToHref, type NavKey } from "@/lib/nav";
 import s from "@/components/Shell.module.css";
@@ -100,13 +101,8 @@ const SETTINGS_HREF = navKeyToHref("settings");
 /** 설정 화면의 "계정 · 결제" 탭 (SettingsPage 의 ?tab= 쿼리) */
 const PLAN_HREF = `${SETTINGS_HREF}?tab=account`;
 
-/** "3일 무료 체험 · 월 ₩3,900" — 값은 lib/payments/pricing 에서만 읽는다. */
-const PRO_OFFER = [
-  TRIAL_DAYS > 0 ? `${TRIAL_DAYS}일 무료 체험` : null,
-  `${BILLING_UNIT.month} ${priceLabel("month")}`,
-]
-  .filter(Boolean)
-  .join(" · ");
+/** "월 ₩3,900" — 값은 lib/payments/pricing 에서만 읽는다. */
+const PRO_PRICE = `${BILLING_UNIT.month} ${priceLabel("month")}`;
 
 interface SidebarProps {
   /** 현재 화면의 내비 키 (lib/nav 의 pathToNavKey). 없으면 null. */
@@ -114,8 +110,10 @@ interface SidebarProps {
 }
 
 function Sidebar({ active }: SidebarProps) {
-  const { user, signOut } = useAuth();
+  const auth = useAuth();
+  const { user, signOut } = auth;
   const plan = useUserPlan();
+  const offerSummary = useOfferSummary(auth);
   const groupIdBase = useId();
 
   const displayName =
@@ -173,7 +171,7 @@ function Sidebar({ active }: SidebarProps) {
         {showProCard && (
           <Link href={PLAN_HREF} className={s.proCard}>
             <span className={s.proTitle}>Dayflow Pro</span>
-            <span className={s.proSub}>{PRO_OFFER}</span>
+            <span className={s.proSub}>{proOffer(PRO_PRICE, offerSummary)}</span>
             <Icon name="chevronRight" size={16} className={s.proChevron} />
           </Link>
         )}

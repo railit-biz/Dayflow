@@ -49,6 +49,12 @@ export function getPlanAccess({
   return tier ?? "checking";
 }
 
+/** 화면에 쓸 결제 정보. 무료 계정은 조회에 실패하면 이전 값으로 체험이나 결제 조건을 안내하지 않는다. */
+export function confirmedBilling<T>(access: PlanAccess, query: { data: T | undefined; isError: boolean }): T | null {
+  const known = access === "pro" || (access === "free" && !query.isError);
+  return known ? query.data ?? null : null;
+}
+
 /** profiles 행(부분)을 UserPlan 으로 변환. 알 수 없는 값은 free 로 폴백. */
 export function parsePlanRow(
   row: { plan?: string | null; plan_updated_at?: string | null } | null,

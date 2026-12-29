@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { BillingSummary } from "@/lib/billing/cycle";
-import { billingDate, cancelNotice, checkoutTerms, describeBilling, failureMessage } from "@/lib/billing/messages";
+import { billingDate, cancelNotice, checkoutTerms, describeBilling, failureMessage, proOffer } from "@/lib/billing/messages";
 
 const base: BillingSummary = {
   status: "active", billing: "month", cardLabel: "현대 4330****", currentPeriodEnd: "2027-01-30T15:30:00.000Z",
@@ -41,4 +41,11 @@ test("maps return codes to our own text", () => {
   assert.match(failureMessage("PAY_PROCESS_CANCELED"), /취소/);
   assert.match(failureMessage("REJECT_CARD_PAYMENT"), /한도/);
   assert.match(failureMessage("<b>anything</b>"), /등록하지 못했어요/);
+});
+
+test("promises the free trial only after the server confirms it", () => {
+  assert.equal(proOffer("월 ₩3,900", { ...base, trialAvailable: true }), "3일 무료 체험 · 월 ₩3,900");
+  assert.equal(proOffer("월 ₩3,900", { ...base, trialAvailable: false }), "월 ₩3,900");
+  // 확인 전이거나 실패하면 구독 정보가 없다.
+  assert.equal(proOffer("월 ₩3,900", null), "월 ₩3,900");
 });

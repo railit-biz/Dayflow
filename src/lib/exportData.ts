@@ -1,4 +1,7 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { downloadBlob } from "./download";
+import type { Database } from "@/data/source/db.types";
+import { readAll } from "@/data/source/read-all";
 import type { Txn } from "@/types";
 import { toLocalYmd } from "@/lib/date";
 
@@ -32,6 +35,22 @@ export function buildTransactionsCsv(
     return [...row, t.counterparty].map(csvCell).join(",");
   });
   return "\uFEFF" + [columns[layout].join(","), ...rows].join("\r\n");
+}
+
+/** 거래 규칙·자동 분류·저축 목표 전체. 화면 목록과 별개로 끝까지 새로 읽고, 하나라도 실패하면 던진다. */
+export async function loadLedgerSettings(client: SupabaseClient<Database>, userId: string) {
+  const [ledgerRules, categoryRules, savingsGoals] = await Promise.all([
+    readAll(client.from("ledger_rules")
+      .select("id,kind,label,amount,category,billing_day,next_month", { count: "exact" })
+      .eq("user_id", userId).order("created_at").order("id")),
+    readAll(client.from("category_rules")
+      .select("id,kind,party,category", { count: "exact" })
+      .eq("user_id", userId).order("created_at").order("id")),
+    readAll(client.from("savings_goals")
+      .select("id,name,target,saved,deadline", { count: "exact" })
+      .eq("user_id", userId).order("created_at").order("id")),
+  ]);
+  return { ledgerRules, categoryRules, savingsGoals };
 }
 
 /** 전체 데이터 → 정렬된 JSON 문자열(버전/시각 메타 포함). */

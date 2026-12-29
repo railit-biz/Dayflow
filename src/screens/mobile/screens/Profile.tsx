@@ -8,7 +8,8 @@ import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
 import { usePlanAccess, usePlanCheckout } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
 import { PRIVACY_PATH, TERMS_PATH, legalValue } from "@/lib/legal";
-import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
+import { proOffer } from "@/lib/billing/messages";
+import { pricePerPeriodLabel } from "@/lib/payments/pricing";
 import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { DeleteAccountModal } from "@/screens/settings/DeleteAccountModal";
@@ -145,8 +146,7 @@ export const ProfileScreen = ({
           <span className={styles.rowText}>
             <b>Pro로 업그레이드 · 스티커 {STICKY_LIMIT.pro}장</b>
             <small>
-              {TRIAL_DAYS > 0 && checkout.summary?.trialAvailable !== false ? `${TRIAL_DAYS}일 무료 체험 · ` : ""}
-              {pricePerPeriodLabel("month")}부터
+              {proOffer(`${pricePerPeriodLabel("month")}부터`, checkout.summary)}
             </small>
           </span>
           <Icon name="chevronRight" size={16} />

@@ -9,7 +9,7 @@ import type { CheckoutBilling } from "@/lib/payments/types";
 import { createClient } from "@/lib/supabase/client";
 import { queryKeys } from "@/server/keys";
 import { useDataModeStore } from "@/store/dataMode";
-import { DEFAULT_USER_PLAN, getPlanAccess, requirePlanRow, type UserPlan } from "./types";
+import { DEFAULT_USER_PLAN, confirmedBilling, getPlanAccess, requirePlanRow, type UserPlan } from "./types";
 
 // Supabase env 미설정(mock/guest) 시엔 네트워크 호출 없이 free 로 폴백.
 const SUPABASE_CONFIGURED = Boolean(
@@ -94,24 +94,30 @@ async function fetchBilling() {
   return result.data;
 }
 
+function useBillingQuery(enabled: boolean, staleTime = 60_000) {
+  return useQuery({ queryKey: queryKeys.billing, queryFn: fetchBilling, enabled, staleTime, retry: false });
+}
+
+/** 무료 계정의 업그레이드 안내에 쓸 결제 정보. 확인 전이거나 실패하면 null 이고, 결제 화면과 같은 캐시를 읽는다. */
+export function useOfferSummary(account: PlanAccount) {
+  const { access } = usePlanAccess(account);
+  // 안내 한 줄에만 쓰므로 플랜과 같은 간격으로만 다시 묻는다.
+  const query = useBillingQuery(access === "free", 5 * 60_000);
+  return access === "free" ? confirmedBilling(access, query) : null;
+}
+
 /** 플랜과 자동결제 상태, 카드 등록·해지. 설정(PC)과 업그레이드 시트·프로필(모바일)이 함께 쓴다. */
 export function usePlanCheckout(account: PlanAccount) {
   const client = useQueryClient();
   const { access, retry } = usePlanAccess(account);
   const known = access === "free" || access === "pro";
-  const query = useQuery({
-    queryKey: queryKeys.billing,
-    queryFn: fetchBilling,
-    enabled: known,
-    staleTime: 60_000,
-    retry: false,
-  });
+  const query = useBillingQuery(known);
   const refresh = useCallback(() => {
     void client.invalidateQueries({ queryKey: queryKeys.userPlan });
     void client.invalidateQueries({ queryKey: queryKeys.billing });
   }, [client]);
   const { busy, notice, start } = useCheckout(refresh);
-  const summary = known ? query.data ?? null : null;
+  const summary = confirmedBilling(access, query);
   // 결제를 아직 열지 않은 환경(501)이면 구독 정보가 없는 것이지 오류가 아니다.
   const closed = query.error instanceof BillingError && query.error.status === 501;
 
