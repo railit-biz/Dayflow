@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import { Gaegu, JetBrains_Mono } from "next/font/google";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@/styles/styles.css";
+import fonts from "./fonts.module.css";
 // 페이지·라우트별 CSS 는 각자 page.tsx / *Client.tsx 에서 직접 임포트
 // (Phase 4b 분할 — 글로벌 번들 축소 + 라우트 단위 leak 격리).
 import { Providers } from "@/lib/providers";
@@ -9,32 +10,21 @@ import { appEnvTitlePrefix, isProductionAppEnv } from "@/lib/app-env";
 import { documentTitle } from "@/lib/page-title";
 import { getSiteUrl } from "@/lib/site-url";
 
-// Phase 4: 웹폰트는 next/font 로 직렬화. @import 위치 사고 영구 차단.
-// 변수로 노출 → styles.css 의 --sans / --hand / --code 가 var(--font-*) 로 참조.
+// 웹폰트는 변수로 노출한다 → styles.css 의 --sans / --hand / --code 가 var(--font-*) 로 참조.
 //
-// 본문: Pretendard 가변 폰트 한 벌 (docs/redesign-2026-12.md §3.2). 한글 포함이라
-// OS 기본 한글 폰트로 떨어지던 문제(A9)를 없앤다. pretendard 패키지의 woff2 를
-// next/font/local 로 self-host (경로는 이 파일 기준 상대경로).
-const fontSans = localFont({
-  src: "../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",
-  weight: "45 920",
-  style: "normal",
-  variable: "--font-sans",
-  display: "swap",
-  fallback: [
-    "Apple SD Gothic Neo",
-    "Noto Sans KR",
-    "Malgun Gothic",
-    "system-ui",
-    "sans-serif",
-  ],
-});
-// 손글씨: 스티커 메모 본문과 로고에만.
+// 본문: Pretendard 가변 폰트 (docs/redesign-2026-12.md §3.2). 통파일은 2MB 라 pretendard
+// 패키지의 글자 조각 92개(unicode-range)를 써서 화면에 나온 글자의 조각만 받는다.
+// next/font/local 은 조각마다 unicode-range 를 줄 수 없어 패키지 CSS 를 직접 불러오고,
+// --font-sans 는 fonts.module.css 에서 정한다.
+//
+// 손글씨: 로고와 랜딩에서만. 랜딩은 400 과 700 을 모두 쓴다.
+// subsets 를 줘도 next/font 가 한글 조각 88개를 latin 으로 잘못 보고 모두 미리 받게 하므로
+// preload 를 끈다. 화면에 나온 글자의 조각만 받는다.
 const fontHand = Gaegu({
-  subsets: ["latin"],
   weight: ["400", "700"],
   variable: "--font-hand",
   display: "swap",
+  preload: false,
 });
 // 고정폭: CSS 에서는 --code 로만 노출 (코드 블록 등). 금액·숫자는 --sans + tabular-nums.
 const fontMono = JetBrains_Mono({
@@ -106,7 +96,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${fontSans.variable} ${fontHand.variable} ${fontMono.variable}`}
+      className={`${fonts.sans} ${fontHand.variable} ${fontMono.variable}`}
     >
       <body>
         <Providers>{children}</Providers>
