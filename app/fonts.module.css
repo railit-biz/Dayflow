@@ -1,0 +1,19 @@
+/* 본문 글꼴 변수 — app/layout.tsx 의 <html> 에 붙는다.
+   글자 조각의 @font-face 는 pretendard 패키지의 pretendardvariable-dynamic-subset.css 에 있다. */
+
+/* 조각을 받기 전에 쓰는 대체 글꼴. 글꼴이 바뀔 때 줄 높이와 폭이 덜 흔들리도록 크기를 맞춘다.
+   값은 next/font 가 Pretendard 통파일로 계산하던 것과 같다. */
+@font-face {
+  font-family: "Pretendard Fallback";
+  src: local("Arial");
+  ascent-override: 93.76%;
+  descent-override: 23.75%;
+  line-gap-override: 0%;
+  size-adjust: 101.55%;
+}
+
+.sans {
+  --font-sans:
+    "Pretendard Variable", "Pretendard Fallback", "Apple SD Gothic Neo",
+    "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+}

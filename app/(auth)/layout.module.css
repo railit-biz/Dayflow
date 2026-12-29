@@ -1,0 +1,6 @@
+/* 가로로 돌린 노치 폰에서 내용이 노치에 가리지 않게 한다.
+   모바일 인증 화면이 이미 비우는 좌우 24px(--space-6) 을 뺀 만큼만 더한다. */
+.main {
+  padding-right: max(0px, env(safe-area-inset-right, 0px) - var(--space-6));
+  padding-left: max(0px, env(safe-area-inset-left, 0px) - var(--space-6));
+}
