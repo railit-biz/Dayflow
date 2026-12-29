@@ -6,8 +6,8 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 
 ## 한눈에
 
-- 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0023` (현재 최신 `supabase/migrations/0023_billing_cancel_request.sql`).
-- 적용 상태(2026-12-29): 개발 DB 는 `0022` 까지 적용했고 운영 DB 는 아직이다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
+- 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0024` (현재 최신 `supabase/migrations/0024_text_size_limits.sql`).
+- 적용 상태: 개발 DB 에는 2026-12-29 에 `0024` 까지 적용했다. 운영은 [release.sql](../../supabase/checks/README.md) 로 확인한다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
 - `0003` 이전 기본 객체(`profiles`, `set_updated_at()`, 첫 `handle_new_user()`, 가입 트리거)는 **저장소 밖에서 만들어졌다**(`0001`·`0002` 라는 파일은 git 이력에도 없다). `supabase/bootstrap/0000_base.sql` 이 이를 재구성한 판이다(운영에는 실행하지 않는다). 근거와 추정 항목은 [supabase/bootstrap/README.md](../../supabase/bootstrap/README.md) 3·10절.
 - public 테이블 18개. 14개는 사용자 소유 행이고 RLS 로 본인 행만 보인다. 결제 3개(`billing_*`)와 `webhook_events` 는 서버(service_role)만 접근한다.
 - 원격 적용은 수동이다(SQL Editor 또는 `psql`). 개발 프로젝트 → 운영 프로젝트 순서([environments.md](environments.md#스키마-변경-반영-순서)).
@@ -93,8 +93,26 @@ flowchart LR
 | `0021_ledger_rules_limit.sql` | `post_due_ledger_rules()` 교체. 무료 한도를 넘은 반복 거래가 달을 건너뛰지 않고 멈춘다 | 가능 |
 | `0022_billing_plan_off.sql` | `billing_subscriptions.plan_off_at`. 아직 내리지 못한 플랜 표시 | 가능 |
 | `0023_billing_cancel_request.sql` | `billing_subscriptions.cancel_requested_at`. 결제 결과를 기다리는 동안의 해지 예약과 그 제약 | 가능 |
+| `0024_text_size_limits.sql` | 사용자가 쓰는 글자 열과 `profiles.preferences` 의 크기 상한(제약 35개) | 가능 |
 
 "불가" 파일은 `if not exists` 없이 객체를 만들어 두 번 실행하면 실패한다(bootstrap README 5절).
+
+### 글자 크기 상한 (`0024`)
+
+공개된 anon 키로 API 를 직접 부르면 화면의 입력 제한을 거치지 않는다. 한 행에 수십 MB 를 넣지 못하게 DB 에서 막는다.
+
+| 열 | 상한 |
+| --- | --- |
+| 제목·이름·장소·분류 같은 한 줄 글 | 500자 |
+| 할 일, 고정 정보 내용, 프로필 사진 주소 | 5,000자 |
+| 거래 메모, 일정 메모, 스티커 | 10,000자 |
+| 메모 본문 | 500,000자 |
+| 메모 태그 | 200개, 합쳐서 10,000자 |
+| `profiles.preferences` | 65,536바이트 |
+
+- 제약 이름은 `<표>_<열>_size` 다. 앱(`src/data/source/save-error.ts`)이 이 이름으로 어느 칸인지 알아내므로 규칙을 지킨다.
+- `not valid` 로 추가해 기존 행은 검사하지 않는다. 다만 한도를 넘는 기존 행은 다음에 **어느 열을 고치든** 막힌다. 적용하기 전에 파일 안의 읽기 전용 쿼리로 확인한다.
+- 사용자가 쓰는 글자 열을 새로 만들면 상한도 함께 둔다. 빠뜨리면 `tests/db/text-size-limits.test.sql` 이 실패한다.
 
 ## 함수·트리거·RPC
 

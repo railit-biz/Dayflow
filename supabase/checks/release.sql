@@ -1,4 +1,4 @@
--- 읽기 전용 배포 점검. 가입 트리거(bootstrap/0000)와 0006, 0012~0023의 구조를 카탈로그에서 대조한다.
+-- 읽기 전용 배포 점검. 가입 트리거(bootstrap/0000)와 0006, 0012~0024의 구조를 카탈로그에서 대조한다.
 -- 사용자 레코드를 조회하지 않는다. 정책 식과 역할은 결과에서 별도로 확인한다.
 with expected(table_name) as (
   values ('profiles'), ('sticky_notes'), ('notes'), ('checklist_items'),
@@ -162,6 +162,34 @@ select table_name,
           and (w.kind <> 'f' or k.confdeltype::text = w.on_delete)
       )
     ) then 'check billing constraints'
+    -- 0024의 크기 제한. 제약 이름은 <표>_<열>_size 이고 정의에 적힌 상한까지 본다.
+    -- not valid 로 추가하므로 convalidated 는 보지 않는다. 새로 쓰는 값은 not valid 여도 막힌다.
+    when exists (
+      select 1 from (values
+        ('profiles', 'display_name', 500), ('profiles', 'avatar_url', 5000), ('profiles', 'timezone', 500),
+        ('profiles', 'preferences', 65536),
+        ('sticky_notes', 'title', 500), ('sticky_notes', 'body', 10000), ('sticky_notes', 'emoji', 500),
+        ('notes', 'title', 500), ('notes', 'body', 500000), ('notes', 'folder', 500), ('notes', 'tags', 10000),
+        ('checklist_items', 'content', 5000),
+        ('daily_logs', 'one_line', 500),
+        ('pinned_info', 'label', 500), ('pinned_info', 'value', 5000), ('pinned_info', 'category', 500),
+        ('accounts', 'name', 500), ('accounts', 'currency', 500),
+        ('categories', 'name', 500), ('categories', 'icon', 500), ('categories', 'color', 500),
+        ('transactions', 'description', 500), ('transactions', 'counterparty', 500), ('transactions', 'memo', 10000),
+        ('subscriptions', 'name', 500),
+        ('calendar_events', 'title', 500), ('calendar_events', 'place', 500), ('calendar_events', 'description', 10000),
+        ('calendar_events', 'cat', 500), ('calendar_events', 'color', 500), ('calendar_events', 'recurrence_rule', 500),
+        ('ledger_rules', 'label', 500), ('ledger_rules', 'category', 500),
+        ('category_rules', 'category', 500),
+        ('savings_goals', 'name', 500)
+      ) as w(table_name, column_name, max_size)
+      where w.table_name = i.table_name and not exists (
+        select 1 from pg_catalog.pg_constraint k
+        where k.conrelid = i.oid and k.contype = 'c'
+          and k.conname = w.table_name || '_' || w.column_name || '_size'
+          and pg_get_constraintdef(k.oid) ~ ('<= ' || w.max_size || '\M')
+      )
+    ) then 'check text size limits'
     when table_name in ('billing_subscriptions','billing_payments') and not exists (
       select 1 from pg_catalog.pg_trigger t
       where t.tgrelid = i.oid and t.tgenabled in ('O', 'A') and t.tgtype = 19

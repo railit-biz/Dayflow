@@ -16,3 +16,6 @@ supabase/.temp/
 # Playwright
 /test-results/
 /playwright-report/
+
+# next dev 가 켜질 때마다 만드는 안내 파일
+AGENTS.md

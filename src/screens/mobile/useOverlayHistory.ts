@@ -1,5 +1,6 @@
 "use client";
 
+import { MOBILE_QUERY } from "@/lib/useMediaQuery";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { OverlayHistory } from "./overlayHistory";
@@ -31,7 +32,7 @@ export function useOverlayHistory(open: boolean, onBack: () => void) {
     return () => {
       window.removeEventListener("popstate", onPop);
       // 화면을 돌려 PC 화면으로 바뀐 때만 되돌린다. 로그아웃 등으로 이동하는 중에 되돌리면 그 이동이 취소된다.
-      if (!window.matchMedia("(max-width: 768px)").matches) overlay.stop();
+      if (!window.matchMedia(MOBILE_QUERY).matches) overlay.stop();
     };
   }, [overlay]);
 

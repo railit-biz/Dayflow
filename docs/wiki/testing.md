@@ -2,7 +2,7 @@
 
 [← 위키 홈](README.md)
 
-Dayflow 의 테스트 다섯 묶음(단위·서버·DB·브라우저 e2e·운영 빌드 스모크)이 어디 있고, 어떻게 돌리고, 새 테스트를 어떤 패턴으로 쓰는지 정리했다. 코드를 고친 뒤 무엇을 돌려야 할지 모를 때 읽는다.
+Dayflow 의 테스트 여섯 묶음(단위·서버·DB·데모 e2e·로그인과 결제 e2e·운영 빌드 스모크)이 어디 있고, 어떻게 돌리고, 새 테스트를 어떤 패턴으로 쓰는지 정리했다. 코드를 고친 뒤 무엇을 돌려야 할지 모를 때 읽는다.
 
 ## 한눈에
 
@@ -11,11 +11,12 @@ Dayflow 의 테스트 다섯 묶음(단위·서버·DB·브라우저 e2e·운영
 | 단위 | `tests/*.test.ts` | `node:test` + `tsx` | `pnpm test` (앞 절반) | 없음 |
 | 서버 | `tests/server/*.test.ts` | `node:test` + `tsx`, `--conditions react-server` | `pnpm test` (뒤 절반) | 없음. 라우트 핸들러를 직접 부른다 |
 | DB | `tests/db/*.test.sql` | `psql`, 임시 Postgres | `pnpm test:db` | 임시 Postgres. 끝나면 지운다 |
-| 브라우저 e2e | `e2e/*.spec.ts` | Playwright (`playwright/test`), Chromium | `pnpm test:e2e` | `next dev`, `127.0.0.1:3210`, 데모 모드 |
+| 데모 e2e | `e2e/*.spec.ts` | Playwright (`playwright/test`), Chromium | `pnpm test:e2e` | `next dev`, `127.0.0.1:3210`, 데모 모드 |
+| 로그인·저장·결제 e2e | `e2e/live/*.spec.ts` | Playwright, Chromium (PC·모바일) | [아래](#4-로그인저장결제-e2e-e2elive) | 운영 빌드 `localhost:3212` + 가짜 Supabase·토스 `127.0.0.1:3213` |
 | 운영 빌드 스모크 | `tests/production/*.spec.ts` | Playwright, Chromium | `pnpm test:production` | `next start`, `localhost:3211`, 직전 빌드 |
 
 - 실제 Supabase 계정·결제로 하는 검증은 자동화돼 있지 않다. [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) 로 사람이 확인한다.
-- `pnpm verify` 에는 `pnpm test` 가 들어 있지만 DB 테스트와 Playwright 두 묶음은 없다. Playwright 는 CI 가 따로 돌리고(아래 [CI](#ci)), **DB 테스트는 CI 에도 없어** 마이그레이션을 고치면 직접 돌린다.
+- `pnpm verify` 에는 `pnpm test` 가 들어 있지만 DB 테스트와 Playwright 세 묶음은 없다. Playwright 는 CI 가 따로 돌리고(아래 [CI](#ci)), **DB 테스트는 CI 에도 없어** 마이그레이션을 고치면 직접 돌린다.
 
 ## 1. 단위·서버 테스트: `pnpm test`
 
@@ -40,7 +41,9 @@ node --import tsx --test tests/*.test.ts \
 ```mermaid
 flowchart TD
   A{{"무엇을 확인하나?"}}
-  A -- "화면을 눌러 보는 흐름" --> E["e2e/"]
+  A -- "화면을 눌러 보는 흐름" --> L{{"로그인·새로고침 뒤 저장<br/>·결제가 필요한가?"}}
+  L -- "아니오" --> E["e2e/"]
+  L -- "예" --> EL["e2e/live/"]
   A -- "운영 빌드의 진입·리다이렉트" --> P["tests/production/"]
   A -- "함수·훅·라우트" --> B{{"server-only 모듈을<br/>직간접으로 import 하나?"}}
   B -- "예" --> S["tests/server/"]
@@ -115,6 +118,9 @@ import test from "node:test";
 | `tests/server/billing-overlap.test.ts` | 겹친 실행이 기록과 구독을 어긋나게 하지 않는지 |
 | `tests/server/billing-cancel-reserve.test.ts` | 결과를 모르는 동안의 해지 예약 |
 | `tests/server/billing-plan-off.test.ts` | 플랜을 내리다 끊긴 뒤 이어서 내리기 |
+| `tests/server/billing-grace.test.ts` | 유예가 지난 뒤 Pro 종료, 멈췄다 다시 돈 청구 작업 |
+| `tests/server/billing-registration.test.ts` | 가입 주소의 `ticket`. 해지한 뒤 다시 열어도 되살아나지 않는지 |
+| `tests/server/billing-refund-sweep.test.ts` | 놓친 환불 마무리, 청구 직전 환불 확인 |
 | `tests/server/billing-card.test.ts` | 카드 변경 |
 | `tests/server/billing-refund.test.ts`, `tests/server/billing-refund-command.test.ts` | 취소 반영, 운영자 환불 명령 |
 | `tests/server/billing-history.test.ts`, `tests/server/billing-prepare.test.ts` | 결제 내역 API, 결제 준비 요청 검사 |
@@ -144,6 +150,7 @@ flowchart LR
 | `tests/db/billing-refunds.test.sql` | `0020`: 환불 기록의 권한·제약·중복 반영 |
 | `tests/db/billing-plan-off.test.sql` | `0022`: 더 늦은 플랜 변경을 덮지 않는지 |
 | `tests/db/billing-cancel-request.test.sql` | `0023`: 예약을 빠뜨린 결과 반영을 제약이 막는지 |
+| `tests/db/text-size-limits.test.sql` | `0024`: 한도까지는 저장되고 넘으면 막히는지, 사용자가 쓰는 글자 열에 빠진 제한이 없는지 |
 
 새 파일은 `tests/db/<이름>.test.sql` 로 둔다. `do $$ … assert … $$` 로 단언하고, 실패하면 `psql` 이 멈춘다.
 
@@ -164,7 +171,7 @@ pnpm test:e2e
 | 실행 | `workers: 1`, 테스트 90초, `expect` 15초, CI 에서는 `test.only` 금지(`forbidOnly`) |
 | 실패 기록 | trace `retain-on-failure`, 스크린샷 `only-on-failure` → `test-results/` (`.gitignore` 대상) |
 
-- 서버 환경이 `pnpm dev:demo` 와 같아서 `mock` 모드, 데모 시드로 돈다. 로그인·실제 저장·결제는 다루지 않는다.
+- 서버 환경이 `pnpm dev:demo` 와 같아서 `mock` 모드, 데모 시드로 돈다. 로그인·새로고침 뒤 저장·결제는 `e2e/live/` 가 다룬다(이 설정은 `live/**` 를 건너뛴다).
 - `reuseExistingServer: false` 라 3210 포트가 이미 쓰이고 있으면 시작하지 못한다. 같은 폴더에서 띄운 dev 서버도 먼저 끈다.
 - `DAYFLOW_CAPTURE_UI=1` 을 주면 `e2e/responsive.spec.ts` 가 화면·테마·폭별 스크린샷을 `test-results/` 에 남긴다. CI 의 `browser` 작업이 이 값을 켠다.
 
@@ -185,7 +192,33 @@ pnpm exec playwright show-trace <trace.zip 경로>   # 실패 trace 보기
 - 요소는 `getByRole(…, { name })`, `getByLabel()` 처럼 접근 가능한 이름(한국어 UI 문구)으로 찾는다. 버튼 문구나 `aria-label` 을 바꾸면 해당 spec 도 고친다.
 - 다크 모드·여러 폭은 `e2e/responsive.spec.ts` 를 참고한다(`test.step` 으로 폭마다 단계 기록, `expect.soft` 로 넘침 검사).
 
-## 4. 운영 빌드 스모크: `pnpm test:production`
+## 4. 로그인·저장·결제 e2e: `e2e/live/`
+
+```sh
+pnpm exec playwright test --config e2e/live/playwright.config.ts
+```
+
+데모 저장소로는 볼 수 없는 흐름을 운영 빌드로 확인한다. Supabase 와 토스 자리에 메모리 가짜 서버를 세워서 비밀 값이 필요 없고 바깥으로 요청하지 않는다.
+
+```mermaid
+flowchart LR
+  B["Chromium<br/>PC · 390px"] --> A["운영 빌드<br/>localhost:3212"]
+  B --> F["가짜 서버 :3213<br/>Auth · DB · 토스"]
+  A --> F
+  A -. "그 밖의 바깥 요청" .-> X["테스트 실패"]
+```
+
+| 파일 | 확인하는 것 |
+| --- | --- |
+| `e2e/live/auth.spec.ts` | 틀린 비밀번호 안내, 새로고침 뒤 로그인 유지, 로그아웃 |
+| `e2e/live/records.pc.spec.ts`, `e2e/live/records.mobile.spec.ts` | 거래·일정·메모·구독의 추가·수정·삭제가 새로고침 뒤에도 남는지 |
+| `e2e/live/billing.spec.ts` | 체험 시작, 카드 변경, 첫 결제 내역, 해지 |
+
+- 가짜 서버는 `e2e/live/support/` 에 있다. 앱이 새 표·열·API 를 쓰면 "흉내 내지 않은 요청"으로 실패하므로 여기도 고친다.
+- 내 행만 보이는 것까지만 흉내 낸다. 실제 RLS 정책과 한도 트리거는 돌지 않는다. `pnpm test:db` 와 수동 점검표가 맡는다.
+- `.next` 를 가짜 주소로 다시 빌드한다. 돌린 뒤의 빌드를 배포나 `pnpm start` 에 쓰지 않는다.
+
+## 5. 운영 빌드 스모크: `pnpm test:production`
 
 `playwright.production.config.ts` 는 `tests/production/` 만 돌린다. `next start --hostname localhost --port 3211` 로 **직전에 만든 빌드**를 띄우고 환경 변수를 따로 넣지 않는다.
 
@@ -210,20 +243,23 @@ pnpm exec playwright show-trace <trace.zip 경로>   # 실패 trace 보기
 
 ## CI
 
-`.github/workflows/verify.yml` 은 `pull_request` 와 수동 실행(`workflow_dispatch`)에서 돈다. 두 작업은 서로 독립이다.
+`.github/workflows/verify.yml` 은 모든 브랜치의 `push`, `pull_request`, 수동 실행(`workflow_dispatch`)에서 돈다. 세 작업은 서로 독립이다. 같은 브랜치에 새로 푸시하면 이전 실행을 취소한다.
 
 ```mermaid
 flowchart LR
-  PR["PR 또는 수동 실행"] --> V["verify 작업"]
+  PR["푸시 · PR<br/>수동 실행"] --> V["verify 작업"]
   PR --> B["browser 작업"]
+  PR --> L["live 작업"]
   V --> V1["typecheck → lint<br/>→ test → build"] --> V2["test:production"]
   B --> B1["test:e2e"] --> B2["스크린샷·실패 자료 업로드"]
+  L --> L1["e2e/live 를<br/>세 번 반복"] --> L2["실패 자료 업로드"]
 ```
 
 | 작업 | 단계 | 환경 |
 | --- | --- | --- |
 | `verify` | `pnpm install --frozen-lockfile` → `pnpm verify` → Chromium 설치 → `pnpm test:production` | Node 22. `NEXT_PUBLIC_SUPABASE_URL=https://dayflow.invalid`, `NEXT_PUBLIC_SUPABASE_ANON_KEY=public-ci-placeholder` |
 | `browser` | 설치 → Chromium 설치 → `pnpm test:e2e` (`DAYFLOW_CAPTURE_UI=1`) | 아티팩트 `dashboard-previews`(라이트·다크 스크린샷, 항상), `playwright-failures`(`test-results/`, 실패 시). 보관 7일 |
+| `live` | 설치 → Chromium 설치 → `e2e/live` 설정으로 Playwright (`--repeat-each=3`) | 비밀 값 없음. 아티팩트 `live-failures`(실패 시). 보관 7일 |
 
 - `pnpm-lock.yaml` 이 `package.json` 과 맞지 않으면 `--frozen-lockfile` 에서 실패한다. 의존성을 바꾸면 lock 파일도 함께 커밋한다.
 - `.github/workflows/supabase-health.yml` 은 테스트가 아니라 예약 실행되는 가용성 점검이다. [운영 대응](runbook.md)을 본다.
@@ -233,7 +269,12 @@ flowchart LR
 | 고친 곳 | 돌릴 것 |
 | --- | --- |
 | `src/lib/*`, `src/data/*` 의 로직 | `pnpm test` |
-| `src/lib/billing/*`, `src/lib/payments/*`, `src/lib/webhooks/*`, `app/api/*` | `pnpm test` ([결제 테스트](#결제-테스트)) |
+| `src/lib/billing/*`, `src/lib/payments/*`, `src/lib/webhooks/*`, `app/api/*` | `pnpm test` ([결제 테스트](#결제-테스트)) + `e2e/live/billing.spec.ts` |
+| 저장·수정·삭제 흐름, 로그인 화면 | `e2e/live/` |
+| `src/screens/mobile/overlayHistory.ts`, 시트·뒤로가기 | `tests/mobile-overlay-history.test.ts`, `e2e/mobile-flows.spec.ts` |
+| `src/lib/event-parse.ts` | `tests/event-parse.test.ts`, `tests/events.test.ts` |
+| `next.config.ts` 의 보안 헤더 | `tests/next-config.test.ts` |
+| `supabase/functions/delete-account/*` | `tests/delete-account-auth.test.ts` (판정 함수만). 함수 자체는 배포한 뒤 테스트 계정으로 확인 |
 | `src/lib/sentry-privacy.ts`, `src/lib/report-data-load.ts` | `tests/sentry-privacy.test.ts`, `tests/data-load-report.test.ts` |
 | `supabase/migrations/*` | `pnpm test:db` |
 | `proxy.ts`, `src/lib/auth/*`, `app/auth/callback/route.ts`, 랜딩 | `tests/auth-flow.test.ts`, `tests/recovery-sdk.test.ts`, `tests/password-policy.test.ts` + `pnpm test:production` |

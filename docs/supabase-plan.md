@@ -1,6 +1,6 @@
 # Supabase 구조
 
-Supabase 가 Dayflow 에서 맡는 일과 스키마의 큰 그림, 설계 결정, 남은 일을 적는다. 테이블·컬럼·마이그레이션 목록은 [개발 위키 DB](wiki/database.md), 도메인 타입과 컬럼의 대응은 [schema-alignment.md](schema-alignment.md) 에 있다. 기준은 `supabase/migrations/` 의 `0023` 까지다.
+Supabase 가 Dayflow 에서 맡는 일과 스키마의 큰 그림, 설계 결정, 남은 일을 적는다. 테이블·컬럼·마이그레이션 목록은 [개발 위키 DB](wiki/database.md), 도메인 타입과 컬럼의 대응은 [schema-alignment.md](schema-alignment.md) 에 있다. 기준은 `supabase/migrations/` 의 `0024` 까지다.
 
 ## 한눈에
 
@@ -38,6 +38,7 @@ flowchart TD
 
 - 정책 식은 `(select auth.uid())` 로 감싼다. 행마다 다시 계산하지 않게 하려는 것이다(`0006`).
 - `profiles.plan`·`plan_updated_at` 은 로그인 사용자가 바꿔도 `0013` 트리거가 조용히 되돌린다.
+- 사용자가 쓰는 글자 열과 환경설정에는 크기 상한이 있다(`0024`, [상한 표](wiki/database.md#글자-크기-상한-0024)).
 - 결제 테이블에는 빌링키가 있어 정책을 만들지 않고 권한도 회수했다(`0019`, `0020`). 화면은 `/api/billing` 이 골라 준 값만 받는다.
 - 이 상태가 실제 DB 와 같은지는 [release.sql](../supabase/checks/README.md) 이 확인한다.
 
@@ -61,7 +62,7 @@ stateDiagram-v2
   active --> active: 매월·매년 청구 성공
   active --> past_due: 청구 실패
   past_due --> active: 다시 청구 성공
-  past_due --> expired: 3번 연속 실패 또는 해지
+  past_due --> expired: 3번 연속 실패, 해지, 유예 지남
   trialing --> canceled: 해지
   active --> canceled: 해지
   canceled --> active: 기간 안에 다시 구독

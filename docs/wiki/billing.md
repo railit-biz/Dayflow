@@ -28,7 +28,7 @@ flowchart LR
 | 무료 체험 | 3일, 계정마다 한 번 | 같은 파일의 `TRIAL_DAYS`, DB `trial_used` |
 | 만료까지 연속 실패 | 3번 | `src/lib/billing/cycle.ts` 의 `MAX_CHARGE_FAILURES` |
 | 실패 뒤 다시 청구 | 20시간 뒤부터(실제로는 다음 날 청구 작업) | 같은 파일의 `RETRY_DELAY_MS` |
-| 청구가 밀려도 Pro 로 보는 여유 | 4일 | 같은 파일의 `GRACE_MS` |
+| 결제 없이 Pro 를 유지하는 상한(유예) | 결제일 뒤 4일 | 같은 파일의 `GRACE_MS` |
 
 ## 구독 상태
 
@@ -49,7 +49,7 @@ stateDiagram-v2
   T --> P: 카드 거절
   A --> P: 카드 거절
   P --> A: 다시 청구해 성공
-  P --> E: 3번째 거절 또는 해지
+  P --> E: 3번째 거절, 해지, 유예 지남
   T --> C: 해지
   A --> C: 해지
   C --> A: 기간 안에 카드 다시 등록
@@ -58,7 +58,7 @@ stateDiagram-v2
   E --> A: 재가입, 바로 청구
 ```
 
-- `trialing`·`active`·`past_due`·`canceled` 동안 Pro 다. 결제가 밀린 동안에도 Pro 를 유지한다.
+- `trialing`·`active`·`past_due`·`canceled` 동안 Pro 다. 결제가 밀려도 유예(4일)까지는 Pro 를 유지하고, `trialing`·`active` 도 유예가 지나도록 결제되지 않으면 끝난다([유예가 지나면](#유예가-지나면)).
 - 전액 환불은 `past_due`·`canceled` 에서도 바로 `expired` 로 간다.
 - 결제일은 한국 날짜로 센다. 없는 날은 그 달 말일로 맞춘다(1월 31일 → 2월 28일). 밀린 청구가 늦게 성공해도 원래 결제일을 지킨다.
 - 구독 상태와 실제 기능 잠금은 다른 값이다. 앱은 `profiles.plan` 만 본다. `GET /api/billing` 은 Pro 여야 하는데 `free` 인 계정을 발견하면 `pro` 로 채운다.
@@ -73,9 +73,10 @@ sequenceDiagram
   participant T as 토스
   U->>A: 월간·연간 선택
   A->>S: POST /api/billing/prepare
-  S-->>A: 고객 키, 체험 여부, 돌아올 주소
+  S-->>A: 고객 키, 체험 여부, 돌아올 주소(ticket)
   A->>T: 카드 등록창
-  T-->>S: GET /api/billing/confirm (authKey)
+  T-->>S: GET /api/billing/confirm (authKey, ticket)
+  S->>S: 등록을 시작한 때의 구독과 같은지 확인
   S->>T: authKey 를 빌링키로 교환
   S->>S: 카드 저장
   alt 체험을 쓴 적 없음
@@ -95,6 +96,7 @@ sequenceDiagram
 | `/dashboard?billing=failed&code=…` | 실패. 문구는 `src/lib/billing/messages.ts` 의 `failureMessage` |
 
 - 화면에 보여 준 조건(체험·즉시 결제·재개)과 서버가 계산한 조건이 다르면 카드 등록창을 열지 않는다(`src/lib/payments/useCheckout.ts`).
+- 돌아올 주소의 `ticket` 은 등록을 시작한 때의 구독 행(`updated_at`)을 가리킨다. 그사이 등록이 끝났거나 해지했으면 카드를 발급하지 않고 `REGISTRATION_CLOSED` 로 끝낸다. 토스는 같은 `authKey` 에 앞서 준 빌링키를 다시 주므로, 이 확인이 없으면 해지한 뒤 주소를 다시 열 때 구독이 되살아난다. 응답을 잃은 가입은 같은 주소를 다시 열어 이어서 마칠 수 있다.
 - 카드번호는 토스만 받는다. 우리는 빌링키와 "카드사 + 끝번호" 문구만 저장하고, 빌링키는 화면에 보내지 않는다.
 
 ## 청구 작업
@@ -103,8 +105,12 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-  A["해지 기간이 끝난 구독 만료<br/>못 내린 플랜 내리기"] --> B["청구할 구독 읽기<br/>한 번에 100건"]
-  B --> C["주문번호로 선점<br/>pending_order_id"]
+  A["해지 기간이 끝난 구독 만료<br/>못 내린 플랜 내리기"] --> A2["반영하지 못한<br/>전액 환불 마무리"]
+  A2 --> B["청구할 구독 읽기<br/>한 번에 100건"]
+  B --> R{{"지난 결제가<br/>환불됐나?"}}
+  R -- "전액 환불" --> R1["청구하지 않고<br/>구독 종료"]
+  R -- "확인 못 함" --> R2["청구를 미룸"]
+  R -- "아니오" --> C["주문번호로 선점<br/>pending_order_id"]
   C --> D["청구 기록 남기기<br/>billing_payments"]
   D --> E["토스에 승인 요청<br/>멱등키 = 주문번호"]
   E --> F{{"결과는?"}}
@@ -121,8 +127,26 @@ flowchart TD
 2. 주문번호를 토스 멱등키로 쓴다. 같은 주문을 다시 보내도 토스가 첫 응답을 돌려준다.
 3. 청구 기록을 남기지 못하면 토스에 보내지 않는다. 승인 기록을 남기지 못하면 구독에 반영하지 않고 주문을 붙잡아 둔다.
 
-- 시작한 지 35초가 지나면 새 청구를 시작하지 않고 다음 실행으로 넘긴다(`CRON_BUDGET_MS`).
+- 지난 결제 조회는 새 청구 전에만 한다. 이미 보낸 주문(`pending_order_id`)은 결과부터 확인한다. 웹훅을 놓쳤어도 환불한 사람을 다시 청구하지 않으려는 것이다(`checkLastPayment`). 기간이 끝난 뒤에 환불한 결제는 지난 결제로 보고 청구를 이어 간다.
+- 시작한 지 30초가 지나면 새 청구를 시작하지 않고 다음 실행으로 넘긴다(`CRON_BUDGET_MS`).
 - 거절 코드 분류는 `src/lib/billing/toss.ts` 의 `classifyRejection`. 목록에 없는 코드는 카드 거절로 본다.
+
+### 유예가 지나면
+
+일시적 거절이나 "모름"이 되풀이되면 실패 횟수가 늘지 않아 끝나지 않는다. 그래서 청구해 본 뒤에 유예(결제일 뒤 4일)를 따진다(`service.ts` 의 `endGrace`).
+
+```mermaid
+flowchart TD
+  A["이번에도 결제되지 않음"] --> B{{"결제일 뒤<br/>4일이 지났나?"}}
+  B -- "아니오" --> C["Pro 유지<br/>다음 날 다시"]
+  B -- "예" --> D{{"결과를 모르거나, 환불 확인이<br/>안 돼 청구해 보지 못했나?"}}
+  D -- "예" --> E["플랜만 무료로<br/>구독은 두고 계속 확인"]
+  D -- "아니오" --> F["구독 만료<br/>카드 삭제"]
+  E -- "나중에 승인 확인" --> G["다시 Pro"]
+```
+
+- 이 기간의 첫 청구를 오늘 했으면 끝내지 않고 다음 날 한 번 더 해 본다. 청구 작업이 며칠 멈췄다가 다시 돈 날 한꺼번에 끝나는 것을 막는다.
+- 키 문제로 멈췄거나 시간이 모자라 청구해 보지 못한 구독은 끝내지 않는다.
 
 ### 플랜을 내리다 끊기면
 
@@ -264,7 +288,8 @@ curl -H "Authorization: Bearer <CRON_SECRET>" https://dev.dayflow.cloud/api/cron
 | 응답 필드 | 뜻 |
 | --- | --- |
 | `paid` · `failed` · `expired` | 청구 성공 · 결제되지 않음 · 구독이 끝남 |
-| `unknown` · `busy` · `retry` | 결과를 모름 · 다른 실행이 처리 중 · 다음 실행에서 다시 |
+| `unknown` · `busy` · `retry` | 결과를 모름 · 다른 실행이 처리 중 · 다음 실행에서 다시(지난 결제를 확인하지 못해 미룬 것 포함) |
+| `refunded` | 앞서 반영하지 못한 전액 환불을 마무리함 |
 | `ended` | 해지 기간이 끝나 무료로 바꿈(앞서 못 내린 플랜 포함) |
 | `skipped` · `errors` | 다음 실행으로 넘김 · 오류 |
 | `halted` | `true` 면 토스 키·계약 문제로 멈췄다. 키를 먼저 확인한다 |
@@ -273,7 +298,7 @@ curl -H "Authorization: Bearer <CRON_SECRET>" https://dev.dayflow.cloud/api/cron
 
 ```mermaid
 flowchart TD
-  A["1. 운영 DB 에<br/>0023 까지 적용"] --> B["2. 표와 열 확인"]
+  A["1. 운영 DB 에<br/>0024 까지 적용"] --> B["2. 표와 열 확인"]
   B --> C["3. main 병합<br/>키가 없으면 '결제 준비 중'"]
   C --> D["4. Vercel 에 결제 키 입력"]
   D --> E["5. 토스에 웹훅 등록"]
@@ -281,7 +306,7 @@ flowchart TD
   F --> G["7. 카드 등록 · 청구 작업<br/>웹훅 확인"]
 ```
 
-1. **DB 가 먼저다.** 코드가 `plan_off_at`(0022)과 `cancel_requested_at`(0023)을 쓴다. 2026-12-29 기준 개발 DB 는 `0022` 까지 적용했고 운영 DB 는 아직이다. 운영에 어디까지 적용돼 있는지 먼저 확인하고 빠진 파일을 번호 순서대로 적용한다. 개발 DB 에는 `0023` 이 남았다.
+1. **DB 가 먼저다.** 코드가 `plan_off_at`(0022)과 `cancel_requested_at`(0023)을 쓴다. 개발 DB 에는 2026-12-29 에 `0024` 까지 적용했다. 운영과 개발 모두 `release.sql` 로 어디까지 적용됐는지 먼저 보고, 빠진 파일을 번호 순서대로 적용한다. `0024` 는 한도를 넘는 기존 행이 없는지 파일 안의 읽기 전용 쿼리로 먼저 확인한다. `profiles` 행이 넘으면 결제 뒤 플랜 갱신도 실패한다.
 2. `supabase/checks/release.sql` 을 돌리고, 아래 결과가 4행인지도 본다.
 
    ```sql
@@ -326,7 +351,7 @@ flowchart LR
 | --- | --- |
 | `src/lib/billing/cycle.ts` | 상태 전이와 날짜 계산. DB·토스를 부르지 않는다 |
 | `src/lib/billing/service.ts` | 가입·청구·카드 변경·해지·청구 작업 |
-| `src/lib/billing/reconcile.ts` | 토스의 취소를 DB·구독·플랜에 반영. 웹훅·환불 명령·청구 작업이 함께 쓴다 |
+| `src/lib/billing/reconcile.ts` | 토스의 취소를 DB·구독·플랜에 반영. 웹훅·환불 명령·청구 작업(청구 직전 확인 포함)이 함께 쓴다 |
 | `src/lib/billing/toss.ts` | 토스 API 호출과 응답 분류 |
 | `src/lib/billing/store.ts` | 결제 테이블 읽기·쓰기(조건부 갱신) |
 | `src/lib/billing/server.ts` | 환경 변수로 서비스 조립, 로그인 계정 조회, 요청 검사 |
@@ -339,7 +364,7 @@ flowchart LR
 
 </details>
 
-테스트 목록과 돌리는 법은 [테스트](testing.md#결제-테스트). 실제 카드 등록과 청구는 자동 테스트가 없어 개발 서버에서 테스트 키로 확인한다.
+테스트 목록과 돌리는 법은 [테스트](testing.md#결제-테스트). 화면에서 체험 시작·카드 변경·첫 결제·해지까지는 가짜 토스로 `e2e/live/billing.spec.ts` 가 확인한다. 실제 토스와의 연결은 자동 테스트가 없어 개발 서버에서 테스트 키로 확인한다.
 
 ## 고칠 때 주의
 

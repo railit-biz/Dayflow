@@ -58,7 +58,8 @@ export function HomeWidgets({ mobile = false, cards }: { mobile?: boolean; cards
 function Slot({ host, className }: { host: HTMLElement; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    ref.current?.append(host);
+    // 이미 붙어 있는데 다시 붙이면 상자 안의 포커스가 사라진다(StrictMode 는 effect 를 두 번 실행한다).
+    if (host.parentElement !== ref.current) ref.current?.append(host);
   }, [host]);
   return <div ref={ref} className={className ?? styles.host} />;
 }

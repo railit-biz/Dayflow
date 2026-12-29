@@ -2,7 +2,7 @@
 
 [← 위키 홈](README.md)
 
-요청이 들어와 화면이 그려지고 데이터가 저장되기까지의 큰 그림이다. 코드를 처음 열기 전, 또는 "이건 어느 층에서 고쳐야 하나" 싶을 때 읽는다.
+전체를 그림으로 먼저 보려면 [서비스 한눈에](overview.md)가 빠르다. 여기서는 요청이 들어와 화면이 그려지고 데이터가 저장되기까지의 큰 그림이다. 코드를 처음 열기 전, 또는 "이건 어느 층에서 고쳐야 하나" 싶을 때 읽는다.
 
 ## 한눈에
 
@@ -36,7 +36,7 @@ flowchart LR
   A["dashboard/layout.tsx"] --> B{{"상태는?"}}
   B -- "확인·준비 중" --> S["LoadingScreen"]
   B -- "guest + live" --> L["/login 으로 이동"]
-  B -- "768px 이하 또는<br/>forceMobile" --> M["MobileApp<br/>URL 로 탭 결정"]
+  B -- "좁은 창 · 가로로 돌린 폰<br/>또는 forceMobile" --> M["MobileApp<br/>URL 로 탭 결정"]
   B -- "넓은 화면" --> PC["AppFrame + Sidebar<br/>+ page.tsx"]
 ```
 
@@ -52,7 +52,7 @@ flowchart LR
    - `useAuth()` 상태가 `unknown` 이면 `LoadingScreen`.
    - `configureDataSource({ mode, userId })` → `retryDataSource()` 로 저장소를 연다. 실패하면 "데이터를 불러오지 못했어요" + 다시 시도.
    - `guest` + `live` 모드면 `authLoginUrl()` 로 `/login?next=…` 이동. `mock` 모드는 비로그인으로 통과한다.
-   - `useMediaQuery("(max-width: 768px)")` 또는 환경설정 `forceMobile` 이면 `MobileApp`, 아니면 `AppFrame` + `Sidebar` + `children`.
+   - `useIsMobileScreen()`(`src/lib/useMediaQuery.ts` 의 `MOBILE_QUERY`) 또는 환경설정 `forceMobile` 이면 `MobileApp`, 아니면 `AppFrame` + `Sidebar` + `children`.
    - 두 경우 모두 `LedgerProvider` 로 감싸고 `key={sourceKey}`(`mode:userId:revision`)를 줘서 계정·모드가 바뀌면 통째로 다시 마운트한다.
    - PC 에서만 `DashboardDialogs`(거래·일정 모달), `SearchOverlay`(⌘K)를 붙인다.
 
@@ -66,7 +66,9 @@ app/
 ├ page.tsx                 랜딩. LandingPage(서버) + LandingRedirect(로그인·mock 이면 /dashboard)
 ├ global-error.tsx         루트 오류 경계
 ├ (auth)/
-│  ├ login/ signup/ forgot/ page.tsx   PC·모바일 인증 화면을 hydration 뒤 고른다
+│  ├ layout.tsx            본문 영역(main)
+│  ├ AuthSkeleton.tsx      JS 를 받기 전 로고와 폼 뼈대
+│  ├ login/ signup/ forgot/ page.tsx(제목) → *Client.tsx(PC·모바일 화면을 hydration 뒤 고른다)
 │  ├ reset-password/       서버에서 getRecoverySession() 확인 → ResetPasswordClient
 │  ├ onboarding/           /dashboard 로 redirect (화면 없음)
 │  └ _actions.ts           Server Action 모음. 현재 import 하는 곳이 없다
@@ -84,9 +86,10 @@ app/
 │  ├ layout.tsx            인증 게이트 + 저장소 초기화 + PC/모바일 분기
 │  ├ error.tsx             화면 오류 경계 (Sentry 보고)
 │  ├ page.tsx              홈 → HomeClient.tsx
-│  ├ txns/ calendar/ memo/ subs/ settings/   page.tsx 가 *Client.tsx 를 다시 내보낸다
+│  ├ txns/ calendar/ memo/ subs/ settings/   page.tsx 가 제목을 정하고 *Client.tsx 를 다시 내보낸다
 │  ├ ledger/               /dashboard/txns 로 redirect
-│  ├ salary/ loan/         계산기 (클라이언트 page)
+│  ├ salary/ loan/         계산기. 위와 같은 구조
+│  ├ DashboardTitle.tsx    모바일 메뉴·테마처럼 쿼리로만 바뀌는 화면의 탭 제목
 │  ├ cash/                 loan 과 같은 LoanCalcPage (옛 경로, 사이드바는 loan 으로 표시)
 │  └ DashboardTweaks.tsx   개발용 Tweaks 패널
 ├ terms/ privacy/          이용약관·개인정보처리방침. 운영자 정보는 src/lib/legal.ts
@@ -115,7 +118,7 @@ app/
 
 ```mermaid
 flowchart TD
-  URL["같은 URL<br/>/dashboard/txns"] --> LAY{{"dashboard/layout.tsx<br/>768px 이하 또는 forceMobile?"}}
+  URL["같은 URL<br/>/dashboard/txns"] --> LAY{{"dashboard/layout.tsx<br/>모바일 화면인가?"}}
   LAY -- "아니오" --> PC["page.tsx → TxnsClient → TxnsPage"]
   LAY -- "예" --> MO["MobileApp → 거래 탭"]
   PC --> MODAL["TxnModal<br/>(useModalStore)"]
@@ -128,6 +131,19 @@ flowchart TD
 **PC 화면 연결**: `app/dashboard/<이름>/page.tsx` → `<이름>Client.tsx`("use client") → `src/screens/<이름>/<이름>Page.tsx`. Client 파일은 `useModalStore().openTxn` 같은 전역 동작을 화면 props 로 넘기는 일만 한다.
 
 **모바일은 라우트를 따로 두지 않는다.** 대시보드 레이아웃이 `children` 대신 `MobileApp` 을 그리고, `useMobileNavigation` → `mobileLocation()`(`src/screens/mobile/navigation.ts`)이 같은 URL 을 탭·스택 화면으로 해석한다. 예: `/dashboard/txns` → 거래 탭, `/dashboard/settings` → 프로필, `/dashboard/settings?tab=appearance` → 테마.
+
+**모바일 판정**은 `MOBILE_QUERY` 하나다. 폭 768px 이하이거나, 가로로 돌린 터치 폰(기기의 짧은 변 500px 이하)이다. 그래서 폰을 돌려도 입력하던 화면이 PC 화면으로 바뀌지 않는다. 대시보드와 인증 화면이 같이 쓰고, 인증 뼈대의 CSS(`app/(auth)/AuthSkeleton.module.css`)에 같은 조건이 한 번 더 있다(`tests/screen-mode.test.ts` 가 대조).
+
+**모바일 뒤로가기**: 시트와 새 메모는 주소가 없어서, 열릴 때 같은 주소의 방문 기록을 하나 넣는다(`src/screens/mobile/overlayHistory.ts`).
+
+```mermaid
+flowchart TD
+  A["뒤로가기"] --> B{{"시트나 새 메모가<br/>열려 있나?"}}
+  B -- "아니오" --> C["이전 화면으로"]
+  B -- "예" --> D{{"저장 중이거나<br/>닫기를 취소했나?"}}
+  D -- "예" --> E["열린 채로 둠"]
+  D -- "아니오" --> F["그 창만 닫힘"]
+```
 
 PC 와 모바일이 함께 쓰는 코드:
 
@@ -167,6 +183,7 @@ flowchart TD
 
 </details>
 
+- DB 의 글자 크기 제한(`0024`)에 걸리면 `src/data/source/save-error.ts` 가 어느 칸이 긴지 담은 `SaveLimitError` 로 바꿔 던진다. **화면은 아직 이 문구를 쓰지 않고** 공통 저장 실패 문구를 보여 준다.
 - 낙관적 갱신은 `useTransactions`·`useEvents`·`useChecklist` 만 켠다(`{ optimistic: true }`). 기존 행 수정·삭제에만 적용된다.
 - 대시보드가 초기 조회를 마친 뒤 화면을 마운트하므로 화면마다 목록 캐시를 따로 만들지 않는다.
 - DataSource 를 거치지 않는 테이블(`profiles`, `ledger_rules`, `category_rules`, `savings_goals`, 결제 테이블 `billing_*`)과 테이블별 매핑은 [DB](database.md#앱이-행을-다루는-방법)에 정리돼 있다. `ledger_rules` 는 `src/data/LedgerProvider.tsx`, `category_rules` 는 `src/data/useCategoryRules.ts`, `savings_goals` 는 `src/data/useSavingsGoals.ts` 가 Supabase 를 직접 부르고, 데모 모드에서는 메모리에 둔다. 이 계열은 DataSource 의 저장소 스냅샷 밖에 있어 `useSyncExternalStore` 구독을 받지 않는다.
@@ -222,6 +239,7 @@ sequenceDiagram
 | `src/lib/auth/errors.ts` | Supabase 오류 → 한국어 문구(`authErrorMessage`) |
 | `app/auth/callback/route.ts` | `code`(PKCE)·`token_hash` 교환 후 `next` 로 이동. 실패하면 `/login` 또는 `/forgot` 에 `?error=` 사유 코드 |
 | `src/lib/auth/recovery.ts`, `src/lib/auth/recovery-actions.ts`, `src/lib/auth/recovery-session.ts` | 비밀번호 재설정. 요청한 브라우저를 서명 쿠키로 확인하고, `/reset-password` 전용 10분짜리 쿠키를 발급한다. 서명 키는 `DAYFLOW_PASSWORD_RECOVERY_SECRET`, 없으면 `SUPABASE_SERVICE_ROLE_KEY` |
+| `src/lib/auth/dark-script.ts` | 인증 화면을 바로 열 때 첫 화면 전에 다크 모드를 붙이는 인라인 스크립트. `app/layout.tsx` 가 넣는다 |
 | `src/lib/auth/mock-session.ts` | Supabase 키가 없을 때 쓰는 모의 로그인(localStorage `dayflow.auth.mock`) |
 
 </details>

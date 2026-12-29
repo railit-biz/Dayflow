@@ -58,7 +58,10 @@ test("모바일 메모 링크로 열고 제목과 본문을 저장할 수 있다
   await expect(title).toHaveValue(seedTitle);
 
   await title.fill(newTitle);
-  await body.fill(newBody);
+  // 편집기는 포커스를 받은 뒤 선택 영역을 맞춘다. 사람처럼 누르고, 전체 선택하고, 쓴다.
+  await body.tap();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type(newBody);
   await memo.getByRole("button", { name: "뒤로", exact: true }).tap();
   await expect(page).toHaveURL(/\/dashboard\/memo$/);
   await page.getByRole("button", { name: /모바일에서 고친 메모/ }).tap();
@@ -113,8 +116,10 @@ test("키보드가 뜬 채 화면만 밀리면 위쪽을 보던 메모가 커서
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   }, { height, offsetTop });
 
-  await body.evaluate((element) => {
+  // 편집기가 포커스 직후 선택 영역을 되돌리므로 포커스가 자리 잡은 다음 커서를 옮긴다.
+  await body.evaluate(async (element) => {
     element.focus({ preventScroll: true });
+    await new Promise((resolve) => setTimeout(resolve, 50));
     window.getSelection()!.selectAllChildren(element.lastElementChild!);
     window.getSelection()!.collapseToEnd();
   });
