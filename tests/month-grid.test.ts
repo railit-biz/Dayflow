@@ -20,7 +20,7 @@ test("앞뒤 달 칸은 이어지는 날짜로 채우고 이번 달과 구분한
   assert.equal(cells.filter((c) => !c.muted).length, 31);
 });
 
-// ---- 오늘 칸 글자 대비 ----
+// ---- 날짜 칸과 일정 조각의 글자 대비 ----
 type Rgb = [number, number, number];
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 const mix = (a: Rgb, b: Rgb, ratio: number) => a.map((v, i) => v * ratio + b[i] * (1 - ratio)) as Rgb;
@@ -36,41 +36,47 @@ const contrast = (a: Rgb, b: Rgb) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-test("오늘 칸과 앞뒤 달의 날짜, '+n개' 는 라이트·다크와 모든 포인트 컬러에서 4.5:1 을 넘는다", () => {
+test("날짜 칸과 칸 안 일정의 글자는 라이트·다크에서 4.5:1 을 넘는다", () => {
   const styles = postcss.parse(readFileSync("src/styles/styles.css", "utf8"));
-  const page = postcss.parse(readFileSync("src/screens/calendar/CalendarPage.module.css", "utf8"));
-  const read = (root: postcss.Root, selector: string, prop: string | RegExp) => {
+  const page = postcss.parse(readFileSync("src/screens/calendar/MonthCard.module.css", "utf8"));
+  const tokens = (selector: string) => {
     const found = new Map<string, string>();
-    root.walkRules((rule) => {
-      if (rule.selector === selector) rule.walkDecls(prop, (d) => { found.set(d.prop, d.value); });
+    styles.walkRules((rule) => {
+      if (rule.selectors.includes(selector)) rule.walkDecls(/^--/, (d) => { found.set(d.prop, d.value); });
     });
     return found;
   };
-  const light = read(styles, ":root", /^--/);
-  const color = (tokens: Map<string, string>, name: string) => rgb(tokens.get(name) ?? "");
-  const ratio = (selector: string) => {
-    const value = read(page, selector, "background").get("background") ?? "";
-    return Number(value.match(/--highlight\) (\d+)%/)?.[1]) / 100;
+  const decl = (root: postcss.Root, selector: string, prop: string) => {
+    let value: string | undefined;
+    root.walkRules((rule) => { if (rule.selector === selector) rule.walkDecls(prop, (d) => { value = d.value; }); });
+    return value;
   };
-  const more = read(page, ".today .bigEventMore", "color").get("color")?.match(/--[\w-]+/)?.[0] ?? "--ink-3";
-  assert.equal(read(page, ".bigCell.muted .bigCellNum", "opacity").size, 0);
-  const mini = postcss.parse(readFileSync("src/screens/home/MiniCalendar.module.css", "utf8"));
-  assert.equal(read(mini, ".calDay.muted", "opacity").size, 0);
-  assert.equal(read(mini, ".calDay.muted", "color").get("color"), "var(--ink-3)");
+  const token = (selector: string, prop: string) => decl(page, selector, prop)?.match(/--[\w-]+/)?.[0] ?? "";
 
-  for (const [theme, tokens, selector] of [
-    ["라이트", light, ".bigCell.today"],
-    ["다크", new Map([...light, ...read(styles, "body.dark", /^--/)]), ":global(body.dark) .bigCell.today"],
-  ] as const) {
-    for (const background of ["--paper", "--surface"]) {
-      assert.ok(contrast(color(tokens, "--ink-3"), color(tokens, background)) >= 4.5, `${theme} ${background}`);
-    }
-    for (const accent of ["#ffe27a", "#ffb38a", "#b9e7c9", "#d4c1f0"]) {
-      const cell = mix(rgb(accent), color(tokens, "--surface"), ratio(selector));
-      for (const text of ["--ink", "--alert", "--income", more]) {
-        const value = contrast(color(tokens, text), cell);
-        assert.ok(value >= 4.5, `${theme} ${accent} ${text} ${value.toFixed(2)}`);
+  // 앞뒤 달 날짜를 투명도로 흐리게 하면 대비가 무너진다.
+  assert.equal(decl(page, ".muted .num", "opacity"), undefined);
+  const mini = postcss.parse(readFileSync("src/screens/home/MiniCalendar.module.css", "utf8"));
+  assert.equal(decl(mini, ".calDay.muted", "opacity"), undefined);
+  assert.equal(decl(mini, ".calDay.muted", "color"), "var(--ink-3)");
+
+  const share = Number(decl(page, ".event", "background")?.match(/--event-color\) (\d+)%/)?.[1]) / 100;
+  assert.ok(share > 0, "일정 조각의 바탕 비율을 읽지 못했어요");
+  const light = tokens(":root");
+  for (const [theme, map] of [["라이트", light], ["다크", new Map([...light, ...tokens("body.dark")])]] as const) {
+    const color = (name: string) => rgb(map.get(name) ?? "");
+    const check = (text: string, back: Rgb, where: string) => {
+      const value = contrast(color(text), back);
+      assert.ok(value >= 4.5, `${theme} ${where} ${text} ${value.toFixed(2)}`);
+    };
+    check(token(".muted .num", "color"), color(token(".cell.muted", "background")), "앞뒤 달");
+    for (const back of ["--surface", token(".cell.selected", "background")]) {
+      for (const text of ["--ink", token(".sun", "color"), token(".sat", "color"), token(".more", "color")]) {
+        check(text, color(back), back);
       }
+    }
+    for (const cat of ["--cat-work", "--cat-me", "--cat-body", "--cat-money", "--cat-etc"]) {
+      const chip = mix(color(cat), color("--surface"), share);
+      for (const text of ["--ink", token(".time", "color")]) check(text, chip, cat);
     }
   }
 });

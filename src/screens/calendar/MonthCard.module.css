@@ -1,0 +1,189 @@
+/* 월 달력 카드. 폭은 사이드바에 따라 달라져서 화면이 아니라 카드 폭으로 나눈다. */
+
+.card {
+  container-type: inline-size;
+}
+.dows,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.dow {
+  padding: var(--space-3) 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+.sun {
+  color: var(--alert);
+}
+.sat {
+  color: var(--income);
+}
+
+/* ── 날짜 칸 ── */
+.grid {
+  grid-auto-rows: minmax(144px, auto);
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cell:nth-child(7n) {
+  border-right: 0;
+}
+.cell.muted {
+  background: var(--paper);
+}
+.cell:hover {
+  outline: 1px solid var(--ink-2);
+  outline-offset: -1px;
+}
+.cell.selected {
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.cell:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+/* 고른 칸은 이미 같은 테두리가 있어 안쪽에 한 줄을 더 그린다. */
+.cell.selected:focus-visible {
+  outline-offset: -5px;
+}
+
+.num {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.muted .num {
+  color: var(--ink-3);
+  font-weight: var(--weight-regular);
+}
+
+/* ── 칸 안의 일정 ── 분류 색을 옅게 섞은 바탕이라 라이트·다크 모두 글자가 읽힌다. */
+.event {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px var(--space-2);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--event-color) 18%, var(--surface));
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+.time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.eventTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.more {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+/* ── 범례 ── */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: 14px var(--space-4);
+}
+.legendTitle {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+.legendList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.legendList > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── 좁은 카드 ── 시각은 오른쪽 날짜 카드에서 본다. */
+@container (max-width: 680px) {
+  .grid {
+    grid-auto-rows: minmax(88px, auto);
+  }
+  .cell {
+    gap: var(--space-1);
+    padding: var(--space-1);
+  }
+  .dow {
+    padding-inline: var(--space-1);
+  }
+  .num {
+    gap: var(--space-1);
+  }
+  .num .todayBadge {
+    padding-inline: var(--space-1);
+  }
+  .event {
+    padding: 2px var(--space-1);
+  }
+  .time {
+    display: none;
+  }
+  .eventTitle {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@container (max-width: 450px) {
+  .num .todayBadge {
+    display: none;
+  }
+  .today .num {
+    text-decoration: underline;
+  }
+}
