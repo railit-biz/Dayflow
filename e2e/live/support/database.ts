@@ -70,9 +70,11 @@ const TABLES: Record<string, Table> = {
     columns: {
       user_id: REQUIRED, customer_key: REQUIRED, billing: null, status: "none", billing_key: null, card_label: null,
       trial_used: false, current_period_end: null, next_charge_at: null, failed_count: 0, pending_order_id: null,
-      plan_off_at: null, created_at: now, updated_at: now,
+      plan_off_at: null, cancel_requested_at: null, created_at: now, updated_at: now,
     },
-    check: (row) => !["trialing", "active", "past_due"].includes(String(row.status)) || row.billing_key !== null,
+    check: (row) =>
+      (!["trialing", "active", "past_due"].includes(String(row.status)) || row.billing_key !== null) &&
+      (row.cancel_requested_at === null || row.pending_order_id !== null),
   },
   billing_payments: {
     key: "order_id", owner: "user_id", serverOnly: true, touch: true,

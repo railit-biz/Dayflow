@@ -9,7 +9,7 @@ test("모바일에서 거래를 기록하고 고친 값과 삭제가 새로고�
   await signIn(page, account, "/dashboard/txns");
   const quick = page.getByRole("dialog", { name: "빠른 기록", exact: true });
   const edit = page.getByRole("dialog", { name: "거래 수정", exact: true });
-  const row = page.getByRole("region", { name: "내역", exact: true }).getByRole("button", { name: /동네 커피/ });
+  const row = page.getByRole("region", { name: "내역", exact: true }).getByRole("button", { name: /동네 커피(?!.*(수정|삭제)$)/ });
 
   await addButton(page, "거래 기록하기").tap();
   await quick.getByLabel("한 줄 기록", { exact: true }).fill("동네 커피 4800");

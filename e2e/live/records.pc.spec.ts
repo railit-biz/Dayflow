@@ -25,7 +25,7 @@ test("PC에서 거래를 기록하고 고친 값과 삭제가 새로고침 뒤�
   await expect(page.getByRole("row", { name: /동네 커피/ })).toHaveCount(1);
 
   await detail.getByRole("button", { name: "삭제", exact: true }).click();
-  await detail.getByRole("group", { name: "삭제 확인", exact: true }).getByRole("button", { name: "삭제", exact: true }).click();
+  await detail.getByRole("group", { name: "동네 커피와 빵 삭제 확인", exact: true }).getByRole("button", { name: "삭제", exact: true }).click();
   await expect(edited).toHaveCount(0);
   expect(await account.rows("transactions")).toEqual([]);
   await page.reload();
@@ -75,7 +75,7 @@ test("PC에서 메모를 쓰면 자동 저장되고 새로고침과 삭제가 �
   await expect.poll(() => account.rows("notes")).toEqual([
     expect.objectContaining({ title: "이사 준비", body: expect.stringContaining("전입 신고와 인터넷 이전") }),
   ]);
-  await expect(page.getByRole("toolbar", { name: "서식", exact: true }).getByRole("status")).toHaveText("저장했어요");
+  await expect(page.getByRole("status").filter({ hasText: "저장했어요" })).toBeVisible();
 
   await page.reload();
   await expect(title).toHaveValue("이사 준비");
@@ -100,7 +100,7 @@ test("PC에서 정기구독을 추가하고 고친 금액과 삭제가 새로고
   await dialog.getByRole("button", { name: "추가하기", exact: true }).click();
   await expect(dialog).toBeHidden();
 
-  const row = page.getByRole("button", { name: "영어 회화 수정", exact: true });
+  const row = page.getByRole("button", { name: /^영어 회화.*수정$/ });
   await expect(row).toContainText("9,900");
   await expect(row).toContainText("매월 15일");
   await row.click();
