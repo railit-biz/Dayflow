@@ -100,6 +100,8 @@ export function failureMessage(code: string): string {
       return "쓸 수 없는 카드예요. 카드 정보를 확인하거나 다른 카드로 시도해 주세요.";
     case "NOT_CONFIGURED":
       return "결제 준비 중이에요. 곧 열릴 예정이에요.";
+    case "REGISTRATION_CLOSED":
+      return "이미 끝난 카드 등록이라 구독은 그대로예요. 카드를 등록하려면 처음부터 다시 시작해 주세요.";
     case "CUSTOMER_MISMATCH":
       return "카드 등록을 시작한 계정과 로그인한 계정이 달라요. 다시 시도해 주세요.";
     default:

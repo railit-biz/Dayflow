@@ -38,6 +38,8 @@ export interface BillingSubscription {
    * 결과를 반영하는 같은 갱신에서 해지까지 하고 비운다.
    */
   cancelRequestedAt: string | null;
+  /** 행이 마지막으로 바뀐 시각. DB 트리거가 갱신할 때마다 새로 적으므로 그사이 달라졌는지 알아보는 값으로만 쓴다. */
+  updatedAt: string;
 }
 
 /** 화면에 보내는 구독 상태. 빌링키와 고객 키는 빼고 보낸다. */
@@ -56,7 +58,7 @@ export interface BillingSummary {
   trialAvailable: boolean;
 }
 
-export type SubscriptionPatch = Partial<Omit<BillingSubscription, "userId" | "customerKey">>;
+export type SubscriptionPatch = Partial<Omit<BillingSubscription, "userId" | "customerKey" | "updatedAt">>;
 
 /** 이 횟수만큼 연달아 청구에 실패하면 만료한다. */
 export const MAX_CHARGE_FAILURES = 3;

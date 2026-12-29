@@ -45,6 +45,8 @@ export interface UpdateGuard {
   nextChargeAt?: string | null;
   planOffAt?: string | null;
   cancelRequestedAt?: string | null;
+  /** 읽은 뒤 어떤 갱신도 없었을 때만 바꾼다. */
+  updatedAt?: string;
 }
 
 /** 청구 기록 한 건. */
@@ -123,12 +125,15 @@ export interface BillingAccount {
 }
 
 export type PrepareResult =
-  | { ok: true; customerKey: string; trial: boolean; amount: number; firstChargeAt: string | null }
+  /** ticket: 등록을 시작한 때의 구독을 가리키는 값. 돌아올 주소에 붙여 두면 그사이 구독이 달라졌는지 알 수 있다. */
+  | { ok: true; customerKey: string; ticket: string; trial: boolean; amount: number; firstChargeAt: string | null }
   | { ok: false; reason: "already_pro" | "already_subscribed" };
 
 export type ConfirmResult =
   | { ok: true; status: BillingStatus }
   | { ok: false; reason: "customer_mismatch" | "already_subscribed" | "pending" }
+  /** 이 주소로 시작한 등록은 이미 끝났거나 그사이 구독이 달라졌다. 구독은 그대로 두었다. */
+  | { ok: false; reason: "registration_closed" }
   | { ok: false; reason: "card_rejected" | "charge_failed"; code: string; message: string }
   | { ok: false; reason: "toss_unavailable" | "store_error" };
 
@@ -191,6 +196,13 @@ const NOT_FOUND_SETTLE_MS = 30 * 60_000;
 
 /** 카드 변경 주소에 넣는 값. 빌링키는 추측할 수 없는 문자열이라 해시에서 되돌릴 수 없다. */
 const cardTicket = (billingKey: string) => createHash("sha256").update(`card-change:${billingKey}`).digest("hex").slice(0, 32);
+
+/**
+ * 가입 주소에 넣는 값. 등록하거나 해지하면 행이 갱신돼 달라진다. 상태만 비교하면 해지 → 재개 → 해지처럼
+ * 같은 상태로 돌아온 경우를 놓친다.
+ */
+const registrationTicket = (sub: BillingSubscription) =>
+  createHash("sha256").update(`register:${sub.customerKey}:${sub.updatedAt}`).digest("hex").slice(0, 32);
 
 export function summarize(sub: BillingSubscription | null): BillingSummary {
   return {
@@ -508,21 +520,31 @@ export function createBillingService(deps: BillingDeps) {
       return {
         ok: true,
         customerKey: sub.customerKey,
+        ticket: registrationTicket(sub),
         trial: plan.patch.status === "trialing",
         amount: chargeAmount(billing),
         firstChargeAt: plan.chargeNow ? null : plan.patch.nextChargeAt ?? null,
       };
     },
 
-    /** 카드 등록창에서 돌아온 뒤. authKey 를 빌링키로 바꾸고 체험·재개·즉시 청구 중 하나를 한다. */
+    /**
+     * 카드 등록창에서 돌아온 뒤. authKey 를 빌링키로 바꾸고 체험·재개·즉시 청구 중 하나를 한다.
+     * 토스는 같은 authKey 에 앞서 발급한 빌링키를 돌려준다. 응답을 잃은 가입을 이어 가는 데 쓰지만, 해지하며 지운
+     * 카드도 다시 받게 되므로 등록을 시작한 뒤 구독이 달라졌으면(ticket) 발급하지 않는다.
+     */
     async confirm(
       account: BillingAccount,
-      input: { authKey: string; customerKey: string; billing: CheckoutBilling },
+      /** ticket 이 null 이면 값을 넣기 전에 만든 옛 주소다. */
+      input: { authKey: string; customerKey: string; billing: CheckoutBilling; ticket: string | null },
     ): Promise<ConfirmResult> {
       const sub = await store.get(account.userId);
       if (!sub || sub.customerKey !== input.customerKey) return { ok: false, reason: "customer_mismatch" };
       if (isRenewing(sub.status)) return { ok: false, reason: "already_subscribed" };
       if (sub.pendingOrderId) return { ok: false, reason: "pending" };
+      // 옛 주소는 등록한 적이 없는 계정만 받는다. 등록한 적이 있으면 해지한 뒤 다시 열린 주소일 수 있다.
+      const fresh = input.ticket === null ? sub.status === "none" : input.ticket === registrationTicket(sub);
+      // 구독 중이 아닌데 카드가 있으면 재가입이 카드를 저장하고 청구하기 전이다. 같은 등록이면(같은 카드를 돌려받으면) 이어서 한다.
+      if (!fresh && !sub.billingKey) return { ok: false, reason: "registration_closed" };
 
       const issued = await toss.issueBillingKey(input.authKey, input.customerKey, { timeoutMs: CONFIRM_ISSUE_TIMEOUT_MS });
       if (!issued.ok) {
@@ -534,8 +556,12 @@ export function createBillingService(deps: BillingDeps) {
           : { ok: false, reason: "toss_unavailable" };
       }
       const card = { billingKey: issued.data.billingKey, cardLabel: cardLabelOf(issued.data) };
+      if (!fresh && card.billingKey !== sub.billingKey) {
+        await dropKey(card.billingKey);
+        return { ok: false, reason: "registration_closed" };
+      }
       const plan = planRegistration(sub, input.billing, deps.now());
-      const guard: UpdateGuard = { pendingOrderId: null, status: sub.status, billingKey: sub.billingKey };
+      const guard: UpdateGuard = { pendingOrderId: null, status: sub.status, billingKey: sub.billingKey, updatedAt: sub.updatedAt };
 
       const at = deps.now();
       const saved = await saveCard(sub, { ...plan.patch, ...card, cancelRequestedAt: null }, guard);

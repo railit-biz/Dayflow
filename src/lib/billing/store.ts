@@ -35,6 +35,7 @@ export function fromRow(row: Row): BillingSubscription {
     pendingOrderId: row.pending_order_id,
     planOffAt: row.plan_off_at,
     cancelRequestedAt: row.cancel_requested_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -106,6 +107,7 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
         next_charge_at: guard.nextChargeAt,
         plan_off_at: guard.planOffAt,
         cancel_requested_at: guard.cancelRequestedAt,
+        updated_at: guard.updatedAt,
       };
       for (const [column, value] of Object.entries(columns)) {
         if (value === undefined) continue;
