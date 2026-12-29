@@ -56,7 +56,7 @@ test("새 메모 링크를 복사하고 전역 검색에서 해당 메모를 연
   await expect(memoTitle).toHaveValue("이번 분기 회고");
 
   await page.getByRole("button", { name: "새 메모", exact: true }).click();
-  await expect(memoTitle).toHaveValue("제목 없는 메모");
+  await expect(memoTitle).toHaveValue("");
   await memoTitle.fill(title);
   await memoTitle.press("Tab");
   const memoList = page.getByRole("region", { name: "메모 목록" });

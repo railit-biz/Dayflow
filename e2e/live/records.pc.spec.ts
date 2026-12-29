@@ -69,7 +69,7 @@ test("PC에서 메모를 쓰면 자동 저장되고 새로고침과 삭제가 �
 
   // 메모가 없을 때는 머리와 빈 화면에 같은 버튼이 있다.
   await page.getByRole("button", { name: "새 메모", exact: true }).first().click();
-  await expect(title).toHaveValue("제목 없는 메모");
+  await expect(title).toHaveValue("");
   await title.fill("이사 준비");
   await body.fill("전입 신고와 인터넷 이전");
   await expect.poll(() => account.rows("notes")).toEqual([
