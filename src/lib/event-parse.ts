@@ -24,8 +24,10 @@ export type ParsedEvent = {
 
 // 때를 나타내는 말. 제목에 섞여 있어도 오전·오후를 정하는 근거로 쓴다.
 const NIGHT = /(?<![가-힣])(?:오늘|한)?밤에?(?![가-힣])/;
-const EVENING = /저녁|회식|퇴근/;
-const MORNING = /아침|출근|기상/;
+const DINNER = /저녁(?!\s*메뉴)/; // "저녁 메뉴 회의" 는 저녁에 한다는 뜻이 아니다.
+const EVENING = /회식|퇴근/;
+// 이른 새벽 시각도 오전으로 볼 만큼 뚜렷한 말. "기상청"·"아침고요수목원" 같은 이름은 뺀다.
+const WAKING = /아침(?!고요)|기상(?!\s*(?:청|캐스터|예보|특보|이변))/;
 
 type ClockHint = {
   /** 입력 어디든 적힌 "오전"·"오후" */
@@ -40,18 +42,25 @@ type ClockHint = {
  * 1~12시로 적은 시각을 24시간으로 바꾼다.
  * 오전·오후 → 시각 바로 앞의 말 → 제목에 있는 말 순서로 따르고,
  * 근거가 없으면 1~6시는 오후, 7~12시는 적은 그대로 읽는다.
+ * 밤·저녁의 12시와 밤 1~3시는 그날 밤이 지난 다음 날이다.
  */
 function to24Hour(hour: number, { meridiem, before, text }: ClockHint): { hour: number; nextDay?: boolean } {
   if (meridiem === "오전") return { hour: hour % 12 };
   if (meridiem === "오후") return { hour: (hour % 12) + 12 };
-  if (before === "밤" && (hour === 12 || hour <= 3)) return { hour: hour % 12, nextDay: true };
 
   const hint = before ?? text;
   if (/새벽/.test(hint)) return { hour: hour % 12 };
-  const night = NIGHT.test(hint) || EVENING.test(hint);
-  const morning = MORNING.test(hint);
-  if (night && !morning && hour >= 4 && hour < 12) return { hour: hour + 12 };
-  if (morning && !night && hour >= 5) return { hour };
+  const night = NIGHT.test(hint);
+  const dinner = DINNER.test(hint);
+  const late = night || dinner || EVENING.test(hint);
+  const waking = WAKING.test(hint);
+  const morning = waking || /출근/.test(hint);
+  if (late && !morning) {
+    if ((hour === 12 && (night || dinner)) || (hour <= 3 && night)) return { hour: hour % 12, nextDay: true };
+    if (hour >= 4 && hour < 12) return { hour: hour + 12 };
+  }
+  // "3시 출근" 은 오후 근무일 수 있어 1~4시는 기본값을 따른다.
+  if (morning && !late && (waking || hour >= 5)) return { hour };
   return { hour: hour <= 6 ? hour + 12 : hour };
 }
 
@@ -123,7 +132,7 @@ export function parseEvent(input: string, today = new Date()): ParsedEvent {
     // "3시" / "10:30" / "오전 11시 30분" / "저녁 7시 반" — 맨숫자("3명" 등) 오인 방지로 시·분 표기는 필수.
     // "3시간" 은 걸리는 시간이라 시각으로 읽지 않는다.
     const tm = rest.match(
-      /(오전|오후)?\s*(?:(?<![가-힣])(새벽|아침|점심|낮|저녁|밤)\s*)?(\d{1,2})(?::(\d{2})\s*시?|\s*시(?!간))\s*(?:(\d{1,2})\s*분|(반)(?![가-힣]))?/,
+      /(오전|오후)?\s*(?:(?<![가-힣])(새벽|아침|점심|낮|저녁|밤)에?\s*)?(\d{1,2})(?::(\d{2})\s*시?|\s*시(?!간))\s*(?:(\d{1,2})\s*분|(반)(?![가-힣]))?/,
     );
     if (tm) {
       const [token, meridiem, before, hourText, colonMin, minText, half] = tm;
