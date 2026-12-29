@@ -2,6 +2,7 @@
 // 결제 API 호출과 토스 카드 등록창. 등록이 끝나면 토스가 successUrl(/api/billing/confirm)로 이동시킨다.
 import type { CheckoutBilling } from "@/lib/payments/types";
 import type { BillingSummary } from "./cycle";
+import type { PaymentPage } from "./history";
 
 export interface CardRegistration {
   customerKey: string;
@@ -28,6 +29,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<BillingRespons
 }
 
 export const getBilling = () => call<BillingSummary>("/api/billing", { cache: "no-store" });
+
+export const getPayments = (cursor: string | null) =>
+  call<PaymentPage>(`/api/billing/payments${cursor ? `?${new URLSearchParams({ cursor })}` : ""}`, { cache: "no-store" });
 
 export const cancelBilling = () => call<BillingSummary>("/api/billing/cancel", { method: "POST" });
 
