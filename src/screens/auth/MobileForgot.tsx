@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { AUTH_TEXT } from "@/screens/auth/authText";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
 import { AuthField } from "@/screens/auth/AuthField";
+import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui";
 import { PasswordStrength } from "@/screens/auth/PasswordStrength";
 import type { ForgotScreenProps } from "@/screens/auth/PcForgot";
@@ -63,7 +64,7 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
       {step === 0 ? (
         <>
           <div style={{ marginTop: 20 }}>
-            <IconTile glyph="🔑" />
+            <IconTile icon="reset" />
             <StepLabel>{t.fpStep} 1/3</StepLabel>
             <h1 style={titleStyle}>{t.fpTitle}</h1>
             <p style={{ fontSize: 13, color: mute, margin: 0, lineHeight: 1.5 }}>
@@ -111,12 +112,12 @@ function MobileRequest({ lang = "ko", dark = false, onSwitch }: ForgotScreenProp
                 background: YELLOW,
                 display: "grid",
                 placeItems: "center",
-                fontSize: 46,
+                color: "var(--on-highlight)",
                 marginBottom: 24,
                 boxShadow: "0 12px 30px rgba(255,216,77,0.4)",
               }}
             >
-              📬
+              <Icon name="check" size={46} />
             </div>
             <StepLabel>{t.fpStep} 2/3</StepLabel>
             <h1 style={titleStyle}>{t.fpSentTitle}</h1>
@@ -218,7 +219,7 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmai
       {f.phase === "invalid" && (
         <>
           <div style={{ marginTop: 12 }}>
-            <IconTile glyph="⏳" />
+            <IconTile icon="timer" />
             <h1 style={titleStyle}>{t.fpInvalidTitle}</h1>
             <p style={{ fontSize: 13, color: mute, margin: 0, lineHeight: 1.5 }}>
               {t.fpInvalidSub}
@@ -233,7 +234,7 @@ function MobileReset({ lang = "ko", dark = false, onSwitch, onDone, recoveryEmai
       {f.phase === "form" && (
         <>
           <div style={{ marginTop: 12 }}>
-            <IconTile glyph="🔒" inverted />
+            <IconTile icon="edit" inverted />
             <StepLabel>{t.fpStep} 3/3</StepLabel>
             <h1 style={titleStyle}>{t.fpResetTitle}</h1>
             <p style={{ fontSize: 13, color: mute, margin: 0, lineHeight: 1.5 }}>
@@ -377,11 +378,11 @@ function Frame({
 }) {
   const { ink, bg } = palette;
   return (
-    <div
+    <main
       style={{
         minHeight: "100dvh",
         background: bg,
-        padding: "44px 24px 28px",
+        padding: "44px max(24px, env(safe-area-inset-right)) 28px max(24px, env(safe-area-inset-left))",
         display: "flex",
         flexDirection: "column",
         color: ink,
@@ -434,7 +435,7 @@ function Frame({
         <div style={{ width: 34 }} />
       </div>
       {children}
-    </div>
+    </main>
   );
 }
 
@@ -467,7 +468,7 @@ function Progress({ dark, step }: { dark: boolean; step: number }) {
   );
 }
 
-function IconTile({ glyph, inverted }: { glyph: string; inverted?: boolean }) {
+function IconTile({ icon, inverted }: { icon: string; inverted?: boolean }) {
   const { ink } = palette;
   return (
     <div
@@ -477,13 +478,13 @@ function IconTile({ glyph, inverted }: { glyph: string; inverted?: boolean }) {
         height: 64,
         borderRadius: 18,
         background: inverted ? ink : YELLOW,
+        color: inverted ? "var(--on-ink)" : "var(--on-highlight)",
         display: "grid",
         placeItems: "center",
         marginBottom: 22,
-        fontSize: 28,
       }}
     >
-      {glyph}
+      <Icon name={icon} size={28} />
     </div>
   );
 }

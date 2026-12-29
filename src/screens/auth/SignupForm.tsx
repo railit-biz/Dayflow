@@ -9,8 +9,15 @@ import { AgreeCheck } from "@/screens/auth/AgreeCheck";
 import { AgreeText, GoogleConsent, PrivacyNote } from "@/screens/auth/LegalConsent";
 import { SignupSent } from "@/screens/auth/SignupSent";
 import type { AuthScreenProps } from "@/screens/auth/authRoute";
-import { useGoogleSignIn, useSignupForm } from "@/screens/auth/useAuthForms";
+import { useGoogleSignIn, useSignupForm, type SignupField } from "@/screens/auth/useAuthForms";
 import styles from "./SignupForm.module.css";
+
+const FIELD_NAMES: Record<SignupField, string> = {
+  name: "name",
+  email: "email",
+  pwd: "new-password",
+  agree: "agree",
+};
 
 export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dark">) {
   const t = AUTH_TEXT[lang];
@@ -21,6 +28,13 @@ export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dar
   const busy = form.submitting || google.pending;
   const preventCompositionSubmit = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
+  };
+
+  const submit = async (element: HTMLFormElement) => {
+    const missing = await form.submit();
+    if (!missing) return;
+    const field = element.elements.namedItem(FIELD_NAMES[missing]);
+    if (field instanceof HTMLInputElement) field.focus();
   };
 
   if (form.sentTo) {
@@ -51,7 +65,7 @@ export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dar
         aria-busy={busy}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy) void form.submit();
+          if (!busy) void submit(event.currentTarget);
         }}
       >
         <div className={styles.fields}>
@@ -105,10 +119,11 @@ export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dar
 
         <div className={styles.agreement}>
           <AgreeCheck
+            name="agree"
             checked={form.agree}
             onChange={form.setAgree}
             disabled={busy}
-            invalid={form.fieldErrors.agree}
+            error={form.fieldErrors.agree ? t.agreeRequired : null}
             requiredLabel={t.required}
           >
             <AgreeText />

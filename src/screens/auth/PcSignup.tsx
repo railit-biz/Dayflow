@@ -14,7 +14,7 @@ export const PCSignup = ({
   const mute = "var(--ink-2)";
 
   return (
-    <div className={styles.screen}>
+    <main className={styles.screen}>
       <BrandPanel dark={dark} lang={lang} />
       <div className={styles.formPanel}>
         <div
@@ -81,6 +81,6 @@ export const PCSignup = ({
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
