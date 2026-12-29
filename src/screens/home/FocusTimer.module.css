@@ -62,3 +62,27 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* 끝남 안내 — 화면을 내렸거나 모달을 연 상태에서도 보이게 창 아래에 띄운다. 직접 닫을 때까지 둔다. */
+.notice {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(400px, calc(100vw - var(--space-6) * 2));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  color: var(--ink);
+}
+.noticeText {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+}

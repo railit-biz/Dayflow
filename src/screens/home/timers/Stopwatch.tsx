@@ -4,24 +4,41 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Badge, Button, IconButton } from "@/components/ui";
 import { TimerDial } from "./TimerDial";
+import { formatStopwatch, lapRows } from "./clock";
 import styles from "./timers.module.css";
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
+/** 화면을 고치는 간격. 시간은 실제 시각으로 계산하므로 정확도와는 상관없다. */
+const REFRESH_MS = 100;
 
-export function Stopwatch() {
-  const [ms, setMs] = useState(0);
-  const [running, setRunning] = useState(false);
+interface StopwatchProps {
+  /** 패널이 보이는지. 가려져 있으면 다시 그리지 않는다. */
+  visible: boolean;
+}
+
+export function Stopwatch({ visible }: StopwatchProps) {
+  /** 멈추기 전까지 잰 시간 */
+  const [saved, setSaved] = useState(0);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
   const [laps, setLaps] = useState<number[]>([]);
+  const running = startedAt !== null;
+  const elapsedAt = (time: number) =>
+    saved + (startedAt === null ? 0 : Math.max(0, time - startedAt));
 
   useEffect(() => {
-    if (!running) return undefined;
-    const id = setInterval(() => setMs((m) => m + 10), 10);
+    if (!running || !visible) return undefined;
+    const refresh = () => setNow(Date.now());
+    refresh();
+    const id = setInterval(refresh, REFRESH_MS);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, visible]);
 
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  const cs = Math.floor((ms % 1000) / 10);
+  const toggle = () => {
+    const time = Date.now();
+    setSaved(elapsedAt(time));
+    setNow(time);
+    setStartedAt(running ? null : time);
+  };
 
   return (
     <div className={styles.panel}>
@@ -31,29 +48,56 @@ export function Stopwatch() {
       </div>
       <TimerDial
         compact
-        time={`${pad2(m)}:${pad2(s)}.${pad2(cs)}`}
+        time={formatStopwatch(elapsedAt(now))}
         caption={running ? "측정 중" : "정지"}
       />
       <div className={styles.controls}>
-        <Button variant="primary" size="sm" onClick={() => setRunning(!running)}>
+        <Button variant="primary" size="sm" onClick={toggle}>
           <Icon name={running ? "pause" : "play"} size={16} />
           {running ? "정지" : "시작"}
         </Button>
-        <Button size="sm" onClick={() => setLaps([...laps, ms])} disabled={!running}>
+        <Button
+          size="sm"
+          onClick={() => setLaps([...laps, elapsedAt(Date.now())])}
+          disabled={!running}
+        >
           기록
         </Button>
         <IconButton
           size="sm"
           aria-label="스톱워치 초기화"
           onClick={() => {
-            setMs(0);
+            setSaved(0);
             setLaps([]);
-            setRunning(false);
+            setStartedAt(null);
           }}
         >
           <Icon name="reset" size={16} />
         </IconButton>
       </div>
+      {laps.length > 0 && (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 기록이 길어지면 키보드로 스크롤한다.
+        <div className={styles.laps} role="region" aria-label="랩 기록" tabIndex={0}>
+          <table className={styles.lapTable}>
+            <thead>
+              <tr>
+                <th scope="col">랩</th>
+                <th scope="col">구간</th>
+                <th scope="col">누적</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lapRows(laps).map((lap) => (
+                <tr key={lap.no}>
+                  <td>{lap.no}</td>
+                  <td>{formatStopwatch(lap.split)}</td>
+                  <td>{formatStopwatch(lap.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
