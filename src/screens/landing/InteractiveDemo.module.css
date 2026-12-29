@@ -1,0 +1,130 @@
+.demo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-7) 64px;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+  min-width: 0;
+}
+/* 이 구역은 제목 아래에 설명이 더 이어져서 제목 묶음의 아래 여백을 없앤다 */
+.side > :first-child {
+  margin-bottom: 0;
+}
+.subtitle {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.text {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-2);
+}
+
+.stage {
+  display: flex;
+  min-height: 352px;
+}
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.foot {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.panel > .foot:last-child {
+  margin-top: auto;
+}
+.foot kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
+/* ---- 할 일 ---- */
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.todos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.todo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 52px;
+}
+.todo + .todo {
+  border-top: 1px solid var(--line);
+}
+.todoCheck {
+  flex: 1;
+}
+.done {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+/* ---- 지출 ---- */
+.total {
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---- 메모 ---- */
+.memo {
+  flex: 1;
+}
+.memo > div {
+  flex: 1;
+}
+.memo textarea {
+  min-height: 200px;
+}
+.memoFoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 900px) {
+  .demo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+@media (max-width: 640px) {
+  .stage.stage {
+    min-height: 300px;
+    padding: var(--space-4);
+  }
+  .side .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .side .tabs > button {
+    min-height: 44px;
+  }
+}
