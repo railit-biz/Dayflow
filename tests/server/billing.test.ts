@@ -3,7 +3,7 @@ import test from "node:test";
 import type { PlanTier } from "@/data/plan/types";
 import { isEntitled, isRenewing, type BillingSubscription, type SubscriptionPatch } from "@/lib/billing/cycle";
 import { createBillingService, type BillingStore, type UpdateGuard } from "@/lib/billing/service";
-import { createTossClient, type TossChargeRequest, type TossClient, type TossResult } from "@/lib/billing/toss";
+import { cardLabelOf, createTossClient, type TossChargeRequest, type TossClient, type TossResult } from "@/lib/billing/toss";
 
 const DAY = 86_400_000;
 const start = new Date("2026-12-23T03:00:00Z");
@@ -83,14 +83,14 @@ function fakeToss() {
   const charges: TossChargeRequest[] = [];
   const deleted: string[] = [];
   const replies: Array<(req: TossChargeRequest) => ChargeReply> = [];
-  let issue: TossResult<{ billingKey: string; customerKey: string; card: { number: string }; cardCompany: string }> | null = null;
+  let issue: TossResult<{ billingKey: string; customerKey: string; card: { number: string; issuerCode: string; cardType: string } }> | null = null;
   const done = (req: TossChargeRequest): ChargeReply => ({
     ok: true,
     data: { paymentKey: "pay_" + req.orderId, orderId: req.orderId, status: "DONE", totalAmount: req.amount, approvedAt: "2026-12-26T12:00:00+09:00" },
   });
   const toss: TossClient = {
     async issueBillingKey(_authKey: string, customerKey: string) {
-      return issue ?? { ok: true, data: { billingKey: "billing-key", customerKey, card: { number: "43301234****123*" }, cardCompany: "현대" } };
+      return issue ?? { ok: true, data: { billingKey: "billing-key", customerKey, card: { number: "43301234****123*", issuerCode: "61", cardType: "신용" } } };
     },
     async chargeBillingKey(req) {
       charges.push(req);
@@ -159,7 +159,7 @@ test("카드를 등록하면 3일 체험으로 Pro 를 열고 청구하지 않�
   });
   const row = env.rows.get("user-1")!;
   assert.equal(row.billingKey, "billing-key");
-  assert.equal(row.cardLabel, "현대 43301234****123*");
+  assert.equal(row.cardLabel, "현대 신용카드 (끝번호 123*)");
   assert.equal(env.charges.length, 0);
   assert.deepEqual(env.plans, [["user-1", "pro"]]);
   // 구독 중에는 다시 등록할 수 없다.
@@ -466,4 +466,12 @@ test("상태 조회는 다른 경로로 받은 Pro 를 내리지 않고, 청구�
   const stuck = { ...row, status: "active" as const, billingKey: "k", currentPeriodEnd: new Date(env.at().getTime() - 5 * DAY).toISOString() };
   assert.equal(isEntitled(stuck, env.at()), false);
   assert.equal(isEntitled({ ...stuck, currentPeriodEnd: new Date(env.at().getTime() - 2 * DAY).toISOString() }, env.at()), true);
+});
+
+test("카드 표시는 카드사·종류·끝번호만 담고, 모르는 코드여도 끝번호를 보여 준다", () => {
+  const label = (card: Parameters<typeof cardLabelOf>[0]["card"]) => cardLabelOf({ billingKey: "k", customerKey: "c", card });
+  assert.equal(label({ issuerCode: "15", cardType: "체크", number: "53651089****534*" }), "카카오뱅크 체크카드 (끝번호 534*)");
+  assert.equal(label({ issuerCode: "ZZ", number: "53651089****534*" }), "카드 (끝번호 534*)");
+  assert.equal(label({ issuerCode: "41" }), "신한 카드");
+  assert.equal(label(null), null);
 });

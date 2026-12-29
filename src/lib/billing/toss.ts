@@ -21,8 +21,7 @@ export type TossResult<T> = { ok: true; data: T } | TossFailure;
 export interface TossBillingAuth {
   billingKey: string;
   customerKey: string;
-  card?: { number?: string | null } | null;
-  cardCompany?: string | null;
+  card?: { number?: string | null; issuerCode?: string | null; cardType?: string | null } | null;
 }
 
 /** Payment 객체 중 쓰는 값. */
@@ -132,10 +131,24 @@ export function tossClientFromEnv(): TossClient | null {
   return secretKey ? createTossClient({ secretKey }) : null;
 }
 
-/** 등록한 카드를 화면에 보여 줄 문구. 예: "현대 43301234****123*" */
+// 카드 발급사 코드(https://docs.tosspayments.com/codes/org-codes).
+// API 버전 2024-06-01 부터 응답에 카드사 이름(cardCompany)이 없고 코드만 온다.
+const CARD_ISSUERS: Record<string, string> = {
+  "3K": "기업", "46": "광주", "71": "롯데", "30": "산업", "31": "BC", "51": "삼성", "38": "새마을", "41": "신한",
+  "62": "신협", "36": "씨티", "33": "우리", W1: "우리", "37": "우체국", "39": "저축은행", "35": "전북", "42": "제주",
+  "15": "카카오뱅크", "3A": "케이뱅크", "24": "토스뱅크", "21": "하나", "61": "현대", "11": "KB국민", "91": "NH농협", "34": "수협",
+  "6D": "다이너스", "4M": "마스터", "3C": "유니온페이", "7A": "아멕스", "4J": "JCB", "4V": "비자",
+};
+
+/** 등록한 카드를 화면에 보여 줄 문구. 예: "현대 신용카드 (끝번호 123*)" */
 export function cardLabelOf(auth: TossBillingAuth): string | null {
-  const parts = [auth.cardCompany, auth.card?.number].filter((part): part is string => typeof part === "string" && !!part);
-  return parts.length ? parts.join(" ") : null;
+  if (!auth.card) return null;
+  const { issuerCode, cardType, number } = auth.card;
+  const issuer = issuerCode ? CARD_ISSUERS[issuerCode] : undefined;
+  const kind = cardType === "신용" || cardType === "체크" || cardType === "기프트" ? `${cardType}카드` : "카드";
+  const tail = number && number.length > 4 ? `(끝번호 ${number.slice(-4)})` : null;
+  if (!issuer && !tail) return null;
+  return [issuer, kind, tail].filter(Boolean).join(" ");
 }
 
 /**
