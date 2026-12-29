@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { toDomain, toRow } from "@/data/source/mappers/transactions";
-import { parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
+import { catsFor, catsWith, parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
+import { statementCategory } from "@/lib/woori-import";
 
 // node:test는 테스트 파일마다 별도 프로세스를 사용한다.
 process.env.TZ = "Asia/Seoul";
@@ -107,4 +108,27 @@ test("빠른 기록은 날짜를 금액보다 먼저 분리하고 현지 연도�
   for (const word of ["2/29", "13월 1일", "어제 3/2"]) {
     assert.ok(parseQuickTxn(word + " 커피 4500", "out", now).dateError);
   }
+});
+
+test("외식은 낱말로 적었을 때만 분류로 읽고 상호와 '외식비'를 망가뜨리지 않는다", () => {
+  for (const [input, label, cat] of [
+    ["야외식당 30000", "야외식당", "식비"], ["해외식품 9000", "해외식품", "기타"], ["한국외식산업 9000", "한국외식산업", "기타"],
+    ["외식비 42000", "외식비", "외식"], ["팀 외식비 42000", "팀", "외식"], ["외식 피자 42000", "피자", "외식"],
+    ["팀외식비 42000", "팀외식비", "외식"], ["외식(가족) 42000", "외식(가족)", "외식"],
+    ["외식 42000", "외식", "외식"], ["식비 42000", "식비", "식비"], ["장보기 식비 42000", "장보기", "식비"],
+  ]) {
+    const parsed = parseQuickTxn(input, "out", now);
+    assert.deepEqual([parsed.label, parsed.cat], [label, cat], input);
+  }
+  assert.equal(statementCategory("해외식품", "out"), "기타");
+  assert.equal(statementCategory("외식비", "out"), "외식");
+});
+
+test("외식을 고를 수 있고 목록에 없는 분류도 선택지에 남긴다", () => {
+  assert.ok(catsFor("out").includes("외식"));
+  assert.equal(catsFor("in").includes("외식"), false);
+  assert.equal(parseQuickTxn("팀 외식 42000", "out", now).cat, "외식");
+  assert.equal(parseQuickTxn("외식 42000", "out", now).label, "외식");
+  assert.equal(parseQuickTxn("점심 9000", "out", now).cat, "식비");
+  assert.deepEqual(catsWith("in", ["환불", undefined, "월급", " ", "환불"]), [...catsFor("in"), "환불"]);
 });

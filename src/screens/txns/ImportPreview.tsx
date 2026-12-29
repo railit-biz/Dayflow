@@ -1,13 +1,14 @@
 import { useLedgerRules } from "@/data/LedgerProvider";
-import { categoryKey, partyName } from "@/lib/ledger-automation";
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { categoryKey, partyName, withRo } from "@/lib/ledger-automation";
+import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "@/components/Icon";
 import { Amount, Badge, Button, Chip, Segmented, type BadgeTone } from "@/components/ui";
 import { DOW } from "@/lib/date";
 import { formatAmount } from "@/lib/format";
-import { catsFor } from "@/lib/txn-parse";
+import { catsWith } from "@/lib/txn-parse";
 import { applyPrevious, editImportLabel, type ImportRow, type reviewStatement } from "@/lib/transaction-import";
+import type { TxnType } from "@/types";
 import styles from "./TransactionImport.module.css";
 
 type Update = (line: number, change: (row: ImportRow) => ImportRow) => void;
@@ -91,19 +92,23 @@ function RememberCategory({ row, busy }: { row: ImportRow; busy: boolean }) {
       {saved === txn.cat ? <span>자동 분류 · {party} → {saved}</span> :
         <Button size="sm" disabled={busy} onClick={() => void categories.change({
           kind: txn.type, party, category,
-        })}>{party} · 다음부터 {txn.cat}로 분류</Button>}
+        })}>{party} · 다음부터 {withRo(category)} 분류</Button>}
     </div>
   );
 }
 
+// 저장한 규칙이나 이전 기록에서 채운 분류는 기본 목록에 없을 수 있다. 다른 분류로 바꾼 뒤에도 다시 고를 수 있게 둔다.
+const CategoryChoices = createContext<Record<TxnType, readonly string[]>>({ in: catsWith("in", []), out: catsWith("out", []) });
+
 function CategorySelect({ row, update, busy, id }: { row: ImportRow; update: Update; busy: boolean; id?: string }) {
+  const choices = useContext(CategoryChoices);
   const { line, txn } = row;
   return (
     <select id={id} aria-label={`${line}행 분류`} value={txn.cat} disabled={busy}
       onChange={(e) => update(line, (r) => ({
         ...r, categoryPicked: true, ruleApplied: false, suggested: false, txn: { ...r.txn, cat: e.target.value },
       }))}>
-      {catsFor(txn.type).map((cat) => <option key={cat}>{cat}</option>)}
+      {choices[txn.type].map((cat) => <option key={cat}>{cat}</option>)}
     </select>
   );
 }
@@ -290,6 +295,10 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
   const [closed, setClosed] = useState<ReadonlySet<string>>(() =>
     new Set(byMonth(rows.filter((row) => !needsReview(row))).slice(1).map((month) => month.key)));
   const reviewList = useRef<HTMLDivElement>(null);
+  const [choices] = useState(() => {
+    const used = (type: TxnType) => catsWith(type, rows.filter((row) => row.txn.type === type).map((row) => row.txn.cat));
+    return { in: used("in"), out: used("out") };
+  });
   const year = useMemo(() => new Date().getFullYear(), []);
   const update = useCallback<Update>((line, change) =>
     changeRows((row) => row.line === line ? change(row) : row), [changeRows]);
@@ -331,7 +340,7 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
   const foldMonths = months.length > 1;
 
   return (
-    <>
+    <CategoryChoices.Provider value={choices}>
       {errors.length > 0 && (
         <details className={styles.issues}>
           <summary>읽지 못한 {errors.length}행이 있어요</summary>
@@ -464,6 +473,6 @@ export function ImportPreview({ review: { rows, errors }, changeRows, busy }: Pr
           </div>
         </section>
       )}
-    </>
+    </CategoryChoices.Provider>
   );
 }

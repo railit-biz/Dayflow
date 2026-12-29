@@ -20,7 +20,7 @@ export function MonthlyReport({ rows, month }: { rows: readonly Txn[]; month?: s
       <p className={styles.summary}>
         {delta === null ? "지난달 비교 기록이 없어요." : delta === 0 ? `${comparison}과 지출이 같아요.` :
           `${comparison}보다 ${formatAmount(Math.abs(delta))} ${delta > 0 ? "더" : "덜"} 썼어요.`}
-        {increase && <span> 가장 많이 늘어난 분류는 {increase.cat}입니다 (+{formatAmount(increase.amount)}).</span>}
+        {increase && <span> {increase.cat} 분류가 가장 많이 늘었어요 (+{formatAmount(increase.amount)}).</span>}
       </p>
       <dl className={styles.metrics}>
         <div><dt>무지출</dt><dd>{report.noSpend}일</dd></div>
@@ -36,7 +36,7 @@ export function MonthlyReport({ rows, month }: { rows: readonly Txn[]; month?: s
             <p className={styles.note}>카페·쇼핑·여가·외식 중 {comparison}에도 기록이 있는 분류의 증가분을 줄인다고 가정했어요.</p>
             <table>
               <caption>{comparison}과 비교 · 지출 증가액 순</caption>
-              <thead><tr><th>분류</th><th>전월</th><th>당월</th><th>증감</th></tr></thead>
+              <thead><tr><th scope="col">분류</th><th scope="col">전월</th><th scope="col">당월</th><th scope="col">증감</th></tr></thead>
               <tbody>{report.comparison.map((row) => <tr key={row.cat}>
                 <th scope="row">{row.cat}</th><td>{formatAmount(row.previous)}</td>
                 <td>{formatAmount(row.current)}</td>

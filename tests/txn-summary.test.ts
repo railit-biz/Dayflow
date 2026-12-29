@@ -38,7 +38,7 @@ test("분류별 지출은 수입을 제외하고 분류 없는 지출은 기타�
   assert.deepEqual(txns.map((t) => t.id), [1, "2", 3]);
 });
 
-test("분류·결제수단 선택지는 전체 거래를 유지하고 필터는 선택한 달에 적용한다", () => {
+test("분류 선택지는 전체 거래를 유지하고 필터는 선택한 달에 적용한다", () => {
   const current: Txn = { ...txns[0], pay: "카드", memo: "Cafe Receipt" };
   const index = createTransactionIndex([
     current,
@@ -46,13 +46,14 @@ test("분류·결제수단 선택지는 전체 거래를 유지하고 필터는 
     { ...txns[2], note: "CAFE", time: "10:00" },
     { ...current, id: 4, date: "2026-02-01", cat: "교통", pay: "현금" },
   ]);
-  const all = { type: "all", cat: "all", pay: "all", query: "" } as const;
+  const all = { type: "all", cat: "all", query: "" } as const;
   assert.deepEqual(index.categories, ["교통", "식비"]);
-  assert.deepEqual(index.payments, ["카드", "현금"]);
   assert.strictEqual(index.filter("2026-01", all), index.monthRows("2026-01"));
   assert.deepEqual(index.filter("2026-01", { ...all, query: "cafe" }).map((t) => t.id), [3, 1]);
-  assert.deepEqual(index.filter("2026-01", { type: "out", cat: "식비", pay: "카드", query: "cafe" }), [current]);
+  assert.deepEqual(index.filter("2026-01", { type: "out", cat: "식비", query: "cafe" }), [current]);
   assert.deepEqual(index.filter("2026-01", { ...all, type: "in", query: "cafe" }), []);
+  // 저장되지 않아 화면에 보이지 않는 결제수단으로는 찾지 않는다.
+  assert.deepEqual(index.filter("2026-01", { ...all, query: "카드" }), []);
   assert.deepEqual(index.totals("2025-01"), { income: 0, expense: 0 });
   assert.deepEqual(index.spending("2025-01"), { total: 0, rows: [] });
 });
@@ -71,7 +72,7 @@ test("대량 거래에서 반복 검색과 추이는 이전 달 전체를 다시
   };
   const index = createTransactionIndex([...historical, current]);
   assert.equal(historicalReads, historical.length * 2);
-  const filters = { type: "all", cat: "all", pay: "all" } as const;
+  const filters = { type: "all", cat: "all" } as const;
   for (const query of ["c", "ca", "caf", "cafe"]) {
     assert.deepEqual(index.filter("2026-01", { ...filters, query }).map((t) => t.id), [current.id]);
   }
@@ -85,7 +86,7 @@ test("월별 검색은 거래 상대 이름을 분류 필터와 함께 적용한
   const match = { ...txns[0], counterparty: "Sample 상점" };
   const outsideMonth = { ...match, id: 4, date: "2026-02-01" };
   const index = createTransactionIndex([match, txns[1], txns[2], outsideMonth]);
-  const filters = { type: "out", cat: "식비", pay: "all", query: "sample" } as const;
+  const filters = { type: "out", cat: "식비", query: "sample" } as const;
   assert.deepEqual(index.filter("2026-01", filters), [match]);
   assert.deepEqual(index.filter("2026-01", { ...filters, cat: "교통" }), []);
 });

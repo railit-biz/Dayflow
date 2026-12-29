@@ -181,6 +181,21 @@ export function subscriptionColor(
   return "var(--ink-soft)";
 }
 
+/** 분류색 위 머리글자 색. 흰색과 검은색 중 대비가 높은 쪽이라 언제나 4.5:1 을 넘는다. */
+export function subscriptionInk(
+  sub: Pick<Subscription, "color" | "cat">,
+): string {
+  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(subscriptionColor(sub));
+  // 색을 모르는 분류는 --ink-soft 바탕이라 테마를 따라가는 글자색을 쓴다.
+  if (!hex) return "var(--on-ink)";
+  const [r, g, b] = hex.slice(1).map((value) => {
+    const channel = parseInt(value, 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const back = 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  return 1.05 / back > back / 0.05 ? "white" : "black";
+}
+
 /** 폼·필터에서 고르는 구독 카테고리("전체" 제외). */
 export const SUB_CATEGORY_OPTIONS = SUBS_CATEGORIES.filter(
   (c) => c.id !== "all",
@@ -209,11 +224,16 @@ export function formatStarted(sub: Pick<Subscription, "started">): string {
 // ─────────────────────────────────────────────
 // Pure aggregation selectors
 // ─────────────────────────────────────────────
+/** 구독 하나의 월 환산 금액. 연 결제는 12로 나눠 원 단위로 반올림한다. */
+export function monthlyCost(sub: Pick<Subscription, "cycle" | "price">): number {
+  return sub.cycle === "년" ? Math.round(sub.price / 12) : sub.price;
+}
+
+/** 활성 구독의 월 환산 합. PC·모바일·홈의 구독 합계는 모두 이 값을 쓴다. */
 export function monthlyTotal(subs: readonly Subscription[]): number {
   let total = 0;
   for (const s of subs) {
-    if (s.status !== "active") continue;
-    if (s.cycle === "월") total += s.price;
+    if (s.status === "active") total += monthlyCost(s);
   }
   return total;
 }
