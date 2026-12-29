@@ -2,7 +2,7 @@
 import type { PlanTier } from "@/data/plan/types";
 import { isRenewing, type BillingSubscription } from "@/lib/billing/cycle";
 import { createBillingService, type BillingDeps, type BillingStore, type StoredPayment, type UpdateGuard } from "@/lib/billing/service";
-import type { TossCancel, TossClient, TossPayment, TossResult } from "@/lib/billing/toss";
+import type { TossBillingAuth, TossCancel, TossClient, TossPayment, TossResult } from "@/lib/billing/toss";
 
 export const DAY = 86_400_000;
 export const START = new Date("2026-12-23T03:00:00Z");
@@ -29,7 +29,7 @@ function memoryStore() {
       if (!rows.has(userId)) {
         rows.set(userId, {
           userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null,
+          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
         });
       }
       return { ...rows.get(userId)! };
@@ -53,7 +53,7 @@ function memoryStore() {
     },
     async ending(now, limit) {
       return [...rows.values()]
-        .filter((row) => row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now)
+        .filter((row) => row.planOffAt || (row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now))
         .slice(0, limit).map((row) => ({ ...row }));
     },
     async logPayment(entry) {
@@ -116,10 +116,13 @@ function fakeToss(now: () => Date) {
   const remote = new Map<string, TossPayment>();
   const idempotent = new Map<string, TossResult<TossPayment>>();
   const charges: string[] = [];
+  /** 주문마다 실제로 승인된 카드. */
+  const chargedWith = new Map<string, string>();
+  const issues = new Map<string, TossResult<TossBillingAuth>>();
   const cancels: Array<{ amount: number | undefined; reason: string; key: string }> = [];
   const deleted: string[] = [];
   /** 청구·취소의 다음 동작. lost: 처리됐지만 응답을 못 받음. down: 처리되지 않고 응답도 없음. */
-  const next: { charge?: "lost" | "down" | string; cancel?: "lost" | "down" | string; lookup?: "down" } = {};
+  const next: { charge?: "lost" | "down" | string; cancel?: "lost" | "down" | string; lookup?: "down"; issue?: "lost" | TossResult<TossBillingAuth> } = {};
   let seq = 0;
 
   function cancelRemote(orderId: string, amount?: number, reason = "대시보드 취소") {
@@ -138,8 +141,16 @@ function fakeToss(now: () => Date) {
     return found ? { ok: true, data: { ...found } } : rejected(404, "NOT_FOUND_PAYMENT");
   };
   const toss: TossClient = {
-    async issueBillingKey(_authKey, customerKey) {
-      return { ok: true, data: { billingKey: `billing-key-${++seq}`, customerKey, card: null } };
+    async issueBillingKey(authKey, customerKey, options) {
+      const mode = next.issue;
+      delete next.issue;
+      if (mode && mode !== "lost") return mode;
+      // authKey 는 한 번만 쓸 수 있다. 멱등키가 같은 재요청만 처음 응답을 다시 받는다.
+      const known = issues.get(authKey);
+      if (known) return options?.once ? rejected(400, "INVALID_REQUEST") : known;
+      const issued = { ok: true, data: { billingKey: `billing-key-${++seq}`, customerKey, card: { issuerCode: "61", cardType: "신용", number: `43301234****${seq}00*` } } } as const;
+      issues.set(authKey, issued);
+      return mode === "lost" ? lost : issued;
     },
     async chargeBillingKey(req) {
       charges.push(req.orderId);
@@ -149,6 +160,8 @@ function fakeToss(now: () => Date) {
       if (mode && mode !== "lost") return rejected(400, mode);
       // 같은 멱등키면 지금 상태가 아니라 첫 응답을 돌려준다.
       if (!idempotent.has(req.orderId)) {
+        if (deleted.includes(req.billingKey)) return rejected(400, "INVALID_BILL_KEY_REQUEST");
+        chargedWith.set(req.orderId, req.billingKey);
         const payment: TossPayment = {
           paymentKey: `pay_${req.orderId}`, orderId: req.orderId, status: "DONE", totalAmount: req.amount, balanceAmount: req.amount,
           approvedAt: now().toISOString(), cancels: null, receipt: { url: `https://receipt.invalid/${req.orderId}` },
@@ -182,7 +195,7 @@ function fakeToss(now: () => Date) {
       return { ok: true, data: null };
     },
   };
-  return { toss, remote, idempotent, charges, cancels, deleted, next, cancelRemote };
+  return { toss, remote, idempotent, charges, chargedWith, cancels, deleted, next, cancelRemote };
 }
 
 export function setup() {
@@ -190,13 +203,14 @@ export function setup() {
   let orders = 0;
   const memory = memoryStore();
   const fake = fakeToss(() => clock);
-  /** profiles 한 행. plan-sync 처럼 더 늦은 시각의 변경만 받는다. */
+  /** profiles 한 행. plan-sync 처럼 더 늦은 시각의 변경만 받고, 늦게 도착한 옛 변경은 할 일이 없는 것으로 본다. */
   const profile: { tier: PlanTier; at: number; down: boolean } = { tier: "free", at: 0, down: false };
   const deps: BillingDeps = {
     store: memory.store,
     toss: fake.toss,
     async setPlan(_userId, tier, at) {
-      if (profile.down || at.getTime() < profile.at) return false;
+      if (profile.down) return false;
+      if (at.getTime() < profile.at) return true;
       Object.assign(profile, { tier, at: at.getTime() });
       return true;
     },
@@ -220,10 +234,13 @@ export function setup() {
 }
 export type Env = ReturnType<typeof setup>;
 
+let authKeys = 0;
+export const newAuthKey = () => `auth-key-${++authKeys}`;
+
 export async function subscribe(env: Env, billing: "month" | "year" = "month") {
   const prepared = await env.service.prepare({ ...account, tier: env.profile.tier }, billing);
   if (!prepared.ok) throw new Error(prepared.reason);
-  return env.service.confirm({ ...account, tier: env.profile.tier }, { authKey: "auth-key", customerKey: prepared.customerKey, billing });
+  return env.service.confirm({ ...account, tier: env.profile.tier }, { authKey: newAuthKey(), customerKey: prepared.customerKey, billing });
 }
 
 /** 체험이 끝나고 첫 결제(pro_order_0001)까지 마친 상태. */

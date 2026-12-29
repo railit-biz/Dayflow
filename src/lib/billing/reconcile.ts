@@ -7,9 +7,24 @@ import "server-only";
 //   다시 불렀을 때 나머지를 마저 하고, 끝낸 뒤에는 그사이 새로 시작한 구독을 건드리지 않는다.
 import { afterRefund } from "./cycle";
 import type { BillingDeps, RefundEntry, StoredPayment } from "./service";
-import { discardBillingKey, receiptUrlOf, type TossPayment } from "./toss";
+import { discardBillingKey, receiptUrlOf, type TossCallOptions, type TossPayment } from "./toss";
 
 export type RefundDeps = Pick<BillingDeps, "store" | "toss" | "setPlan" | "now">;
+
+/**
+ * 끝난 구독의 Pro 를 끈다. planOffAt 은 구독을 끝내면서 함께 저장한 시각이다.
+ * 실패하면 planOffAt 이 남아 다음 청구 작업이 같은 시각으로 다시 한다. 플랜은 더 늦은 변경이 이기므로
+ * 그사이 재가입했거나 다른 경로로 받은 Pro 는 내리지 않는다.
+ */
+export async function turnOffPro(deps: Pick<BillingDeps, "store" | "setPlan">, userId: string, planOffAt: string): Promise<boolean> {
+  if (!(await deps.setPlan(userId, "free", new Date(planOffAt)).catch(() => false))) {
+    console.error(`[billing] Pro 종료 반영 실패. 다음 청구 작업이 다시 해요 (user=${userId})`);
+    return false;
+  }
+  await deps.store.update(userId, { planOffAt: null }, { planOffAt })
+    .catch(() => console.warn(`[billing] Pro 종료 완료 기록 실패. 다음 청구 작업이 다시 확인해요 (user=${userId})`));
+  return true;
+}
 
 export type MismatchReason =
   /** 토스에 없는 결제. 테스트·라이브 키를 바꿔 쓴 경우가 많다. */
@@ -77,7 +92,7 @@ function readCancels(remote: TossPayment): Pick<Inspection, "refunds" | "cancele
 }
 
 /** 우리 결제와 토스 결제를 읽어 같은 결제인지 확인한다. 아무것도 쓰지 않는다. */
-export async function inspectOrder(deps: RefundDeps, orderId: string): Promise<Inspection | ReconcileFailure> {
+export async function inspectOrder(deps: RefundDeps, orderId: string, options?: TossCallOptions): Promise<Inspection | ReconcileFailure> {
   const { store, toss } = deps;
   let payment = await store.payment(orderId);
   if (!payment) return { kind: "unknown_order" };
@@ -90,7 +105,7 @@ export async function inspectOrder(deps: RefundDeps, orderId: string): Promise<I
     if (!payment) return { kind: "unknown_order" };
   }
 
-  const lookup = await toss.paymentByOrderId(orderId);
+  const lookup = await toss.paymentByOrderId(orderId, options);
   if (!lookup.ok) {
     if (lookup.kind === "unknown") return { kind: "toss_unavailable", reason: lookup.reason };
     return lookup.status === 404 ? { kind: "mismatch", reason: "not_found" } : { kind: "toss_unavailable", reason: lookup.code };
@@ -144,25 +159,27 @@ async function endSubscription(deps: RefundDeps, payment: StoredPayment, refunde
     if (sub.pendingOrderId && !own) return { kind: "charge_in_progress" };
 
     // 앞선 실행이 구독까지 끝냈으면 플랜만 마저 내린다. 그사이 재가입하려고 등록한 카드를 지우지 않는다.
-    if (sub.status !== "expired" || own) {
+    // planOffAt 이 비어 있으면 플랜도 이미 내렸으므로, 그 뒤에 다른 경로로 받은 Pro 를 건드리지 않는다.
+    const ended = sub.status === "expired" && !own;
+    const patch = afterRefund(at);
+    if (!ended) {
       const guard = { pendingOrderId: sub.pendingOrderId, status: sub.status, billingKey: sub.billingKey, nextChargeAt: sub.nextChargeAt };
-      if (!(await store.update(sub.userId, afterRefund(), guard))) continue;
-      await discardBillingKey(deps.toss, sub.billingKey);
+      if (!(await store.update(sub.userId, patch, guard))) continue;
     }
-    if (!(await deps.setPlan(sub.userId, "free", at).catch(() => false))) {
-      console.error(`[billing] 환불 뒤 플랜 반영 실패 (user=${sub.userId}, order=${payment.orderId})`);
-      return { kind: "apply_failed", step: "plan" };
-    }
-    return finish("ended");
+    const planOffAt = ended ? sub.planOffAt : patch.planOffAt;
+    const off = !planOffAt || await turnOffPro(deps, sub.userId, planOffAt);
+    // 카드 삭제는 늦어질 수 있어 플랜을 내린 뒤에 한다.
+    if (!ended) await discardBillingKey(deps.toss, sub.billingKey);
+    return off ? finish("ended") : { kind: "apply_failed", step: "plan" };
   }
   return { kind: "apply_failed", step: "subscription" };
 }
 
 /** 주문 하나의 취소를 반영한다. 몇 번을 불러도 결과가 같고, 예외를 던지지 않는다. */
-export async function reconcileOrder(deps: RefundDeps, orderId: string): Promise<ReconcileResult> {
+export async function reconcileOrder(deps: RefundDeps, orderId: string, options?: TossCallOptions): Promise<ReconcileResult> {
   const { store } = deps;
   try {
-    const seen = await inspectOrder(deps, orderId);
+    const seen = await inspectOrder(deps, orderId, options);
     if (isFailure(seen)) return seen;
     const { payment, remote, refunds } = seen;
     if (!refunds.length) return { kind: "unchanged", refundedAmount: payment.refundedAmount, full: false };

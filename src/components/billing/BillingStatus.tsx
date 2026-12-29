@@ -7,11 +7,11 @@ import styles from "./BillingStatus.module.css";
 
 type BillingStatusProps = Pick<
   PlanCheckout,
-  "summary" | "billingError" | "retryBilling" | "busy" | "notice" | "resume" | "cancel"
+  "summary" | "billingError" | "retryBilling" | "busy" | "notice" | "resume" | "changeCard" | "cancel"
 >;
 
-/** Pro 이용자의 결제 예정일·카드·해지. 설정(PC)과 프로필(모바일)이 함께 쓴다. */
-export function BillingStatus({ summary, billingError, retryBilling, busy, notice, resume, cancel }: BillingStatusProps) {
+/** Pro 이용자의 결제 예정일·카드 변경·해지. 설정(PC)과 프로필(모바일)이 함께 쓴다. */
+export function BillingStatus({ summary, billingError, retryBilling, busy, notice, resume, changeCard, cancel }: BillingStatusProps) {
   const [confirming, setConfirming] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +56,10 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
         </div>
       ) : (
         <div className={styles.actions}>
-          <Button size="sm" onClick={() => { setError(null); setConfirming(true); }}>구독 해지</Button>
+          <Button size="sm" disabled={busy} onClick={() => { setError(null); void changeCard(); }}>
+            {busy ? "카드 등록 화면을 여는 중…" : "카드 변경"}
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => { setError(null); setConfirming(true); }}>구독 해지</Button>
         </div>
       ))}
 

@@ -1,7 +1,7 @@
 // 결제 화면 문구. 상태를 문장으로 바꾸는 계산만 한다(PC·모바일·테스트가 공유).
 import { BILLING_LABEL, TRIAL_DAYS, formatPrice, pricePerPeriodLabel } from "@/lib/payments/pricing";
 import type { CheckoutBilling } from "@/lib/payments/types";
-import type { BillingSummary } from "./cycle";
+import { isRenewing, type BillingSummary } from "./cycle";
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric",
@@ -16,6 +16,7 @@ export interface BillingView {
   tone: "normal" | "alert";
   title: string;
   lines: string[];
+  /** cancel 이면 카드도 바꿀 수 있다. */
   action: "cancel" | "resume" | null;
 }
 
@@ -29,15 +30,17 @@ export function describeBilling(summary: BillingSummary): BillingView | null {
   const plan = billing ? `${BILLING_LABEL[billing]} 구독` : "구독";
 
   if (summary.pending) {
-    return { tone: "normal", title: "결제 결과를 확인하고 있어요", lines: ["하루 안에 자동으로 반영돼요.", ...card], action: null };
+    const locked = isRenewing(status) ? ["이중 결제를 막기 위해 확인이 끝날 때까지 카드 변경과 해지는 할 수 없어요."] : [];
+    return { tone: "normal", title: "결제 결과를 확인하고 있어요", lines: ["하루 안에 자동으로 반영돼요.", ...locked, ...card], action: null };
   }
   if (status === "trialing") return { tone: "normal", title: `${plan} · 무료 체험 중`, lines: [...next, ...card], action: "cancel" };
   if (status === "active") return { tone: "normal", title: plan, lines: [...next, ...card], action: "cancel" };
   if (status === "past_due") {
+    const retry = nextChargeAt ? [`카드를 바꾸면 바로 결제되지 않고, ${billingDate(nextChargeAt)}에 새 카드로 다시 결제해요.`] : [];
     return {
       tone: "alert",
       title: "결제하지 못했어요",
-      lines: ["카드 한도나 잔액을 확인해 주세요. 하루에 한 번 다시 결제하고, 계속 실패하면 무료 플랜으로 바뀌어요.", ...card],
+      lines: ["카드 한도나 잔액을 확인해 주세요. 하루에 한 번 다시 결제하고, 계속 실패하면 무료 플랜으로 바뀌어요.", ...retry, ...card],
       action: "cancel",
     };
   }
@@ -95,5 +98,30 @@ export function failureMessage(code: string): string {
       return "카드 등록을 시작한 계정과 로그인한 계정이 달라요. 다시 시도해 주세요.";
     default:
       return "카드를 등록하지 못했어요. 잠시 후 다시 시도해 주세요.";
+  }
+}
+
+export const CARD_CHANGED = "결제 카드를 바꿨어요. 다음 결제일부터 새 카드로 결제돼요.";
+
+/** 카드 변경 실패 안내. 사용자가 등록창을 닫았으면 알릴 것이 없어 null. */
+export function cardChangeFailure(code: string): string | null {
+  if (isCardWindowCanceled(code)) return null;
+  switch (code) {
+    case "NOT_SUBSCRIBED":
+      return "구독을 해지했거나 이용이 끝나서 카드를 바꿀 수 없어요.";
+    case "PAYMENT_IN_PROGRESS":
+      return "결제를 처리하고 있어서 지금은 카드를 바꿀 수 없어요. 잠시 후 다시 시도해 주세요.";
+    // 저장 응답을 받지 못해 바뀌었는지 모를 수 있다.
+    case "STORE_ERROR":
+      return "카드를 바꿨는지 확인하지 못했어요. 결제 카드를 확인하고 다시 시도해 주세요.";
+    case "INVALID_CARD_EXPIRATION":
+    case "INVALID_CARD_NUMBER":
+    case "INVALID_STOPPED_CARD":
+    case "INVALID_CARD_LOST_OR_STOLEN":
+    case "CUSTOMER_MISMATCH":
+    case "NOT_CONFIGURED":
+      return `${failureMessage(code)} 기존 카드는 그대로예요.`;
+    default:
+      return "새 카드를 등록하지 못했어요. 기존 카드는 그대로예요. 잠시 후 다시 시도해 주세요.";
   }
 }

@@ -33,6 +33,7 @@ export function fromRow(row: Row): BillingSubscription {
     nextChargeAt: row.next_charge_at,
     failedCount: row.failed_count,
     pendingOrderId: row.pending_order_id,
+    planOffAt: row.plan_off_at,
   };
 }
 
@@ -64,6 +65,7 @@ export function toUpdate(patch: SubscriptionPatch): Update {
   if (patch.nextChargeAt !== undefined) update.next_charge_at = patch.nextChargeAt;
   if (patch.failedCount !== undefined) update.failed_count = patch.failedCount;
   if (patch.pendingOrderId !== undefined) update.pending_order_id = patch.pendingOrderId;
+  if (patch.planOffAt !== undefined) update.plan_off_at = patch.planOffAt;
   return update;
 }
 
@@ -99,6 +101,7 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
         status: guard.status,
         billing_key: guard.billingKey,
         next_charge_at: guard.nextChargeAt,
+        plan_off_at: guard.planOffAt,
       };
       for (const [column, value] of Object.entries(columns)) {
         if (value === undefined) continue;
@@ -124,8 +127,7 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
     async ending(now, limit) {
       const { data, error } = await table()
         .select("*")
-        .eq("status", "canceled")
-        .lte("current_period_end", now.toISOString())
+        .or(`and(status.eq.canceled,current_period_end.lte.${now.toISOString()}),plan_off_at.not.is.null`)
         .limit(limit);
       if (error) throw error;
       return (data ?? []).map(fromRow);
