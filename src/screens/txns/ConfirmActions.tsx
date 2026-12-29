@@ -4,9 +4,10 @@ import styles from "./LedgerTools.module.css";
 
 /**
  * 버튼을 확인 묶음으로 바꿀 때 포커스가 사라지지 않게 한다. 열면 취소 버튼으로(Enter 를 잇따라 눌러
- * 지우는 일을 막는다), 취소하면 처음 누른 버튼으로 옮긴다.
+ * 지우는 일을 막는다), 취소하면 처음 누른 버튼으로 옮긴다. 저장하는 동안 버튼이 비활성화되면서 포커스를
+ * 잃었는데 저장이 실패해 묶음이 남아 있으면 취소 버튼으로 되돌린다.
  */
-export function useConfirmFocus() {
+export function useConfirmFocus(busy = false) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -17,6 +18,10 @@ export function useConfirmFocus() {
     else if (returning.current) trigger.current?.focus();
     returning.current = false;
   }, [open]);
+
+  useEffect(() => {
+    if (open && !busy && document.activeElement === document.body) cancel.current?.focus();
+  }, [open, busy]);
 
   return {
     open, trigger, cancel,
@@ -43,7 +48,7 @@ interface ConfirmActionsProps {
 }
 
 export function ConfirmActions({ name, label, variant, busy, note, onOpen, confirm, children }: ConfirmActionsProps) {
-  const { open, trigger, cancel, ask, dismiss } = useConfirmFocus();
+  const { open, trigger, cancel, ask, dismiss } = useConfirmFocus(busy);
   if (open) {
     return (
       <div role="group" aria-label={`${name} ${label} 확인`} className={styles.actions}>
