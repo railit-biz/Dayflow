@@ -1,0 +1,31 @@
+.group {
+  padding-top: var(--space-2);
+}
+.heading {
+  margin: 0;
+  padding: 0 var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-2);
+}
+.card {
+  overflow: hidden;
+}
+.card .row {
+  padding-block: var(--space-2);
+}
+.icon {
+  display: inline-flex;
+}
+.title {
+  font-weight: var(--weight-semibold);
+}
+/* 좁은 화면에서도 설명과 이메일을 끝까지 보여 준다 */
+.sub {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.danger {
+  color: var(--alert);
+}
