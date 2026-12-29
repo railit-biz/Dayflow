@@ -85,7 +85,9 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
       ? { label: "일정 추가", run: () => sheets.openEvent(undefined, calDate) }
       : stackTop === "subs"
         ? { label: "구독 추가", run: () => sheets.subscription.show(undefined) }
-        : { label: "거래 기록하기", run: () => sheets.addTxn.show("out") };
+        : !stackTop && tab === "memo"
+          ? { label: "메모 추가", run: openNewMemo }
+          : { label: "거래 기록하기", run: () => sheets.addTxn.show("out") };
 
   // 검색 결과 → 그 항목의 편집 시트/화면으로.
   const onSearchPick = (pick: SearchPick) => {
