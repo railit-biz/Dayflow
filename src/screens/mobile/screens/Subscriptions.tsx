@@ -9,12 +9,12 @@ import {
   monthlyTotal,
   subscriptionColor,
   subscriptionInitial,
+  subscriptionInk,
   useSubscriptions,
 } from "@/data/subscriptions";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import type { Subscription } from "@/types";
-import { initialTone } from "./subscriptionTone";
 import styles from "./Subscriptions.module.css";
 
 const UPCOMING_DAYS = 7;
@@ -30,11 +30,10 @@ const catLabel = (id: string) => SUB_CATEGORY_OPTIONS.find((c) => c.id === id)?.
 
 /** 분류 색 + 머리글자 아바타 — PC 구독 페이지와 같은 표현 */
 function SubAvatar({ sub, small }: { sub: Subscription; small?: boolean }) {
-  const color = subscriptionColor(sub);
   return (
     <span
-      className={[styles.avatar, small ? styles.avatarSm : "", styles[initialTone(color)]].join(" ")}
-      style={{ background: color }}
+      className={`${styles.avatar} ${small ? styles.avatarSm : ""}`}
+      style={{ background: subscriptionColor(sub), color: subscriptionInk(sub) }}
       aria-hidden="true"
     >
       {subscriptionInitial(sub)}

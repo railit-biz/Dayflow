@@ -111,17 +111,7 @@
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
-}
-/* 분류색은 다크 모드에서도 같아서 글자색도 테마를 따르지 않는다.
-   --on-highlight 로는 보라·초록 위에서 4.5:1 에 못 미쳐 검정을 쓴다. */
-.onLight {
-  color: black;
-}
-.onDark {
-  color: white;
-}
-.onInk {
-  color: var(--on-ink);
+  /* 바탕은 분류색, 글자색은 subscriptionInk() 가 고른다. */
 }
 .avatarSm {
   width: 32px;
