@@ -50,7 +50,6 @@ flowchart LR
 | [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) | Supabase 연동 수동 점검표 |
 | [docs/schema-alignment.md](../schema-alignment.md) | 도메인 타입 ↔ 컬럼 매핑 |
 | [docs/ts-nocheck-inventory.md](../ts-nocheck-inventory.md) | 타입·린트 우회 코드 목록 |
-| [docs/archive/](../archive/README.md) | 지난 단계의 계획·인계·점검 기록. 현재 상태의 근거로 쓰지 않는다 |
 
 ## 위키를 고칠 때
 

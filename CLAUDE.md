@@ -161,4 +161,3 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 검증 체크리스트.
 - `docs/redesign-2026-12.md` — UI 스펙(토큰·공용 컴포넌트·화면별 규칙·진행 상황).
 - `docs/monetization-plan.md` — 수익화 기획(LemonSqueezy 시절 기준. 토스 자동결제 전환과 함께 고친다).
-- `docs/archive/` 는 지난 단계의 계획·인계·점검 기록이다. 현재 상태의 근거로 쓰지 않는다.

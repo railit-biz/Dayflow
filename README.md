@@ -358,7 +358,6 @@ Vercel 프로젝트마다 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 �
 - [DB](./docs/wiki/database.md) / `docs/schema-alignment.md` — DB 스키마 · 도메인 매핑
 - `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 점검표
 - `docs/monetization-plan.md` — 수익화 기획
-- [`docs/archive/`](./docs/archive/README.md) — 지난 단계의 계획·인계·점검 기록
 
 ### Supabase 가용성 점검
 

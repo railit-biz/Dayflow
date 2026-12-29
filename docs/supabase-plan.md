@@ -358,7 +358,7 @@ LS 대시보드가 어떤 이벤트를 이 웹훅으로 보내는지는 확인 �
 | `src/data/plan/useUserPlan.ts:6` | "UI 미적용" | `settings/sections/Account.tsx`·`mobile/screens/Profile.tsx` 에서 사용 |
 | `src/lib/supabase/admin.ts:10-11` | "웹훅 503 / 체크아웃 501" | service-role 이 없으면 웹훅은 200. 체크아웃은 admin 클라이언트를 쓰지 않음 |
 | `src/lib/supabase/server.ts:2` | "middleware 가 토큰을 갱신" | 현재 `proxy.ts` |
-| `src/lib/supabase/index.ts:9-10` | "Phase 3 에서 lib/supabase/{client,server,middleware}.ts 로 일원화될 예정" | `docs/archive/nextjs-migration-plan.md` 는 Phase 3 을 완료(✅)로 적는다. `lib/supabase/middleware.ts` 는 없고, 일원화는 아직 안 됨(§13.3) |
+| `src/lib/supabase/index.ts:9-10` | "Phase 3 에서 lib/supabase/{client,server,middleware}.ts 로 일원화될 예정" | `nextjs-migration-plan.md`(삭제됨, git 이력 참고)는 Phase 3 을 완료(✅)로 적는다. `lib/supabase/middleware.ts` 는 없고, 일원화는 아직 안 됨(§13.3) |
 | `src/lib/supabase/index.ts:24` | "middleware.ts (createServerClient) 가 같은 cookie 를 읽어" | 현재 `proxy.ts` |
 | `src/lib/supabase/client.ts:2` | "실제 호출부 와이어업은 Phase 3" | Phase 3 완료로 표시됨. 현재 호출부는 `useUserPlan` |
 | `src/data/auth.ts:5` | "VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY 가 채워지면 실 인증" | 정식 env 는 `NEXT_PUBLIC_*`. `VITE_*` 만으로는 브라우저 클라이언트가 만들어지지 않는다(§12-8) |
