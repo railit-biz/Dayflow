@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { visibleTop } from "@/lib/visible-area";
 
 const KEYBOARD_THRESHOLD = 40;
 const FOCUS_MARGIN = 4;
@@ -39,8 +40,9 @@ export function useSheetViewport(
         // Android may already resize the shell. Measure what the visual viewport
         // actually covers to avoid subtracting the keyboard height twice.
         const bounds = shell.getBoundingClientRect();
-        const top = Math.max(0, Math.round(viewport.offsetTop - bounds.top));
-        const bottom = Math.max(0, Math.round(bounds.bottom - viewport.offsetTop - viewport.height));
+        const visible = visibleTop(viewport, window.scrollY);
+        const top = Math.max(0, Math.round(visible - bounds.top));
+        const bottom = Math.max(0, Math.round(bounds.bottom - visible - viewport.height));
         if (top + bottom > KEYBOARD_THRESHOLD) next = { top, bottom };
       }
       setInsets((prev) => prev.top === next.top && prev.bottom === next.bottom ? prev : next);
@@ -54,11 +56,13 @@ export function useSheetViewport(
     body.addEventListener("focusin", scheduleReveal);
     viewport?.addEventListener("resize", update);
     viewport?.addEventListener("scroll", update);
+    window.addEventListener("scroll", update);
     return () => {
       observer.disconnect();
       body.removeEventListener("focusin", scheduleReveal);
       viewport?.removeEventListener("resize", update);
       viewport?.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", update);
       cancelAnimationFrame(frame);
     };
   }, [open, sheetRef]);

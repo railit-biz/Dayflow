@@ -110,6 +110,7 @@ test("키보드가 뜬 채 화면만 밀리면 위쪽을 보던 메모가 커서
     Object.defineProperties(viewport, {
       height: { configurable: true, value: next.height },
       offsetTop: { configurable: true, value: next.offsetTop },
+      pageTop: { configurable: true, get: () => window.scrollY + next.offsetTop },
       scale: { configurable: true, value: 1 },
     });
     viewport.dispatchEvent(new Event("resize"));
