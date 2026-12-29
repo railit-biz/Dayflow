@@ -22,6 +22,39 @@ export type ParsedEvent = {
   repeat: "none" | "매일" | "매주" | "매월";
 };
 
+// 때를 나타내는 말. 제목에 섞여 있어도 오전·오후를 정하는 근거로 쓴다.
+const NIGHT = /(?<![가-힣])(?:오늘|한)?밤에?(?![가-힣])/;
+const EVENING = /저녁|회식|퇴근/;
+const MORNING = /아침|출근|기상/;
+
+type ClockHint = {
+  /** 입력 어디든 적힌 "오전"·"오후" */
+  meridiem?: string;
+  /** 시각 바로 앞에 붙은 말 (예: "저녁 7시"의 저녁) */
+  before?: string;
+  /** 시각과 날짜를 뺀 나머지 글 */
+  text: string;
+};
+
+/**
+ * 1~12시로 적은 시각을 24시간으로 바꾼다.
+ * 오전·오후 → 시각 바로 앞의 말 → 제목에 있는 말 순서로 따르고,
+ * 근거가 없으면 1~6시는 오후, 7~12시는 적은 그대로 읽는다.
+ */
+function to24Hour(hour: number, { meridiem, before, text }: ClockHint): { hour: number; nextDay?: boolean } {
+  if (meridiem === "오전") return { hour: hour % 12 };
+  if (meridiem === "오후") return { hour: (hour % 12) + 12 };
+  if (before === "밤" && (hour === 12 || hour <= 3)) return { hour: hour % 12, nextDay: true };
+
+  const hint = before ?? text;
+  if (/새벽/.test(hint)) return { hour: hour % 12 };
+  const night = NIGHT.test(hint) || EVENING.test(hint);
+  const morning = MORNING.test(hint);
+  if (night && !morning && hour >= 4 && hour < 12) return { hour: hour + 12 };
+  if (morning && !night && hour >= 5) return { hour };
+  return { hour: hour <= 6 ? hour + 12 : hour };
+}
+
 // 파싱한 토큰은 rest 에서 지워가며 남는 텍스트를 제목으로 쓴다.
 export function parseEvent(input: string, today = new Date()): ParsedEvent {
   let rest = input;
@@ -43,7 +76,7 @@ export function parseEvent(input: string, today = new Date()): ParsedEvent {
     rest = rest.replace(rep[0], "");
   }
 
-  // 날짜: 내일/모레 → "5/15" 형식 → "금요일"
+  // 날짜: 내일/모레 → "5/15" 형식 → "다음 주 금요일" → "금요일"
   let error: string | undefined;
   const date = new Date(today);
   const md = rest.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
@@ -59,9 +92,17 @@ export function parseEvent(input: string, today = new Date()): ParsedEvent {
     }
     rest = rest.replace(md[0], "");
   } else {
+    const week = rest.match(/(이번|다음|다다음)\s*주\s*([일월화수목금토])요(?:일)?/);
     // "요" 필수 — 없으면 "월급/입금"의 월·금이 요일로 오인된다.
     const m = rest.match(/([일월화수목금토])요(?:일)?/);
-    if (m) {
+    if (week) {
+      // 한 주는 월요일에 시작한다. "이번 주 일요일" 은 다가오는 일요일이다.
+      const fromMonday = (day: number) => (day + 6) % 7;
+      const target = DOW.indexOf(week[2] as (typeof DOW)[number]);
+      const weeks = ["이번", "다음", "다다음"].indexOf(week[1]);
+      date.setDate(date.getDate() + fromMonday(target) - fromMonday(date.getDay()) + weeks * 7);
+      rest = rest.replace(week[0], "");
+    } else if (m) {
       const target = DOW.indexOf(m[1] as (typeof DOW)[number]);
       let diff = target - date.getDay();
       if (diff <= 0) diff += 7;
@@ -79,19 +120,31 @@ export function parseEvent(input: string, today = new Date()): ParsedEvent {
   let hour = 14,
     min = 0;
   if (!allDay) {
-    // "3시" / "10:30" / "오전 11시 30분" — 맨숫자("3명" 등) 오인 방지로 시·분 표기는 필수
+    // "3시" / "10:30" / "오전 11시 30분" / "저녁 7시 반" — 맨숫자("3명" 등) 오인 방지로 시·분 표기는 필수.
+    // "3시간" 은 걸리는 시간이라 시각으로 읽지 않는다.
     const tm = rest.match(
-      /(오전|오후)?\s*(\d{1,2})(?::(\d{2})\s*시?|\s*시)\s*(?:(\d{1,2})\s*분)?/,
+      /(오전|오후)?\s*(?:(?<![가-힣])(새벽|아침|점심|낮|저녁|밤)\s*)?(\d{1,2})(?::(\d{2})\s*시?|\s*시(?!간))\s*(?:(\d{1,2})\s*분|(반)(?![가-힣]))?/,
     );
     if (tm) {
-      hour = parseInt(tm[2], 10);
-      min = tm[3] ? parseInt(tm[3], 10) : tm[4] ? parseInt(tm[4], 10) : 0;
-      if (hour > 23 || min > 59 || (tm[1] && (hour < 1 || hour > 12))) {
+      const [token, meridiem, before, hourText, colonMin, minText, half] = tm;
+      hour = parseInt(hourText, 10);
+      min = half ? 30 : parseInt(colonMin ?? minText ?? "0", 10);
+      if (hour > 23 || min > 59 || (meridiem && (hour < 1 || hour > 12))) {
         error = "시간을 확인해 주세요. 예) 오후 3시, 15:30";
       }
-      if (tm[1] === "오후" && hour < 12) hour += 12;
-      if (tm[1] === "오전" && hour === 12) hour = 0;
-      rest = rest.replace(tm[0], "");
+      // 끼니 이름은 제목이기도 하므로("저녁 7시 약속") 남기고, 때만 뜻하는 말은 시각과 함께 지운다.
+      const meal = /아침|점심|저녁/.test(before ?? "") ? before : "";
+      rest = rest.replace(token, ` ${meal} `);
+      // "03:00" 처럼 0 을 붙이거나 13시 이상이면 24시간 표기라 그대로 둔다.
+      if (hour >= 1 && hour <= 12 && !hourText.startsWith("0")) {
+        const clock = to24Hour(hour, {
+          meridiem: meridiem ?? rest.match(/오전|오후/)?.[0],
+          before,
+          text: rest,
+        });
+        hour = clock.hour;
+        if (clock.nextDay) date.setDate(date.getDate() + 1);
+      }
     }
   }
 
