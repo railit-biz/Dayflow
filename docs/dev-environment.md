@@ -18,7 +18,7 @@ Dayflow 는 운영과 개발 두 환경을 둔다. 같은 GitHub 저장소에 Ve
 | Supabase 프로젝트 | 기존 운영 프로젝트 | 새 개발 프로젝트 (서울 `ap-northeast-2`) |
 | `VERCEL_ENV` | `production` | `production` (develop 이 이 프로젝트의 Production 브랜치라서 같다) |
 | `NEXT_PUBLIC_APP_ENV` | 비움 → `production` 으로 판정 | `development` (Production·Preview 모두) |
-| 결제 키 (Toss, 결제 브랜치 이후) | 라이브 키 | 테스트 키 |
+| 결제 키 (Toss) | 라이브 키 | 테스트 키 |
 | 검색엔진 | 허용 (`robots.txt`·`sitemap.xml` 기존대로) | 전부 차단, sitemap 비움, `noindex, nofollow` |
 | 탭 제목 | `Dayflow — …` | `[개발] Dayflow — …` |
 | Sentry environment | `production` / Preview 는 `preview` | `development` |
@@ -134,11 +134,17 @@ Vercel 변수는 Production / Preview / Development 범위를 고를 수 있다.
 - `VITE_SUPABASE_*` 는 레거시 대체값이다. 새 프로젝트에는 넣지 않는다.
 - 값을 바꾼 뒤에는 다시 배포한다(`NEXT_PUBLIC_` 값은 빌드 때 고정된다).
 
-> **결제 키는 결제 브랜치와 함께 들어온다.** Toss Payments 의 `NEXT_PUBLIC_TOSS_CLIENT_KEY`·`TOSS_SECRET_KEY` 와 `CRON_SECRET` 은 그 브랜치가 병합될 때 추가한다. 개발 프로젝트에는 테스트 키를, 라이브 키는 운영 프로젝트에만 넣는다. `CRON_SECRET` 은 프로젝트마다 다른 값으로 만든다.
+**토스 자동결제** — 개발 프로젝트에는 테스트 키만 넣는다. 라이브 키는 운영 프로젝트에만 둔다.
+
+| 변수 | 운영 프로젝트 | 개발 프로젝트 | 비고 |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_TOSS_CLIENT_KEY` | `live_ck_…` (계약 후) | `test_ck_…` | API 개별 연동 키 |
+| `TOSS_SECRET_KEY` | `live_sk_…` (계약 후) | `test_sk_…` | 서버 전용. 비우면 `/api/billing/*` 501 |
+| `CRON_SECRET` | 운영 전용 값 | 개발 전용 값 | `openssl rand -hex 32`. 청구 작업 호출 확인용 |
 
 ### 2.7 Cron
 
-- 현재 `vercel.json` 에는 `crons` 가 없다. 결제 브랜치가 추가할 예정이다.
+- `vercel.json` 이 매일 01:00 UTC(한국 10시)에 `/api/cron/billing` 을 부른다. 체험이 끝났거나 결제일이 지난 구독을 청구한다.
 - Vercel Cron Jobs 는 Production 배포에서만 실행된다. 개발 프로젝트는 `develop` 이 Production 브랜치이므로 `vercel.json` 에 적은 cron 이 개발 서버에서도 실행된다. 대상은 개발 Supabase 와 테스트 결제 키다.
 - Preview 배포에서는 cron 이 실행되지 않는다.
 - 요금제에 따른 실행 빈도 제한은 두 프로젝트에 각각 적용된다.
