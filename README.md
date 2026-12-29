@@ -9,7 +9,7 @@
 - **Next.js 16** (App Router, Turbopack 기본) + **React 19** + **TypeScript**
 - **Supabase** (`@supabase/ssr`) — 인증(Google OAuth/PKCE) + DB(RLS)
 - **TanStack Query** (플랜 조회) + **Zustand** (클라 상태/환경설정)
-- **Tailwind CSS v3** (preflight off, 글로벌 CSS 와 점진 공존) + CSS Modules
+- **CSS Modules** + 글로벌 토큰(`src/styles/styles.css`)
 - **TipTap** (메모 에디터), **react-easy-crop / pdf-lib** (이미지 도구)
 - 배포: **Vercel** (`vercel.json`, region `icn1`)
 

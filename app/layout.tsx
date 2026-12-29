@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Gaegu, JetBrains_Mono } from "next/font/google";
-import "./globals.css";
 import "@/styles/styles.css";
 // 페이지·라우트별 CSS 는 각자 page.tsx / *Client.tsx 에서 직접 임포트
 // (Phase 4b 분할 — 글로벌 번들 축소 + 라우트 단위 leak 격리).

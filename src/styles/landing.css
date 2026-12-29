@@ -693,6 +693,7 @@
 .landing-root .hero h1 .hand .underline {
   background: linear-gradient(180deg, transparent 60%, var(--yellow) 60%, var(--yellow) 92%, transparent 92%);
   padding: 0 6px;
+  text-decoration-line: underline;
 }
 .landing-root .hero p.lead {
   font-size: 18px;

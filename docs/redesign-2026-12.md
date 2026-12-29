@@ -254,13 +254,6 @@
 - 모서리: `--radius-sm` 8, `--radius-md` 12, `--radius-lg` 16, `--radius-pill` 999px. 기존 md 14 → 12, lg 22 → 16 으로 값이 바뀌었습니다.
 - 간격: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-5` 20, `--space-6` 24, `--space-7` 32. 카드 안쪽은 --space-6, 카드 사이는 --space-5 입니다.
 
-## Tailwind
-- colors 추가: paper, surface, sunken, ink-2, ink-3, on-ink, highlight, on-highlight, income, alert. 기존 키는 유지했습니다.
-- fontSize 추가: hero, 2xl, xl, lg, md, base, sm, xs (토큰 var + 행간·자간·굵기).
-- borderRadius 추가: sm, md, lg, pill. fontFamily 에 code 추가.
-- `font-mono` 는 기존대로 JetBrains Mono 입니다.
-- 간격은 Tailwind 기본값이 토큰과 같습니다: 1–6 = 4–24, 8 = 32.
-
 ## 바뀐 글로벌 클래스 동작 (이름은 유지)
 - `.card`: 그림자 없음, --radius-lg. `.card-pad` 는 24, `.grid` 간격은 20.
 - `.timer-btn`: 보조 버튼 모양. 36px, --line-strong 테두리, color --ink 명시.

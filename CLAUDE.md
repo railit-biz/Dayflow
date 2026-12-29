@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack snapshot (2026-12-15)
 
-**Next.js 16 (App Router, Turbopack 기본) + React 19 + TypeScript + Supabase (`@supabase/ssr`) + TanStack Query + Zustand + Tailwind v3 (preflight off) + CSS Modules.** 메모 에디터는 TipTap(+tiptap-markdown), tools 페이지는 react-easy-crop / pdf-lib. 결제는 LemonSqueezy(Toss 는 webhook 수신 stub 만). 배포는 같은 저장소에 연결한 Vercel 프로젝트 두 개 (`vercel.json`, region icn1) — `main` 푸시가 운영 배포(`https://www.dayflow.cloud`), `develop` 푸시가 개발 서버 배포(`https://dev.dayflow.cloud`), 그 외 브랜치는 Preview. Supabase 도 운영·개발 프로젝트가 따로다. 설정·흐름은 **`docs/dev-environment.md`**.
+**Next.js 16 (App Router, Turbopack 기본) + React 19 + TypeScript + Supabase (`@supabase/ssr`) + TanStack Query + Zustand + CSS Modules.** 메모 에디터는 TipTap(+tiptap-markdown), tools 페이지는 react-easy-crop / pdf-lib. 결제는 LemonSqueezy(Toss 는 webhook 수신 stub 만). 배포는 같은 저장소에 연결한 Vercel 프로젝트 두 개 (`vercel.json`, region icn1) — `main` 푸시가 운영 배포(`https://www.dayflow.cloud`), `develop` 푸시가 개발 서버 배포(`https://dev.dayflow.cloud`), 그 외 브랜치는 Preview. Supabase 도 운영·개발 프로젝트가 따로다. 설정·흐름은 **`docs/dev-environment.md`**.
 
 UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌트·화면별 규칙은 **`docs/redesign-2026-12.md` 가 단일 스펙**이다.
 

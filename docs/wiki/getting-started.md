@@ -176,7 +176,6 @@ flowchart LR
 | `next.config.ts` | 앱 버전 주입, DSN 이 있을 때만 Sentry 빌드 래핑 |
 | `playwright.config.ts`, `playwright.production.config.ts` | e2e·운영 빌드 스모크 설정 |
 | `vercel.json` | `framework: nextjs`, `regions: ["icn1"]` |
-| `tailwind.config.ts`, `postcss.config.mjs` | 스타일 빌드 설정 |
 | `.env.example` | 환경 변수 목록. 비밀 값은 비어 있다 |
 | `CLAUDE.md` | 작업 규칙 요약. 경로 별칭 `@/*` → `src/*` 는 `tsconfig.json` 에 있다 |
 

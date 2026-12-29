@@ -37,11 +37,10 @@
 
 ## CSS 규칙
 
-글로벌 CSS 는 아래 네 곳뿐이다. 더 늘리지 않는다.
+글로벌 CSS 는 아래 세 곳뿐이다. 더 늘리지 않는다.
 
 | 파일 | 내용 | 불러오는 곳 |
 | --- | --- | --- |
-| `app/globals.css` | `@tailwind components; @tailwind utilities;` 두 줄 | `app/layout.tsx` |
 | `src/styles/styles.css` | 토큰, `body` 기본값, 옛 글로벌 클래스(`.modal*`, `.field`, `.seg`, `.cat-chip`, `.color-chip`, `.section-h`, `.row`, `.muted`, `.tag`) | `app/layout.tsx` |
 | `src/components/Modal.css` | 모달 안 공용 클래스(`.big-input`, `.parsed-preview`, `.quick-tip`, `.nl-example`, `.modal-foot.edit` 등) | `src/components/Modal.tsx` |
 | `src/styles/landing.css` | 랜딩 전용 | `src/screens/landing/LandingPage.tsx` |
@@ -49,7 +48,6 @@
 - **컴포넌트 옆 `*.module.css`** 에 스타일을 둔다. 예: `src/screens/subs/SubFormModal.tsx` + `src/screens/subs/SubFormModal.module.css`. 조건부 클래스는 `src/components/ui/cx.ts` 의 `cx()` 로 합친다.
 - **새 글로벌 클래스를 만들지 않는다.** 위 옛 클래스는 `Modal`·`ModalActions` 처럼 이미 쓰는 곳에서만 쓴다.
 - **새 CSS 에 hex 를 쓰지 않는다.** 토큰을 쓴다. 지금 CSS Module 에 남은 hex 는 `src/screens/tools/ImageTools.module.css` 의 3곳뿐이다.
-- **Tailwind**: `app/globals.css` 에 `@tailwind base` 가 없어서 preflight(리셋)는 나오지 않는다. `tailwind.config.ts` 는 토큰을 `var()` 로 연결해 두었지만 화면 코드에서 유틸리티 클래스는 사실상 쓰지 않는다. 새 화면도 CSS Module 로 쓴다.
 - 다크에서는 `color-scheme: dark` 라 글자색을 정하지 않은 `button`·`input` 은 밝아진다. 밝은 바탕(스티커·형광) 위 컨트롤은 `color` 를 꼭 적는다(스펙 §8.1).
 - CSS Module 클래스 이름을 바꾸거나 지웠으면 `pnpm test` 의 `tests/ui-styles.test.ts` 가 화면 쪽 참조를 잡아낸다.
 

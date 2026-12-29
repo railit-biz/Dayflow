@@ -62,7 +62,7 @@ flowchart LR
 
 ```
 app/
-├ layout.tsx               루트. 글꼴(next/font), globals.css + styles.css, Providers
+├ layout.tsx               루트. 글꼴(next/font), styles.css, Providers
 ├ page.tsx                 랜딩. LandingPage(서버) + LandingRedirect(로그인·mock 이면 /dashboard)
 ├ global-error.tsx         루트 오류 경계
 ├ (auth)/
