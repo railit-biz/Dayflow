@@ -4,6 +4,8 @@ const baseURL = "http://127.0.0.1:3210";
 
 export default defineConfig({
   testDir: "./e2e",
+  // 로그인·결제 흐름은 다른 서버가 필요하다: e2e/live/playwright.config.ts
+  testIgnore: "live/**",
   timeout: 90_000,
   expect: { timeout: 15_000 },
   workers: 1,
