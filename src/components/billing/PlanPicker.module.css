@@ -1,69 +1,112 @@
-.plans {
+.cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
-.planOption {
-  position: relative;
-  display: grid;
-  min-width: 0;
-}
-.planRadio {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-}
-.plan {
+.rows {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+}
+
+.plan {
+  display: grid;
   min-width: 0;
-  min-height: 96px;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
   color: var(--ink);
-  font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.planRadio:checked + .plan {
-  border: 2px solid var(--ink);
-  background: var(--sunken);
+.disabled {
+  cursor: default;
 }
-.planRadio:focus-visible + .plan {
+.radio {
+  grid-area: radio;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: inherit;
+}
+/* 테두리는 라벨 전체에 그린다 */
+.radio:focus-visible {
+  outline: none;
+}
+.plan:has(.radio:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.planRadio:disabled + .plan {
-  cursor: default;
-}
-.planHead {
+.head {
+  grid-area: head;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-base);
   font-weight: var(--weight-semibold);
 }
-.best {
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--highlight);
-  color: var(--on-highlight);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-}
-.planPrice {
-  max-width: 100%;
-  font-size: var(--text-lg);
+.price {
+  grid-area: price;
+  min-width: 0;
   font-weight: var(--weight-bold);
   overflow-wrap: anywhere;
 }
-.planSub {
-  font-size: var(--text-xs);
-  color: var(--ink-3);
+.sub {
+  grid-area: sub;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  word-break: keep-all;
+  color: var(--ink-2);
+}
+
+/* ---- 두 칸 ---- */
+.card {
+  grid-template:
+    "head radio" auto
+    "price price" auto
+    "sub sub" 1fr
+    / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 96px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  /* 고를 때 두께가 바뀌어도 안의 글자가 움직이지 않게 테두리 대신 그림자로 그린다 */
+  box-shadow: inset 0 0 0 1px var(--control-line);
+}
+.card .price {
+  font-size: var(--text-xl);
+  line-height: var(--leading-snug);
+}
+.card .sub {
+  align-self: start;
+}
+.card:has(.radio:checked) {
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+/* ---- 한 줄에 하나 ---- */
+.row {
+  grid-template:
+    "radio head price" auto
+    "radio sub price" auto
+    / auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+.row .price {
+  font-size: var(--text-lg);
+}
+
+@media (forced-colors: active) {
+  .card {
+    border: 1px solid CanvasText;
+  }
+  .card:has(.radio:checked) {
+    border-color: Highlight;
+  }
 }
