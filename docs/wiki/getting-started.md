@@ -68,7 +68,8 @@ pnpm dev                 # http://localhost:3000
 | `DAYFLOW_PASSWORD_RECOVERY_SECRET` | 재설정 메일을 시험할 때 | `SUPABASE_SERVICE_ROLE_KEY` 로 대체. 둘 다 없으면 재설정 불가(`src/lib/auth/recovery.ts`) |
 | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_ENV` | 비워 둔다 | 사이트 주소 `http://localhost:3000`, 앱 환경 `development` |
 | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | 선택 | Sentry 완전 비활성 |
-| `SUPABASE_SERVICE_ROLE_KEY`, `LEMONSQUEEZY_*`, `LEMONSQUEEZY_WEBHOOK_SECRET`, `TOSS_WEBHOOK_SECRET` | 결제를 시험할 때만 | `/api/checkout` 501, webhook 503 |
+| `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` | 결제를 시험할 때만. 토스는 테스트 키(`test_`)만 | `/api/billing/*` 501, 화면은 "결제 준비 중" |
+| `CRON_SECRET`, `TOSS_WEBHOOK_SECRET` | 청구 작업·웹훅을 시험할 때만 | 503 |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | 넣지 않는다 (레거시 대체값) | 영향 없음 |
 
 - `.env.example` 에 없지만 코드가 읽는 값: `NEXT_PUBLIC_SHOW_TWEAKS`(운영 빌드에서도 Tweaks 패널), `NEXT_PUBLIC_DAYFLOW_DEMO`(`dev:demo` 가 넣음), `NEXT_PUBLIC_APP_VERSION`(`next.config.ts` 가 `package.json` 버전으로 넣음).
@@ -111,7 +112,8 @@ pnpm dev                 # http://localhost:3000
 | `pnpm test:e2e` | Playwright. 데모 모드 dev 서버를 3210 포트에 띄워 `e2e/` 실행 |
 | `pnpm test:production` | Playwright. 직전 빌드를 `next start` 로 3211 포트에 띄워 `tests/production/` 실행 |
 | `pnpm verify` | `typecheck && lint && test && build` |
-| `pnpm verify:pricing` | `scripts/verify-pricing.ts`. 표시 가격과 LemonSqueezy 실제 청구 설정을 대조한다. 읽기 전용, 수동 실행 |
+| `pnpm test:db` | 임시 Postgres 에 마이그레이션을 모두 적용하고 `tests/db/` 를 실행. Postgres 서버(`initdb`·`postgres`)와 `psql` 이 필요하다 |
+| `pnpm billing:refund` | 운영자 환불 명령. 기본은 미리 보기다([결제](billing.md#운영자-명령)) |
 
 테스트 명령의 자세한 동작은 [테스트](testing.md)에 있다.
 
@@ -156,12 +158,12 @@ flowchart LR
 
 | 폴더 | 내용 |
 | --- | --- |
-| `app/` | Next.js App Router 라우트. 랜딩, `(auth)/`, `auth/callback/`, `api/`(checkout·webhooks), `dashboard/`, `tools/` |
+| `app/` | Next.js App Router 라우트. 랜딩, `(auth)/`, `auth/callback/`, `api/`(billing·cron·webhooks), `dashboard/`, `tools/`, `terms/`, `privacy/` |
 | `src/` | 화면과 로직. `screens/`(화면), `components/`(공용 UI), `data/`(저장소·도메인 훅), `lib/`(인증·결제·날짜 등 도우미), `hooks/`, `store/`(Zustand), `server/`, `styles/` |
 | `supabase/` | `migrations/`(스키마 변경), `bootstrap/`(빈 프로젝트용 기본 스키마), `checks/`(배포 전 구조 확인 SQL), `functions/delete-account/`(Edge Function) |
-| `tests/` | `node:test` 단위 테스트, `server/`(서버 전용 모듈 테스트), `production/`(운영 빌드 스모크) |
+| `tests/` | `node:test` 단위 테스트, `server/`(서버 전용 모듈 테스트), `db/`(SQL 테스트), `production/`(운영 빌드 스모크) |
 | `e2e/` | Playwright 브라우저 테스트 (데모 모드) |
-| `scripts/` | `verify-pricing.ts` (수동 가격 대조) |
+| `scripts/` | `refund.ts`(운영자 환불), `test-db.sh`(DB 테스트) |
 | `docs/` | 설계·런북·스펙 문서. 이 위키는 `docs/wiki/` |
 | `.github/` | `workflows/verify.yml`(PR 검사), `workflows/supabase-health.yml`(Supabase 가용성 점검) |
 | `.claude/` | Claude Code 서브에이전트 정의(`agents/`) |
@@ -175,13 +177,14 @@ flowchart LR
 | `instrumentation.ts`, `instrumentation-client.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts` | Sentry 초기화 |
 | `next.config.ts` | 앱 버전 주입, DSN 이 있을 때만 Sentry 빌드 래핑 |
 | `playwright.config.ts`, `playwright.production.config.ts` | e2e·운영 빌드 스모크 설정 |
-| `vercel.json` | `framework: nextjs`, `regions: ["icn1"]` |
+| `vercel.json` | `framework: nextjs`, `regions: ["icn1"]`, 매일 청구 작업(`crons`) |
 | `.env.example` | 환경 변수 목록. 비밀 값은 비어 있다 |
 | `CLAUDE.md` | 작업 규칙 요약. 경로 별칭 `@/*` → `src/*` 는 `tsconfig.json` 에 있다 |
 
 ## 관련 문서
 
 - [환경과 배포](environments.md) — 환경 변수 전체, 운영·개발 구분
+- [결제](billing.md) — 구독, 청구, 환불
 - [테스트](testing.md) — 테스트 계층과 작성법
 - [운영 대응](runbook.md) — 로그인·연결·결제 문제 대응
 - [아키텍처](architecture.md), [프론트 규칙](frontend.md), [DB](database.md), [기능별 가이드](features.md)
