@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authErrorMessage } from "@/lib/auth/errors";
 import {
   authCallbackUrl,
+  MIN_PASSWORD_LENGTH,
   safeNextPath,
 } from "@/lib/auth/flow";
 import { sendPasswordRecoveryEmail } from "@/lib/auth/recovery-actions";
@@ -57,10 +58,10 @@ export async function signUpAction(
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const name = String(formData.get("name") ?? "").trim();
-  if (!email.includes("@") || password.length < 6) {
+  if (!email.includes("@") || password.length < MIN_PASSWORD_LENGTH) {
     return {
       ok: false,
-      message: "이메일과 6자 이상 비밀번호를 입력해 주세요.",
+      message: `이메일과 ${MIN_PASSWORD_LENGTH}자 이상 비밀번호를 입력해 주세요.`,
     };
   }
 

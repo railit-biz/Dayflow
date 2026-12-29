@@ -1,4 +1,4 @@
-import type { AuthCallbackError } from "@/lib/auth/flow";
+import { MIN_PASSWORD_LENGTH, type AuthCallbackError } from "@/lib/auth/flow";
 
 // 인증 화면 문구. 실제 라우트는 ko 만 쓰지만 en 도 같은 키를 유지한다
 // (AUTH_TEXT[lang] 이 두 객체의 합집합 타입이라, 한쪽에만 키를 넣으면 타입 오류).
@@ -30,8 +30,8 @@ export const AUTH_TEXT = {
     name: "이름",
     namePlaceholder: "홍길동",
     nameRequired: "이름을 입력해 주세요",
-    pwdPlaceholder: "8자 이상",
-    pwdTooShort: "8자 이상 입력해 주세요",
+    pwdPlaceholder: `${MIN_PASSWORD_LENGTH}자 이상`,
+    pwdTooShort: `${MIN_PASSWORD_LENGTH}자 이상 입력해 주세요`,
     emailInvalid: "이메일 형식을 확인해 주세요",
     required: "필수",
     create: "계정 만들기",
@@ -70,7 +70,7 @@ export const AUTH_TEXT = {
     fpCheckSpam:
       "메일이 안 보이면 스팸함을 확인해주세요. 가입하지 않은 주소라면 메일이 가지 않아요",
     fpResetTitle: "새 비밀번호 만들기",
-    fpResetSub: "8자 이상으로 정해 주세요. 영문·숫자·기호를 섞으면 더 안전해요",
+    fpResetSub: `${MIN_PASSWORD_LENGTH}자 이상으로 정해 주세요. 영문·숫자·기호를 섞으면 더 안전해요`,
     fpNewPwd: "새 비밀번호",
     fpNewPwd2: "비밀번호 확인",
     fpReset: "비밀번호 변경",
@@ -129,8 +129,8 @@ export const AUTH_TEXT = {
     name: "Name",
     namePlaceholder: "Jane Doe",
     nameRequired: "Enter your name",
-    pwdPlaceholder: "8+ characters",
-    pwdTooShort: "Use at least 8 characters",
+    pwdPlaceholder: `${MIN_PASSWORD_LENGTH}+ characters`,
+    pwdTooShort: `Use at least ${MIN_PASSWORD_LENGTH} characters`,
     emailInvalid: "Check your email address",
     required: "required",
     create: "Create account",
@@ -167,7 +167,7 @@ export const AUTH_TEXT = {
     fpCheckSpam:
       "Don't see it? Check your spam folder. Unregistered addresses don't get an email",
     fpResetTitle: "Set a new password",
-    fpResetSub: "At least 8 characters. Mixing letters, numbers and symbols is safer",
+    fpResetSub: `At least ${MIN_PASSWORD_LENGTH} characters. Mixing letters, numbers and symbols is safer`,
     fpNewPwd: "New password",
     fpNewPwd2: "Confirm password",
     fpReset: "Update password",

@@ -24,6 +24,9 @@ const FALLBACK_ERROR = "문제가 생겼어요. 잠시 후 다시 시도해 주�
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
+/** 로그인은 길이를 따지지 않는다. 최소 길이를 올리기 전에 만든 짧은 비밀번호도 쓸 수 있어야 한다. */
+export const canSubmitLogin = (email: string, pwd: string) => isEmail(email) && pwd.length > 0;
+
 function readRememberedEmail() {
   try {
     return typeof window === "undefined" ? "" : (window.localStorage.getItem(REMEMBER_KEY) ?? "");
@@ -132,7 +135,7 @@ export function useLoginForm({ remember: withRemember = false } = {}) {
   const [resending, setResending] = useState(false);
   const unconfirmed = unconfirmedEmail !== null && unconfirmedEmail === email.trim();
 
-  const canSubmit = isEmail(email) && pwd.length > 0 && !submitting && !resending;
+  const canSubmit = canSubmitLogin(email, pwd) && !submitting && !resending;
 
   const submit = async () => {
     if (!canSubmit || submitPending.current || resendPending.current) return;
