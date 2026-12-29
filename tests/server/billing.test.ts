@@ -77,6 +77,10 @@ function memoryStore() {
     async payment() {
       return null;
     },
+    // 유예가 지난 구독은 billing-grace.test.ts 에서 따로 확인한다.
+    async firstAttemptAt() {
+      return null;
+    },
     async recordRefunds() {
       throw new Error("not used");
     },

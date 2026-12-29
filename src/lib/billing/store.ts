@@ -169,6 +169,17 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
       return data ? fromPaymentRow(data) : null;
     },
 
+    async firstAttemptAt(userId, since) {
+      const { data, error } = await admin.from("billing_payments")
+        .select("created_at")
+        .eq("user_id", userId)
+        .gte("created_at", since.toISOString())
+        .order("created_at", { ascending: true })
+        .limit(1);
+      if (error) throw error;
+      return data?.[0]?.created_at ?? null;
+    },
+
     async recordRefunds(orderId, refunds) {
       const { data, error } = await admin.rpc("billing_record_refunds", {
         p_order_id: orderId,

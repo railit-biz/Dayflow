@@ -18,14 +18,17 @@ import {
   afterCancel,
   afterChargeFailure,
   afterChargeSuccess,
+  afterGrace,
   afterPeriodEnd,
   afterReservedFailure,
   afterReservedSuccess,
   chargeAmount,
+  graceEnd,
   isEntitled,
   isRenewing,
   orderName,
   planRegistration,
+  RETRY_DELAY_MS,
   type BillingStatus,
   type BillingSubscription,
   type BillingSummary,
@@ -96,6 +99,8 @@ export interface BillingStore {
   ): Promise<void>;
   email(userId: string): Promise<string | undefined>;
   payment(orderId: string): Promise<StoredPayment | null>;
+  /** since 부터 처음 청구해 본 시각. 없으면 null. */
+  firstAttemptAt(userId: string, since: Date): Promise<string | null>;
   /** 취소를 중복 없이 기록하고 합계를 돌려준다. 승인된 결제가 아니거나 총액을 넘으면 예외. */
   recordRefunds(orderId: string, refunds: RefundEntry[]): Promise<{ refundedAmount: number; refundedAt: string | null; added: number }>;
   markRefundApplied(orderId: string, at: Date): Promise<void>;
@@ -465,6 +470,32 @@ export function createBillingService(deps: BillingDeps) {
     return saved.status === "expired" ? "expired" : "failed";
   }
 
+  /**
+   * 청구해 봤지만 결제되지 않은 구독의 유예가 지났으면 Pro 를 끝낸다. 구독을 만료했으면 true.
+   * - 결과를 모르는 주문이 있으면 주문과 구독은 두고 플랜만 내린다. 나중에 승인되면 그때의 시각으로 다시 켜진다.
+   * - 이 기간의 첫 청구를 오늘 했으면(청구 작업이 며칠 멈췄다가 다시 돈 경우) 한 번 더 청구해 본 뒤에 끝낸다.
+   * planOffAt 은 유예가 끝난 시각으로 고정한다. 매일 다시 내려도 그 뒤에 다른 경로로 받은 Pro 를 덮지 않는다.
+   */
+  async function endGrace(before: BillingSubscription): Promise<boolean> {
+    const now = deps.now();
+    if (!before.currentPeriodEnd || !isRenewing(before.status) || isEntitled(before, now)) return false;
+    // 청구 결과가 방금 반영됐으므로 다시 읽는다.
+    const sub = await store.get(before.userId);
+    if (!sub?.currentPeriodEnd || !isRenewing(sub.status) || isEntitled(sub, now)) return false;
+    // 기록 시각은 DB 시계라 하루 여유를 둔다. 같은 구독의 앞 기간 결제는 한 달 전이라 섞이지 않는다.
+    const first = await store.firstAttemptAt(sub.userId, new Date(Date.parse(sub.currentPeriodEnd) - DAY_MS));
+    if (!first || now.getTime() - Date.parse(first) < RETRY_DELAY_MS) return false;
+
+    const expire = !sub.pendingOrderId;
+    const patch = expire ? afterGrace(sub.currentPeriodEnd) : { planOffAt: graceEnd(sub.currentPeriodEnd) };
+    // 그사이 다른 실행이 새로 청구하거나 결과를 반영했으면 그쪽에 맡긴다.
+    if (!(await store.update(sub.userId, patch, { ...unchanged(sub), pendingOrderId: sub.pendingOrderId }))) return false;
+    if (patch.planOffAt) await turnOffPro(deps, sub.userId, patch.planOffAt);
+    console.warn(`[billing] 유예가 지나 ${expire ? "구독을 만료했어요" : "플랜만 내리고 결과를 계속 확인해요"} (user=${sub.userId})`);
+    if (expire) await dropKey(sub.billingKey);
+    return expire;
+  }
+
   return {
     /** 카드 등록창을 열기 전. 고객 키를 만들고 체험 여부와 첫 청구 시각을 알려 준다. */
     async prepare(account: BillingAccount, billing: CheckoutBilling): Promise<PrepareResult> {
@@ -623,7 +654,7 @@ export function createBillingService(deps: BillingDeps) {
       return summarize(sub);
     },
 
-    /** 하루 한 번. 해지 기간이 끝난 구독을 만료하고, 앞서 내리지 못한 플랜을 내리고, 청구할 구독을 청구한다. */
+    /** 하루 한 번. 해지 기간이 끝난 구독을 만료하고, 앞서 내리지 못한 플랜을 내리고, 청구할 구독을 청구하고, 유예가 지나도록 결제되지 않은 구독을 끝낸다. */
     async runDue({ budgetMs = CRON_BUDGET_MS }: { budgetMs?: number } = {}) {
       const started = Date.now();
       const counts = { paid: 0, failed: 0, expired: 0, unknown: 0, busy: 0, retry: 0, ended: 0, skipped: 0, errors: 0, halted: false };
@@ -662,7 +693,9 @@ export function createBillingService(deps: BillingDeps) {
             counts.retry += 1;
             counts.halted = true;
           } else {
-            counts[result] += 1;
+            // 유예는 청구해 본 다음에 따진다. 키 문제로 멈췄거나 차례가 오지 않은 구독은 끝내지 않는다.
+            const tried = result === "failed" || result === "retry" || result === "unknown";
+            counts[tried && await endGrace(sub) ? "expired" : result] += 1;
           }
         } catch (error) {
           counts.errors += 1;

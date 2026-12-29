@@ -82,6 +82,12 @@ function memoryStore(now: () => Date) {
       const row = payments.get(orderId);
       return row ? { ...row } : null;
     },
+    async firstAttemptAt(userId, since) {
+      hit("firstAttemptAt");
+      return [...payments.values()]
+        .filter((row) => row.userId === userId && Date.parse(row.createdAt) >= since.getTime())
+        .map((row) => row.createdAt).sort()[0] ?? null;
+    },
     async recordRefunds(orderId, entries) {
       hit("recordRefunds");
       const row = payments.get(orderId);
