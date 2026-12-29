@@ -1,27 +1,23 @@
 "use client";
 
-import { HomeWidgets } from "./HomeWidgets";
+import type { ReactNode } from "react";
 import { BillingReminders } from "@/components/BillingReminders";
-import { useToday } from "@/hooks/useToday";
-import { useMemo } from "react";
 import { Topbar } from "@/components/Shell";
-import { useTransactions } from "@/data/transactions";
-import { useSubscriptions } from "@/data/subscriptions";
-import { preferredPayday } from "@/lib/payday";
 import type { SetPreference } from "@/data/preferences";
+import { visibleWidgets, type Widget } from "@/lib/home-widgets";
 import type { EventDraft, Tweaks, Txn } from "@/types";
-import { computeHomeBudget } from "@/lib/home-budget";
-import { monthProgress } from "@/lib/month-progress";
 import { BudgetHero, budgetHeadline } from "./BudgetHero";
-import { Upcoming } from "./Upcoming";
-import { RecentTxns } from "./RecentTxns";
 import { Checklist } from "./Checklist";
-import { DeskBoard } from "./StickyNotes";
-import { MiniCalendar } from "./MiniCalendar";
 import { FocusTimer } from "./FocusTimer";
+import { HomeGrid } from "./HomeGrid";
+import { MiniCalendar } from "./MiniCalendar";
+import { RecentTxns } from "./RecentTxns";
+import { DeskBoard } from "./StickyNotes";
+import { Upcoming } from "./Upcoming";
+import { useHomeData, useProOffer } from "./useHomeData";
+import { useHomeLayout } from "./useHomeLayout";
+import { WidgetEditor } from "./WidgetEditor";
 import styles from "./HomePage.module.css";
-
-// 홈 카드 배치는 docs/redesign-2026-12.md §5.2 참고.
 
 export interface HomePageProps {
   tweaks: Tweaks;
@@ -38,6 +34,7 @@ export interface HomePageProps {
   onOpenCalendar: () => void;
 }
 
+/** PC 홈. 값은 useHomeData, 배치는 useHomeLayout 에서 받아 카드에 나눠 준다. */
 export function HomePage({
   tweaks,
   setTweak,
@@ -48,41 +45,39 @@ export function HomePage({
   onEditEvent,
   onOpenCalendar,
 }: HomePageProps) {
-  const { all: txns } = useTransactions();
-  const { all: subs } = useSubscriptions();
-  const paydaySetting = preferredPayday(tweaks);
-  const today = useToday();
-  const budget = useMemo(
-    () => computeHomeBudget(txns, subs, today, paydaySetting),
-    [txns, subs, today, paydaySetting],
-  );
+  const { today, todayKey, budget, monthPct, upcoming, recent, month } = useHomeData();
+  const { pro, layout, save } = useHomeLayout(false);
+  const offer = useProOffer();
+
+  const cards: Partial<Record<Widget, ReactNode>> = {
+    budget: <BudgetHero budget={budget} monthPct={monthPct} onAdd={onAddTxn} />,
+    upcoming: <Upcoming items={upcoming} today={todayKey} onEditEvent={onEditEvent}
+      reserved={budget.paydayKnown ? budget.reserved : 0} />,
+    board: <DeskBoard />,
+    tasks: <Checklist />,
+    recent: <RecentTxns rows={recent} onEditTxn={onEditTxn} onAdd={onAddTxn} />,
+    calendar: tweaks.showCalendar && <MiniCalendar month={month} onOpen={onOpenCalendar} onEditEvent={onEditEvent} />,
+  };
+  const canShow = (id: Widget) => !!cards[id];
 
   return (
     <>
       <Topbar
+        today={today}
         headline={budgetHeadline(budget)}
         onQuickEntry={onQuickEntry}
         onSearch={onSearch}
         dark={tweaks.dark}
         onToggleDark={() => setTweak("dark", !tweaks.dark)}
         timerSlot={<FocusTimer />}
+        widgetSlot={
+          <WidgetEditor pro={pro} layout={layout} onSave={save} canShow={canShow}
+            calendarOff={!tweaks.showCalendar} offer={offer} />
+        }
       />
-
       <div className={styles.page}>
         <BillingReminders />
-        <HomeWidgets cards={{
-          budget: <BudgetHero budget={budget} monthPct={monthProgress(today)} onAdd={onAddTxn} />,
-          upcoming: <Upcoming
-            nextPayday={budget.paydayKnown ? budget.nextPayday : null}
-            payAmount={budget.lastPayAmount}
-            reserved={budget.reserved}
-            onEditEvent={onEditEvent}
-          />,
-          board: <DeskBoard />,
-          recent: <RecentTxns onEditTxn={onEditTxn} onAdd={onAddTxn} />,
-          tasks: <Checklist />,
-          calendar: tweaks.showCalendar && <MiniCalendar onOpen={onOpenCalendar} onEditEvent={onEditEvent} />,
-        }} />
+        <HomeGrid ids={visibleWidgets(layout, canShow)} cards={cards} />
       </div>
     </>
   );

@@ -1,0 +1,174 @@
+/* 인증 폼의 공통 조각. PC·모바일 틀(PcAuth, MobileAuth)이 바깥 여백과 간격을 정한다. */
+.heading {
+  display: grid;
+  gap: var(--space-2);
+}
+.heading > *,
+.sent > *,
+.waiting,
+.switch {
+  margin: 0;
+}
+.eyebrow {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-xl);
+  line-height: var(--leading-snug);
+}
+/* 화면이 바뀐 것을 알리려고 옮긴 포커스라 테두리를 그리지 않는다 */
+.title[tabindex="-1"] {
+  outline: none;
+}
+.sub {
+  color: var(--ink-2);
+  font-size: var(--text-base);
+  line-height: 1.6;
+}
+
+.google {
+  display: grid;
+  gap: var(--space-3);
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-4);
+  margin: calc(var(--space-3) * -1) 0;
+}
+.remember {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.forgot {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: auto;
+}
+
+/* 알림 영역은 비어 있어도 자리를 지켜야 나중에 채운 글을 읽어 준다. 여백은 글이 있을 때만 준다. */
+.error,
+.notice:not(:empty) {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+.error {
+  color: var(--alert);
+}
+.notice {
+  color: var(--success);
+}
+.actions {
+  display: grid;
+  gap: var(--space-3);
+}
+.waiting {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  text-align: center;
+}
+
+/* 모바일에서는 화면 맨 아래로 내려간다 */
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: var(--space-2);
+  margin-top: auto;
+  color: var(--ink-2);
+  font-size: var(--text-base);
+}
+.switchAction {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.switchAction:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.sentPage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+.sent {
+  display: grid;
+  gap: var(--space-3);
+}
+.sent .title {
+  margin-top: var(--space-2);
+}
+.sent .eyebrow {
+  margin: var(--space-2) 0 calc(var(--space-3) * -1);
+}
+.email {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+.strong {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+}
+.spam {
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.tip {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.tip > svg {
+  flex: none;
+}

@@ -1,145 +1,114 @@
-/* 모바일 구독 관리 — 합계 → 다가오는 결제 → 전체 목록(누르면 수정) */
+/* 모바일 구독 관리 — 합계 → 다가오는 결제 → 전체 목록(screens/subscriptions/*) */
 
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding-bottom: var(--space-4);
+  gap: var(--space-3);
 }
-.hero {
-  padding: var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  background: var(--highlight);
-  color: var(--on-highlight);
+.add {
+  flex-shrink: 0;
 }
-.heroLabel {
+
+/* ── 합계 ── */
+.wrap .total {
+  padding: var(--space-5) var(--space-4) var(--space-4);
+}
+.totalLabel {
   margin: 0;
   font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
+  color: var(--ink-2);
 }
-.heroValue {
+.totalValue {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-}
-.heroSub {
+  gap: 0 var(--space-2);
+  margin: var(--space-1) 0 0;
   font-size: var(--text-sm);
-  opacity: 0.8;
-}
-.cats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin: var(--space-3) 0 0;
-}
-.cats dt {
-  font-size: var(--text-xs);
-  opacity: 0.8;
-}
-.cats dd {
-  margin: 0;
-}
-
-.sectionTitle {
-  margin: 0 0 var(--space-2) var(--space-1);
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-}
-
-.chips {
-  display: flex;
-  gap: var(--space-2);
-  margin: 0 calc(-1 * var(--space-4)) var(--space-3);
-  padding: 0 var(--space-4);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.chips::-webkit-scrollbar {
-  display: none;
-}
-.chips > * {
-  flex-shrink: 0;
-}
-
-.list {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.list > li + li {
-  border-top: 1px solid var(--line);
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 60px;
-  padding: var(--space-2) var(--space-4);
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.row:active {
-  background: var(--sunken);
-}
-/* 글자를 흐리면 읽기 어려워 아이콘만 흐리게 한다. 상태는 '일시정지' 글자로 알린다. */
-.paused {
   color: var(--ink-2);
 }
-.paused .avatar {
-  opacity: 0.55;
+.totalValue .totalAmount {
+  font-size: clamp(var(--text-xl), 9vw, var(--text-2xl));
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  white-space: normal;
+}
+.categories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.categories dt {
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.categories dd {
+  margin: 0;
+}
+.categories dd > * {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
-.avatar {
+/* ── 목록 ── */
+.sectionTitle {
+  margin: 0;
+  padding: var(--space-3) var(--space-1) var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.filters {
+  padding-bottom: var(--space-3);
+}
+.list {
+  overflow: hidden;
+}
+.when {
+  width: 52px;
+}
+.name {
+  font-weight: var(--weight-semibold);
+}
+.rule {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.list .price {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  white-space: normal;
+}
+.initial {
   display: grid;
-  flex-shrink: 0;
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--ink);
   font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-  /* 바탕은 분류색, 글자색은 subscriptionInk() 가 고른다. */
-}
-.avatarSm {
-  width: 32px;
-  height: 32px;
-  font-size: var(--text-xs);
-}
-
-.rowText {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.rowText b {
-  overflow: hidden;
-  font-size: var(--text-base);
   font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
-.rowText small,
-.rowEnd small {
-  font-size: var(--text-sm);
-  color: var(--ink-3);
-}
-.rowEnd {
+.end {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
   align-items: flex-end;
+  gap: 2px;
+}
+/* 글자를 흐리게 하면 읽기 어려워 한 단계 옅은 색만 쓰고, 상태는 배지로 알린다 */
+.list .paused,
+.list .paused .price,
+.list .paused .initial {
+  color: var(--ink-2);
+}
+.list .paused .name,
+.list .paused .price {
+  font-weight: var(--weight-medium);
 }

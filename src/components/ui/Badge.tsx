@@ -8,8 +8,9 @@ import styles from "./Badge.module.css";
 // - highlight: --highlight 바탕 + --on-highlight 글자 ("D-11")
 // - income   : --income 바탕 + --on-ink 글자 ("입금")
 // - alert    : --alert 바탕 + --on-ink 글자 ("초과")
+// - soon     : 투명 바탕 + 안쪽 테두리 + --ink-3 글자 ("준비중")
 
-export type BadgeTone = "neutral" | "highlight" | "income" | "alert";
+export type BadgeTone = "neutral" | "highlight" | "income" | "alert" | "soon";
 
 interface BadgeOwnProps {
   tone?: BadgeTone;

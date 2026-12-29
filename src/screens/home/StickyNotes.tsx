@@ -1,78 +1,48 @@
 "use client";
 
-import { ResizableSticky } from "@/components/ResizableSticky";
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useRef, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
+import { Desk } from "@/components/Paper";
 import { Button, Card } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
+import { STICKY_COLORS } from "@/data/sticky-notes";
 import type { StickyColor, StickyNote } from "@/types";
-import {
-  STICKY_COLORS,
-  useStickyNotes,
-  stickyDateLabel,
-  stickyAuthorLabel,
-} from "@/data/sticky-notes";
-import { getDataSource } from "@/data/source";
-import { DELETE_FAILED } from "@/hooks/useFormAction";
-import { useQueuedPatch } from "@/hooks/useQueuedPatch";
 import { SaveError } from "./BoardPanel";
 import { DailyLogCard } from "./DailyLogCard";
-import { keepFocus, neighborRow } from "./keepFocus";
 import { PinnedInfoCard } from "./PinnedInfoCard";
+import { StickyCard } from "./StickyCard";
+import { useDeskBoard, type StickyDraft } from "./useDeskBoard";
 import styles from "./StickyNotes.module.css";
 
-interface ClassNameProps {
-  /** 바깥 래퍼에 합쳐지는 className (그리드 배치용) */
-  className?: string;
+/** 내 보드 — 스티커 메모 · 오늘의 한 줄 · 자주 쓰는 정보를 한 판에 붙여 둔다. */
+export function DeskBoard() {
+  return <DeskBoardView {...useDeskBoard()} papers={<><DailyLogCard onBoard /><PinnedInfoCard onBoard /></>} />;
 }
 
-// ============================================================
-// 내 보드 — 스티커 메모 · 오늘의 한 줄 · 자주 쓰는 정보를 한 판에 붙여 둔다
-// ============================================================
-export type DeskBoardProps = ClassNameProps;
+export interface DeskBoardViewProps {
+  notes: readonly StickyNote[];
+  quota: { limit: number; canAdd: boolean; message: string };
+  /** 새 스티커에 쓸 색 */
+  color: StickyColor;
+  setColor: (color: StickyColor) => void;
+  creating: boolean;
+  addFailed: boolean;
+  add: () => Promise<void>;
+  patch: (id: StickyNote["id"], change: StickyDraft) => Promise<void>;
+  remove: (id: StickyNote["id"]) => Promise<void>;
+  /** 스티커 아래에 놓는 종이들 */
+  papers?: ReactNode;
+}
 
-export function DeskBoard({ className }: DeskBoardProps) {
-  const { data: notes, upsert, remove, quota } = useStickyNotes();
-  const repository = getDataSource().stickyNotes;
-  const [activeColor, setActiveColor] = useState<StickyColor>("yellow");
-  const adding = useRef(false);
-  const [creating, setCreating] = useState(false);
-  const [addFailed, setAddFailed] = useState(false);
-  const isFull = !quota.canAdd;
+export function DeskBoardView({
+  notes, quota, color, setColor, creating, addFailed, add, patch, remove, papers,
+}: DeskBoardViewProps) {
   const addButton = useRef<HTMLButtonElement>(null);
-
-  const addNote = async () => {
-    if (adding.current || repository.store.getSnapshot().length >= quota.limit) return;
-    adding.current = true;
-    setCreating(true);
-    setAddFailed(false);
-    try {
-      await upsert({
-        color: activeColor,
-        title: "새 메모",
-        text: "",
-        date: new Date().toISOString(),
-        author: "나",
-      });
-    } catch {
-      setAddFailed(true);
-    } finally {
-      adding.current = false;
-      setCreating(false);
-    }
-  };
-
-  const patchNote = async (id: StickyNote["id"], patch: StickyDraft) => {
-    const latest = repository.store.getSnapshot().find((note) => note.id === id);
-    if (!latest) throw new Error("Sticky note is no longer available");
-    await upsert({ ...latest, ...patch });
-  };
-
   return (
     <Card
       as="section"
-      padding="sm"
-      className={cx(styles.deskBoard, className)}
+      padding="none"
+      className={styles.deskBoard}
       heading="내 보드"
       actions={
         <>
@@ -85,18 +55,18 @@ export function DeskBoard({ className }: DeskBoardProps) {
                 key={c.value}
                 type="button"
                 className={cx(styles.swatch, styles[c.value])}
-                aria-pressed={activeColor === c.value}
+                aria-pressed={color === c.value}
                 aria-label={c.label}
                 title={c.label}
-                onClick={() => setActiveColor(c.value)}
+                onClick={() => setColor(c.value)}
               />
             ))}
           </div>
           <Button
             ref={addButton}
             size="sm"
-            onClick={addNote}
-            disabled={creating || isFull}
+            onClick={() => void add()}
+            disabled={creating || !quota.canAdd}
             title={quota.message || undefined}
           >
             <Icon name="plus" size={16} />
@@ -105,154 +75,23 @@ export function DeskBoard({ className }: DeskBoardProps) {
         </>
       }
     >
-      <div className={styles.surface}>
-        {notes.length > quota.limit && <p role="status">{quota.message}</p>}
-        {addFailed && <SaveError onRetry={() => void addNote()} />}
+      <Desk className={styles.surface}>
+        {notes.length > quota.limit && <p className={styles.quota} role="status">{quota.message}</p>}
+        {addFailed && <SaveError onRetry={() => void add()} />}
         {notes.length === 0 ? (
-          <button type="button" className={styles.emptySlot} onClick={addNote} disabled={creating}>
+          <button type="button" className={styles.emptySlot} onClick={() => void add()} disabled={creating}>
             <Icon name="plus" size={16} />
             스티커 메모 붙이기
           </button>
         ) : (
           <ul className={styles.board}>
             {notes.map((n) => (
-              <StickyCard
-                key={n.id}
-                note={n}
-                onRemove={remove}
-                onPatch={patchNote}
-                addButton={addButton}
-              />
+              <StickyCard key={n.id} note={n} onRemove={remove} onPatch={patch} addButton={addButton} />
             ))}
           </ul>
         )}
-        <div className={styles.papers}>
-          <DailyLogCard onBoard />
-          <PinnedInfoCard onBoard />
-        </div>
-      </div>
+        <div className={styles.papers}>{papers}</div>
+      </Desk>
     </Card>
-  );
-}
-
-type StickyDraft = Partial<Pick<StickyNote, "title" | "text">>;
-
-interface StickyCardProps {
-  note: StickyNote;
-  onRemove: (id: StickyNote["id"]) => Promise<void>;
-  onPatch: (id: StickyNote["id"], patch: StickyDraft) => Promise<void>;
-  /** 마지막 스티커를 뗀 뒤 포커스를 받을 버튼 */
-  addButton: RefObject<HTMLButtonElement | null>;
-}
-
-// 입력 중에는 로컬 draft만 갱신하고 blur 시점에 1회 commit. (IME 안전)
-function StickyCard({ note, onRemove, onPatch, addButton }: StickyCardProps) {
-  const [draft, setDraft] = useState<StickyDraft>({});
-  const [deleteFailed, setDeleteFailed] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const deleting = useRef(false);
-  const { save, saving, failed, reason, isWriting } = useQueuedPatch(async (patch: StickyDraft) => {
-    await onPatch(note.id, patch);
-    setDraft((current) => {
-      const next = { ...current };
-      if (patch.title === current.title) delete next.title;
-      if (patch.text === current.text) delete next.text;
-      return next;
-    });
-  });
-  const title = draft.title ?? note.title ?? "";
-  const text = draft.text ?? note.text;
-
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  const deleteNote = async () => {
-    if (isWriting() || deleting.current) return;
-    deleting.current = true;
-    setRemoving(true);
-    setDeleteFailed(false);
-    const card = textRef.current?.closest("li") ?? null;
-    const next = neighborRow(card);
-    const focusNext = keepFocus(card, () => (next?.isConnected ? next : addButton.current));
-    try {
-      await onRemove(note.id);
-      focusNext?.();
-    } catch {
-      setDeleteFailed(true);
-    } finally {
-      deleting.current = false;
-      setRemoving(false);
-    }
-  };
-
-  // 본문 높이를 내용에 맞춘다. 상한(max-height)을 넘으면 CSS 가 스크롤로 바꾼다.
-  useLayoutEffect(() => {
-    const el = textRef.current;
-    if (!el) return;
-    const fitHeight = () => {
-      el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
-    };
-    fitHeight();
-    let width = el.offsetWidth;
-    const observer = new ResizeObserver(() => {
-      const nextWidth = el.offsetWidth;
-      if (width === nextWidth) return;
-      width = nextWidth;
-      fitHeight();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [text]);
-
-  return (
-    <ResizableSticky note={note} className={cx(styles.sticky, styles[note.color])}>
-      <div className={styles.stickyHead}>
-        <input
-          className={styles.stickyTitle}
-          value={title}
-          readOnly={removing}
-          onChange={(event) => {
-            const title = event.target.value;
-            setDraft((current) => ({ ...current, title }));
-          }}
-          onBlur={() => {
-            if (!deleting.current && draft.title !== undefined) void save({ title });
-          }}
-          placeholder="제목"
-          title={title || undefined}
-          aria-label="스티커 제목"
-        />
-        <button
-          type="button"
-          className={styles.stickyClose}
-          onClick={deleteNote}
-          aria-disabled={saving || removing || undefined}
-          aria-label={`"${note.title || "제목 없음"}" 스티커 떼기`}
-        >
-          <Icon name="x" size={16} />
-        </button>
-      </div>
-      <textarea
-        ref={textRef}
-        className={styles.stickyText}
-        value={text}
-        readOnly={removing}
-        onChange={(event) => {
-          const text = event.target.value;
-          setDraft((current) => ({ ...current, text }));
-        }}
-        onBlur={() => {
-          if (!deleting.current && draft.text !== undefined) void save({ text });
-        }}
-        placeholder="메모를 적어 주세요"
-        aria-label="스티커 내용"
-        rows={3}
-      />
-      {failed && <SaveError reason={reason} onRetry={() => { if (!deleting.current) void save(draft); }} />}
-      {deleteFailed && <p className={styles.saveError} role="alert">{DELETE_FAILED}</p>}
-      <div className={styles.stickyFoot}>
-        <span>{stickyAuthorLabel(note)}</span>
-        <span>{stickyDateLabel(note)}</span>
-      </div>
-    </ResizableSticky>
   );
 }

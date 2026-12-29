@@ -1,3 +1,4 @@
+import { budgetUsage, type BudgetStatus } from "@/lib/budget-status";
 import { nextBillingDate } from "@/lib/subscription-billing";
 import { toLocalYmd as toYmd } from "@/lib/date";
 import {
@@ -16,6 +17,8 @@ const DAY_MS = 86_400_000;
 const TOP_CATEGORIES = 5;
 
 export type BudgetTone = "empty" | "noIncome" | "ok" | "tight" | "over";
+
+const HOME_TONE: Record<BudgetStatus, BudgetTone> = { normal: "ok", near: "tight", over: "over" };
 
 export interface HomeBudget {
   /** 이번 달 (1–12) */
@@ -115,7 +118,8 @@ export function computeHomeBudget(
 
   const expense = summary.expense;
   const remaining = budget - expense;
-  const usedPct = budget > 0 ? Math.round((expense / budget) * 100) : 0;
+  const usage = budgetUsage(expense, budget);
+  const usedPct = usage.percent;
 
   // 다음 급여일: 환경설정의 월급일, 없으면 가장 최근 급여 입금의 "일" 로 추정.
   // 둘 다 없으면 이번 달 말일.
@@ -145,11 +149,7 @@ export function computeHomeBudget(
     ? "empty"
     : budget <= 0
       ? "noIncome"
-      : usedPct >= 100
-        ? "over"
-        : usedPct >= 85
-          ? "tight"
-          : "ok";
+      : HOME_TONE[usage.status];
 
   return {
     month: m + 1,

@@ -87,6 +87,7 @@ import test from "node:test";
 | 결제 흐름 | `tests/server/billing-refund.test.ts`, `tests/server/billing-overlap.test.ts` | `tests/server/billing-fake.ts` 의 `setup()` 이 메모리 저장소와 가짜 토스로 `createBillingService()` 를 만든다. 시각도 주입해 며칠 뒤의 청구를 바로 확인한다 |
 | 토스 웹훅 | `tests/server/toss-webhook.test.ts` | `createTossWebhookHandler({ secret, reconcile, now })` 에 가짜 함수를 넣고, 직접 만든 서명으로 요청을 보낸다 |
 | Supabase 를 부르는 서버 함수 | `tests/server/plan-sync.test.ts` | `t.mock.method(globalThis, "fetch", …)` 로 PostgREST 응답을 흉내 낸다 |
+| 상태가 여럿인 컴포넌트 | `tests/txns-tabs.test.ts`, `tests/subs-screen.test.ts` | [아래](#상태별-렌더-테스트). `render()` 로 그려 역할과 이름을 확인한다 |
 | CSS·디자인 토큰 | `tests/ui-styles.test.ts`, `tests/ui-contrast.test.ts` | 파일을 읽어 `postcss`·`typescript` 로 정적 검사한다 |
 
 지킬 것
@@ -94,6 +95,37 @@ import test from "node:test";
 - 가짜 주소는 `.invalid` 도메인을 쓴다. 실제 키·프로젝트 주소를 넣지 않는다.
 - 전역(`process.env`, `fetch`, `TZ`)을 바꾸면 되돌린다. `t.mock` 은 테스트가 끝나면 자동으로 복원된다.
 - 새 파일은 `tests/` 또는 `tests/server/` 바로 아래에 둔다. 스크립트의 글롭이 하위 폴더를 보지 않는다.
+
+### 상태별 렌더 테스트
+
+`tests/support/render.ts` 의 `render()` 는 컴포넌트를 `react-dom/server` 로 그린 뒤 역할과 이름으로 찾게 해 준다. 빈 목록·불러오는 중·실패·Pro 잠김·초과처럼 상태마다 다른 화면을 저장소와 브라우저 없이 확인한다. props 만 받는 컴포넌트에 쓴다([나누는 방법](frontend.md#화면을-나누는-방법)).
+
+```ts
+import { render } from "./support/render"; // 컴포넌트보다 먼저. CSS 와 server-only 를 빈 모듈로 바꾼다
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement } from "react";
+import { Notice } from "@/components/ui";
+
+test("알림은 준 역할로 읽힌다", () => {
+  const view = render(createElement(Notice, { role: "status", children: "저장했어요" }));
+  assert.equal(view.get("status").text, "저장했어요");
+  assert.equal(view.all("button").length, 0);
+});
+```
+
+| 메서드 | 하는 일 |
+| --- | --- |
+| `get(role, name?)` | 하나만 있어야 한다. 없거나 여럿이면 실패한다 |
+| `all(role, name?)` | 화면 순서대로 모두. `aria-hidden`·`hidden`·`inert` 는 뺀다 |
+| `field(label)` | 라벨로 입력칸을 찾는다(비밀번호 포함) |
+| `description(item)` | `aria-describedby` 로 이은 도움말·오류 |
+| `text`, `html` | 전체 글자, 원래 HTML |
+
+- 이름은 문자열이면 정확히, 정규식이면 일부만 맞아도 된다. 클래스 이름과 `data-testid` 로 찾지 않는다.
+- `tests/*.test.ts` 만 실행되므로 JSX 대신 `createElement` 를 쓴다.
+- effect 와 클릭은 실행되지 않는다. 누르는 흐름은 e2e 로 확인한다.
+- 역할 계산은 자주 쓰는 태그만 지원한다. 브라우저의 접근성 트리와 완전히 같지는 않다(`tests/render-support.test.ts`).
 
 ### 테스트용 가짜 구현
 
@@ -272,7 +304,9 @@ flowchart LR
 | `src/lib/billing/*`, `src/lib/payments/*`, `src/lib/webhooks/*`, `app/api/*` | `pnpm test` ([결제 테스트](#결제-테스트)) + `e2e/live/billing.spec.ts` |
 | 저장·수정·삭제 흐름, 로그인 화면 | `e2e/live/` |
 | `src/screens/mobile/overlayHistory.ts`, 시트·뒤로가기 | `tests/mobile-overlay-history.test.ts`, `e2e/mobile-flows.spec.ts` |
-| `src/lib/event-parse.ts` | `tests/event-parse.test.ts`, `tests/events.test.ts` |
+| `src/lib/event-parse.ts` | `tests/event-parse.test.ts`, `tests/events.test.ts`, `tests/quick-event.test.ts` |
+| `src/lib/budget-status.ts`, `src/lib/day-label.ts` | `tests/budget-status.test.ts`, `tests/home-budget.test.ts`, `tests/day-label.test.ts` |
+| `src/components/ui/*`, 셸 | `tests/ui-components.test.ts`, `tests/shell.test.ts` |
 | `next.config.ts` 의 보안 헤더 | `tests/next-config.test.ts` |
 | `supabase/functions/delete-account/*` | `tests/delete-account-auth.test.ts` (판정 함수만). 함수 자체는 배포한 뒤 테스트 계정으로 확인 |
 | `src/lib/sentry-privacy.ts`, `src/lib/report-data-load.ts` | `tests/sentry-privacy.test.ts`, `tests/data-load-report.test.ts` |

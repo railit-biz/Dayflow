@@ -16,6 +16,7 @@ import { UpgradeReturnWatcher } from "@/components/UpgradeReturnWatcher";
 import { Button, EmptyState } from "@/components/ui";
 import { DashboardTitle } from "./DashboardTitle";
 import styles from "./layout.module.css";
+import { useBodyTheme } from "@/hooks/useBodyTheme";
 import { useIsMobileScreen } from "@/lib/useMediaQuery";
 import { usePreferences, usePreferencesSync } from "@/data/preferences";
 import { useAuth } from "@/data/auth";
@@ -35,7 +36,7 @@ import {
 import { queryClient } from "@/lib/query-client";
 import { authLoginUrl } from "@/lib/auth/flow";
 import { navKeyToHref, pathToNavKey } from "@/lib/nav";
-import type { AccentColor, ModalState } from "@/types";
+import type { ModalState } from "@/types";
 
 import type { SearchEntry } from "@/components/SearchOverlay/SearchOverlay";
 
@@ -128,8 +129,6 @@ export default function AppLayout({
     }
     closeModal();
     setSearchOpen(false);
-    document.body.classList.remove("dark");
-    document.documentElement.style.removeProperty("--yellow");
   }, [closeModal, setSearchOpen]);
 
   // 데이터 소스 mode + userId 갱신.
@@ -162,22 +161,7 @@ export default function AppLayout({
     };
   }, [mode, userId, auth.status, sourceKey, retryCount, closeModal, setSearchOpen]);
 
-  // 다크 모드 + 액센트 컬러
-  useEffect(() => {
-    document.body.classList.toggle("dark", !!tweaks.dark);
-  }, [tweaks.dark]);
-  useEffect(() => {
-    const map: Record<AccentColor, string> = {
-      yellow: "#ffe27a",
-      coral: "#ffb38a",
-      mint: "#b9e7c9",
-      lilac: "#d4c1f0",
-    };
-    document.documentElement.style.setProperty(
-      "--yellow",
-      map[tweaks.accent] || "#ffe27a",
-    );
-  }, [tweaks.accent]);
+  useBodyTheme(tweaks);
 
   // ⌘K 검색
   useEffect(() => {

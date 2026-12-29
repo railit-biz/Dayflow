@@ -1,0 +1,57 @@
+/* ProgressBar — 트랙 --sunken, 채움 --ink. */
+
+.track {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--sunken);
+}
+.thin {
+  height: 8px;
+}
+.fill {
+  height: 100%;
+  border-radius: inherit;
+}
+.normal {
+  background: var(--ink);
+}
+.near {
+  background: var(--warning);
+}
+.over {
+  background: var(--alert);
+}
+.muted {
+  background: var(--ink-3);
+}
+.mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--surface);
+}
+.marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--alert);
+}
+
+@media (forced-colors: active) {
+  .track {
+    outline: 1px solid CanvasText;
+  }
+  .fill,
+  .marker {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

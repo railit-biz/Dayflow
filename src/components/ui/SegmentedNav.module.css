@@ -1,0 +1,20 @@
+/* 포커스 테두리가 스크롤 영역에 잘리지 않게 안쪽을 4px 넓히고 그만큼 당긴다. */
+.scroll {
+  min-width: 0;
+  max-width: calc(100% + 2 * var(--space-1));
+  margin: calc(var(--space-1) * -1);
+  padding: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+.scroll > .track {
+  max-width: none;
+}
+.item {
+  flex: none;
+  text-decoration: none;
+  white-space: nowrap;
+}

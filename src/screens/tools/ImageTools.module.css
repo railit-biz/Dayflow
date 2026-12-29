@@ -1,35 +1,106 @@
-/* ===== IMAGE TOOLS — 이미지 자르기 · 이미지 → PDF (빈 화면 + 편집기) =====
-   페이지 머리는 공용 PageHeader. 쓰지 않는 시안 변형(변형 전환·집중 모드·일괄 처리·
-   펼침 보기 등)의 규칙은 지웠다. 선택 상태는 §8.3 칩과 같은 --highlight 모양. */
-.toolPage {
-  background: var(--bg);
-  padding: 32px 32px 80px;
-  font-family: var(--sans);
-  color: var(--ink);
-  min-height: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  overflow: auto;
+/* 이미지 도구 공용 — 화면 여백, 머리, 처음 화면, 아래 고정 줄 */
+.page {
+  container-type: inline-size;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  max-width: 1440px;
-  margin: 0 auto;
+  gap: var(--space-5);
+  box-sizing: border-box;
   width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 28px calc(var(--space-7) + env(safe-area-inset-right, 0px)) 40px calc(var(--space-7) + env(safe-area-inset-left, 0px));
+  word-break: keep-all;
 }
-.head {
-  margin-bottom: var(--space-5);
-  flex-shrink: 0;
+@media (max-width: 900px) {
+  .page {
+    padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--space-6)
+      calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  }
 }
-/* 내보내기·PDF 만들기 실패, 읽지 못한 파일 안내 */
-.error {
-  margin: 0 0 var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--alert) 40%, var(--line));
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--alert) 6%, var(--surface));
-  color: var(--alert);
+.page.compact {
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+}
+/* 공개 머리줄이 없으면 노치 여백을 화면이 맡는다 */
+.page.safeTop {
+  padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+}
+.page.compact:has(> .actionBar) {
+  padding-bottom: 0;
+}
+
+/* ---- 로그인한 모바일의 머리 ---- */
+.subHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+.subHead h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+}
+.subHead > a:last-of-type {
+  flex: none;
+  padding: 0 var(--space-2);
+}
+.subHead > p {
+  width: 100%;
+  margin: var(--space-2) 0 0;
   font-size: var(--text-sm);
-  flex-shrink: 0;
+  color: var(--ink-3);
+}
+.fileRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fileRow p {
+  flex: 1 1 140px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-3);
+}
+.fileRow b {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.error {
+  flex: none;
+}
+
+/* ---- 아래 고정 줄 — 내용 끝에 붙는 sticky 라 마지막 설정을 가리지 않는다 ---- */
+.actionBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: auto calc((var(--space-4) + env(safe-area-inset-right, 0px)) * -1) 0
+    calc((var(--space-4) + env(safe-area-inset-left, 0px)) * -1);
+  padding: var(--space-3) calc(var(--space-4) + env(safe-area-inset-right, 0px))
+    calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.actionBar > button:last-child {
+  flex: 1;
 }
 
 /* 마우스·키보드용 안내와 터치용 안내를 나눈다 */
@@ -45,762 +116,99 @@
   }
 }
 
-/* ─── CROP · Classic 3-pane ─── */
-.cropShell {
-  display: grid;
-  grid-template-columns: 280px 1fr 240px;
-  gap: 14px;
-  flex: 1;
-  min-height: 0;
-}
-.cropRail,
-.cropOut {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 16px;
-  overflow-y: auto;
-}
-.railSection {
-  margin-bottom: 18px;
-}
-.railSection:last-child {
-  margin-bottom: 0;
-}
-.railH {
-  margin-top: 0;
-  font-size: var(--text-xs);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 800;
-  color: var(--ink-mute);
-  margin-bottom: 10px;
-}
-
-/* ratio preset cards */
-.ratioGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-}
-.ratioCard {
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 8px;
+/* ---- 처음 화면 ---- */
+.page .dropzone {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.12s;
-}
-.ratioCard:hover {
-  border-color: var(--line-strong);
-}
-.ratioCard.on {
-  background: var(--highlight);
-  border-color: var(--ink);
-  color: var(--on-highlight);
-}
-.ratioCard b {
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-.ratioCard small {
-  font-size: var(--text-xs);
-  opacity: 0.7;
-}
-
-.transRow {
-  display: flex;
-  gap: 4px;
-}
-.transRow button {
-  flex: 1;
-  height: 36px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: var(--text-xs);
-  color: var(--ink);
-  cursor: pointer;
-}
-.transRow button.on {
-  background: var(--highlight);
-  color: var(--on-highlight);
-  border-color: var(--ink);
-}
-.rotSlider {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-.rotSlider input {
-  flex: 1;
-}
-.rotVal {
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  color: var(--ink-mute);
-  min-width: 32px;
-  text-align: right;
-}
-
-/* center stage */
-.cropStage {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.stageToolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-paper);
-}
-.stageMeta {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-mute);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.stageZoom {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-xs);
-}
-.stageZoom button {
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  border-radius: 5px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.stageZoom button:nth-of-type(3),
-.stageZoom button:nth-of-type(4) {
-  width: auto;
-  padding: 0 8px;
-}
-.stageZoom .div {
-  width: 1px;
-  height: 16px;
-  background: var(--line);
-  margin: 0 4px;
-}
-.stageZoom > span:not(.div) {
-  font-family: var(--mono);
-  padding: 0 6px;
-  color: var(--ink-mute);
-}
-
-.stageCanvas {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  background:
-    linear-gradient(45deg, var(--bg-paper) 25%, transparent 25%),
-    linear-gradient(-45deg, var(--bg-paper) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, var(--bg-paper) 75%),
-    linear-gradient(-45deg, transparent 75%, var(--bg-paper) 75%), var(--card);
-  background-size: 20px 20px;
-  background-position:
-    0 0,
-    0 10px,
-    10px -10px,
-    -10px 0px;
-  padding: 20px;
-}
-.stageImg {
-  position: relative;
-  width: 80%;
-  max-width: 540px;
-}
-
-.stageFoot {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 16px;
-  border-top: 1px solid var(--line);
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  color: var(--ink-mute);
-  background: var(--bg-paper);
-}
-
-/* output rail */
-.formatRow {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 14px;
-}
-.formatRow button {
-  flex: 1;
-  height: 36px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-.formatRow button.on {
-  background: var(--highlight);
-  color: var(--on-highlight);
-  border-color: var(--ink);
-}
-.quality .qRow {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--text-xs);
-  color: var(--ink-mute);
-  margin-bottom: 4px;
-}
-.quality .qRow b {
-  font-family: var(--mono);
-  color: var(--ink);
-}
-.quality input {
-  width: 100%;
-}
-
-.dlBtn {
-  display: block;
-  width: 100%;
-  height: 44px;
-  background: var(--ink);
-  color: var(--on-ink);
-  border: 1px solid var(--ink);
-  border-radius: 8px;
-  font-family: inherit;
-  font-weight: 700;
-  font-size: 13px;
-  cursor: pointer;
-  margin-bottom: 6px;
-}
-.tipCard {
-  margin-top: 18px;
-  padding: 12px 14px;
-  background: var(--highlight);
-  border: 1px solid var(--yellow-edge);
-  border-radius: 8px;
-}
-.tipCard b {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--on-highlight);
-}
-.tipCard p {
-  margin: 4px 0 0;
-  font-size: var(--text-xs);
-  line-height: 1.4;
-  color: var(--on-highlight);
-}
-
-/* ─── PDF · 설정 ─── */
-.paperRow {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-.paperCard {
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.paperCard.on {
-  background: var(--highlight);
-  color: var(--on-highlight);
-  border-color: var(--ink);
-}
-.paperCard.on .paperGlyph {
-  border-color: var(--on-highlight);
-}
-.paperGlyph {
-  width: 22px;
-  background: transparent;
-  border: 1.5px solid var(--ink-soft);
-  border-radius: 1.5px;
-}
-.paperCard b {
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-.paperCard small {
-  font-size: var(--text-xs);
-  opacity: 0.7;
-}
-
-.orientRow {
-  display: flex;
-  gap: 4px;
-}
-.orientRow button {
-  flex: 1;
-  height: 36px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-.orientRow button.on {
-  background: var(--highlight);
-  color: var(--on-highlight);
-  border-color: var(--ink);
-}
-.railInput {
-  width: 100%;
-  height: 36px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0 10px;
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  color: var(--ink);
-  box-sizing: border-box;
-}
-.addPlus {
-  font-size: 32px;
-  color: var(--ink-mute);
-  font-weight: 300;
-}
-
-/* ─── Empty / dropzone (Crop · PDF 공용) — WLD 시안 토큰 ─── */
-.dropzone {
-  flex: 1;
-  background: var(--card);
-  border: 2px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
-  padding: 56px 32px 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: 40px var(--space-6);
+  border: 2px dashed var(--control-line);
   text-align: center;
-  min-height: 580px;
-  overflow-y: auto;
-  transition: all 0.15s;
   cursor: pointer;
 }
-.dropzone:hover {
+.page .dropzone:hover {
   border-color: var(--ink-2);
-  background: var(--sunken);
 }
-.dropzone[data-dragover] {
+.page .dropzone[data-dragover] {
   border-color: var(--ink);
   background: color-mix(in srgb, var(--highlight) 14%, var(--surface));
 }
-.dzPile {
-  position: relative;
+.pile {
   display: flex;
-  justify-content: center;
   align-items: center;
-  height: 180px;
-  margin-bottom: 36px;
+  justify-content: center;
+  min-height: 172px;
 }
-.dzPile > * {
+.sample {
+  flex: none;
   margin: 0 -22px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-md);
 }
 .dropzone h2 {
-  margin: 0 0 18px;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-xl);
 }
-.dropzone > p {
-  margin: 0 0 26px;
-  color: var(--ink-soft);
-  font-size: 14px;
+.pickRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  word-break: keep-all;
+  gap: var(--space-3);
+  font-size: var(--text-base);
+  color: var(--ink-2);
 }
-.dzLink {
-  flex-shrink: 0;
-  white-space: nowrap;
-  background: var(--ink);
-  color: var(--on-ink);
-  border: none;
-  font-family: inherit;
-  font-weight: 700;
-  font-size: 14px;
-  height: 44px;
-  padding: 0 18px;
-  border-radius: 8px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.dzLink:hover {
-  opacity: 0.88;
-}
-.dzLink:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.dzFormats {
+.formats {
   display: flex;
-  gap: 8px;
-  margin-bottom: 32px;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.dzFormats span {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 700;
-  padding: 4px 12px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  color: var(--ink-soft);
+.formats li {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
 }
-.dzTips {
+.tips {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  max-width: 580px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
   width: 100%;
-  margin-bottom: 22px;
-}
-.dzTips .tip {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   text-align: left;
 }
-.dzTips .tip b {
-  font-family: var(--mono);
-  font-size: 14px;
-  color: var(--ink);
-  flex-shrink: 0;
-}
-.dzTips .tip span {
-  font-size: 12px;
-  color: var(--ink-soft);
-  line-height: 1.4;
-}
-
-/* ─── PDF · 올린 이미지 ─── */
-.pdfUploaded {
-  flex: 1;
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 14px;
-  min-height: 0;
-}
-.upStrip {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 16px;
-}
-.stripH {
+.tips li {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-.stripH :global(.muted) {
-  font-size: var(--text-xs);
-  color: var(--ink-mute);
-}
-.stripRow {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-.stripCard {
-  position: relative;
-  background: var(--bg-paper);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px;
-  cursor: grab;
-  transition: all 0.15s;
-}
-.stripCard:hover {
-  border-color: var(--line-strong);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
-}
-.stripCard.add {
-  width: 100%;
-  font-family: inherit;
-  color: inherit;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-style: dashed;
-  background: transparent;
-  cursor: pointer;
-  text-align: center;
-  min-height: 200px;
-}
-.stripCard.add small {
-  font-size: var(--text-xs);
-  color: var(--ink-mute);
-}
-.stripNum {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  z-index: 2;
-  width: 22px;
-  height: 22px;
-  background: var(--ink);
-  color: var(--on-ink);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: var(--text-xs);
-  font-weight: 800;
-  font-family: var(--mono);
-}
-.stripGrip {
-  position: absolute;
-  top: 10px;
-  right: 42px;
-  font-size: 14px;
-  letter-spacing: -2px;
-  color: var(--ink-mute);
-  opacity: 0.4;
-  z-index: 2;
-}
-.stripX {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 2;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--card);
-  font-family: inherit;
-  font-size: 14px;
-  line-height: 1;
-  color: var(--ink-mute);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  transition: all 0.12s;
-}
-/* 보이는 크기보다 누르는 영역을 넓힌다 (PC 36px, 터치 44px) */
-.stripX::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
-}
-.stripX:hover {
-  background: var(--alert);
-  color: var(--on-ink);
-  border-color: var(--alert);
-}
-.stripImg {
-  display: block;
-  width: 100%;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-}
-.stripMeta {
-  margin-top: 8px;
-}
-.stripMeta b {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.stripMeta small {
-  font-size: var(--text-xs);
-  color: var(--ink-mute);
-  font-family: var(--mono);
-}
-
-/* uploaded — bottom split */
-.upBottom {
-  display: grid;
-  grid-template-columns: 360px 1fr;
-  gap: 14px;
-  min-height: 0;
-}
-.upSettings {
-  background: var(--card);
-  border: 1px solid var(--line);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  padding: 16px;
-  overflow-y: auto;
-}
-.setBlock {
-  margin-bottom: 18px;
-}
-.setBlock:last-child {
-  margin-bottom: 0;
-}
-.setLabel {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--ink);
-  margin-bottom: 8px;
-}
-
-.upPreview {
   background: var(--sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 18px 22px;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
 }
-.prevH {
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-mute);
-  margin-bottom: 16px;
-  position: relative;
-  z-index: 1;
+.tips b {
+  font-weight: var(--weight-bold);
 }
-.prevH small {
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: none;
-  color: var(--ink-soft);
-}
-
-.prevStack {
-  flex: 1;
-  position: relative;
-  display: grid;
-  place-items: center;
-  z-index: 1;
-  /* 쪽 그림은 absolute 라 높이를 만들지 못한다. 자리를 잡아 두고 그 안에 맞춰 그린다. */
-  container-type: size;
-  min-height: 320px;
-}
-/* 쪽 미리보기는 실제 결과물(흰 종이)을 흉내 내므로 다크 모드에서도 흰 바탕 그대로 둔다 */
-.prevPage {
-  position: absolute;
-  /* 폭과 높이 어느 쪽으로도 자리를 넘지 않게. 48px 는 겹쳐 놓은 쪽이 밀리고 기운 만큼의 여유. */
-  width: min(42cqw, 220px, calc((100cqh - 48px) * var(--page-ratio)));
-  aspect-ratio: var(--page-ratio);
-  background: #fff;
-  border: 1px solid #d6cfc0;
-  border-radius: 3px;
-  box-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.06),
-    0 12px 28px rgba(0, 0, 0, 0.18);
-  transition: transform 0.25s ease;
-}
-/* 실제 PDF 처럼 여백 없이 쪽에 꽉 맞춘다 (pdf.ts 의 buildPdf) */
-.prevImg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.prevNo {
-  position: absolute;
-  bottom: 6px;
-  right: 6px;
-  min-width: 20px;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-pill);
-  background: var(--ink);
-  color: var(--on-ink);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-
-.prevFoot {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding-top: 12px;
-  margin-top: 12px;
-  border-top: 1px solid var(--line);
-  position: relative;
-  z-index: 1;
-}
-.prevFoot :global(.muted) {
-  font-size: var(--text-xs);
-  color: var(--ink-mute);
-  font-family: var(--mono);
-}
-
-@media (max-width: 1280px) {
-  .stripRow {
-    grid-template-columns: repeat(2, 1fr);
+@container (width < 640px) {
+  .page .dropzone {
+    gap: var(--space-5);
+    padding: var(--space-6) var(--space-4);
   }
-  .upBottom {
-    grid-template-columns: 1fr;
+  .tips {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
   }
-}
-
-.stripCard,
-.pdfUploaded > *,
-.upBottom > * {
-  min-width: 0;
-}
-
-@media (max-width: 960px) {
-  .toolPage { height: auto; padding: 16px 12px 48px; }
-  .cropShell, .dzTips { grid-template-columns: minmax(0, 1fr); }
-  .cropStage { grid-row: 1; min-height: 400px; }
-  .stageToolbar, .stripH { flex-wrap: wrap; }
-  .dropzone { padding: 32px 12px; min-height: auto; }
-  .stripRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* 손가락으로 누르는 화면 — 누르는 높이 44px, 입력 글자는 아이폰이 확대하지 않는 16px */
-@media (max-width: 960px), (pointer: coarse) {
-  .transRow button,
-  .formatRow button,
-  .orientRow button,
-  .railInput,
-  .rotSlider input,
-  .quality input,
-  .railSection input[type="range"] { height: 44px; vertical-align: middle; }
-  .stageZoom button { min-width: 44px; height: 44px; }
-  .stripX::after { inset: -9px; }
-  .railInput { font-size: 16px; }
 }

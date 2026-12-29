@@ -1,0 +1,143 @@
+/* 모바일 거래 · 내역 */
+
+/* ── 이번 달 요약 ── */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.summaryHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+.summaryHead h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+}
+.balance {
+  margin: 0;
+  line-height: var(--leading-tight);
+}
+/* 큰 금액이 좁은 화면을 넘지 않게 줄인다 */
+.balance .balanceAmount {
+  font-size: clamp(var(--text-xl), 9vw, var(--text-2xl));
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.summaryNote {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-1) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.stats dt {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.stats dd {
+  margin: 0;
+}
+.stats .stat {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* ── 내역 ── */
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.historyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.historyHead h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+}
+/* 글자 끝을 카드 오른쪽 끝에 맞춘다 */
+.historyHead .import {
+  margin-right: calc(-1 * var(--space-3));
+  padding: 0 var(--space-3);
+}
+.filter.filter button {
+  padding: 0;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.filter span {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--ink-3);
+}
+.filter[data-stacked] button {
+  flex-direction: column;
+  gap: 0;
+}
+@media (max-width: 374px) {
+  .filter.filter button {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+.dayHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  font-size: var(--text-sm);
+}
+.dayHead h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: var(--weight-semibold);
+}
+.dayHead h3 span {
+  margin-left: var(--space-1);
+  font-weight: var(--weight-regular);
+  color: var(--ink-3);
+}
+.dayHead .dayTotal {
+  font-weight: var(--weight-regular);
+  color: var(--ink-2);
+}
+/* 밀어서 나오는 버튼이 카드 모서리 밖으로 나가지 않게 */
+.dayCard {
+  overflow: hidden;
+}
+.txnTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.dayCard .txnAmount {
+  color: var(--ink);
+}
+.dayCard .txnAmount,
+.dayCard .txnIncome {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

@@ -31,6 +31,10 @@
   gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
+.touchHead {
+  min-height: 44px;
+  margin: calc(var(--space-2) * -1) 0 var(--space-1);
+}
 .heading {
   margin: 0;
   min-width: 0;

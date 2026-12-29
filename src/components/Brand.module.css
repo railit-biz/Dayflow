@@ -1,0 +1,47 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 44px;
+  color: var(--ink);
+}
+.link {
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+.link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.mark {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+/* 고리는 놓인 바탕(--paper)과 같은 색이어야 점이 떨어져 보인다 */
+.mark::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--paper);
+  border-radius: var(--radius-pill);
+  background: var(--highlight);
+}
+.name {
+  font-family: var(--hand);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}

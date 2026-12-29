@@ -1,0 +1,292 @@
+/* 예산 · 저축 목표 · 반복·자동 분류 탭. 폭이 좁으면 오른쪽 열이 아래로 내려간다. */
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.main {
+  flex: 2 1 480px;
+}
+.side {
+  flex: 1 1 280px;
+}
+
+/* ── 카드 머리 ───────────────────────────── */
+.card {
+  overflow: hidden;
+}
+.card b {
+  font-weight: var(--weight-semibold);
+}
+.head {
+  padding: var(--space-6) var(--space-6) var(--space-5);
+}
+.tight {
+  padding-bottom: var(--space-3);
+}
+.titleRow,
+.between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.titleRow {
+  margin-bottom: var(--space-1);
+}
+.title {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.title:focus:not(:focus-visible) {
+  outline: none;
+}
+.description {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.limitLink {
+  margin: var(--space-3) 0 0;
+}
+.placeholder,
+.limit,
+.status {
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.status {
+  padding-block: var(--space-3);
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+/* ── 목록 공통 ───────────────────────────── */
+.list,
+.rules,
+.candidates {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.numbers,
+.muted {
+  color: var(--ink-2);
+}
+.numbers {
+  min-width: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.numbers b {
+  color: var(--ink);
+}
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.name > b {
+  min-width: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.lines {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── 예산 ───────────────────────────────── */
+.budget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.budget[data-editing],
+.goal[data-editing] {
+  background: var(--paper);
+}
+.card .rest,
+.card .over {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.over {
+  color: var(--alert);
+}
+
+/* ── 저축 목표 ───────────────────────────── */
+.goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.card .percent {
+  flex: none;
+  min-width: 88px;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-2xl);
+  line-height: var(--leading-tight);
+}
+.card .stored {
+  color: var(--ink-2);
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-xl);
+}
+.goalBody {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* ── 반복 거래 표 ─────────────────────────── */
+.repeats th:nth-child(1) { width: 21%; }
+.repeats th:nth-child(2) { width: 12%; }
+.repeats th:nth-child(3) { width: 12%; }
+.repeats th:nth-child(4) { width: 16%; }
+.repeats th:nth-child(5) { width: 17%; }
+.repeats th:nth-child(6) { width: 22%; }
+.repeats tbody td {
+  color: var(--ink-2);
+}
+.repeats tbody td[data-align="end"] {
+  color: var(--ink);
+}
+.repeats tbody th {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+.repeats tbody tr[data-editing] > * {
+  background: var(--paper);
+}
+.repeats tbody tr[data-open] > * {
+  border-bottom: 0;
+}
+.repeats .stopped {
+  white-space: normal;
+  text-align: left;
+}
+.rowActions {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-right: calc(var(--space-2) * -1);
+  white-space: nowrap;
+}
+.confirmLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ── 정기결제 후보 · 자동 분류 ──────────────── */
+.candidates {
+  padding-bottom: var(--space-2);
+}
+.candidate,
+.rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.candidate:first-child,
+.rule:first-child {
+  border-top: 0;
+}
+.candidate:has([role="group"]) {
+  background: var(--paper);
+}
+.candidate .lines {
+  flex-basis: 200px;
+}
+.candidateActions {
+  display: flex;
+  flex: 0 1 292px;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-left: auto;
+}
+.arrow {
+  display: inline-flex;
+  color: var(--ink-3);
+}
+
+/* ── 폼 ─────────────────────────────────── */
+.form,
+.inlineForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.inlineForm {
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.formTitle {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.error {
+  margin: 0;
+  color: var(--alert);
+  font-size: var(--text-sm);
+}

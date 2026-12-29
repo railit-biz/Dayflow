@@ -108,6 +108,7 @@ for (const mobile of [false, true]) {
     await dialog.getByRole("button", { name: "1건 가져오기" }).click();
     await dialog.getByRole("button", { name: "내역 보기" }).click();
     await expect(page.getByText("테스트 주유", { exact: true }).first()).toBeVisible();
+    if (mobile) await expect(page.getByText("2025년 2월 내역", { exact: true })).toBeVisible();
     await analyze();
     await expect(dialog.getByText("이미 저장된 거래").first()).toBeVisible();
     await expect(dialog.getByRole("button", { name: "0건 가져오기" })).toBeDisabled();

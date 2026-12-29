@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { Icon } from "@/components/Icon";
 import { Button, EmptyState, Field, IconButton } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
+import accessibility from "@/components/ui/visuallyHidden.module.css";
 import { usePinnedInfo, type PinnedInfo } from "@/data/pinned-info";
 import { saveFailure } from "@/data/source/save-error";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
@@ -50,10 +51,22 @@ function pinLine(pin: Pin): string {
   return pin.value ? `${label} / ${pin.value}` : label;
 }
 
-export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
-  const { data: pins, upsert, remove } = usePinnedInfo();
+/** 자주 쓰는 정보 — PC 홈 보드(onBoard)와 모바일 홈이 함께 쓴다. */
+export function PinnedInfoCard(props: PinnedInfoCardProps) {
+  const { data, upsert, remove } = usePinnedInfo();
+  return <PinnedInfoView {...props} pins={data} upsert={upsert} remove={remove} />;
+}
+
+export interface PinnedInfoViewProps extends PaperProps {
+  pins: readonly Pin[];
+  upsert: (pin: Omit<Pin, "id"> & { id?: Pin["id"] }) => Promise<unknown>;
+  remove: (id: Pin["id"]) => Promise<unknown>;
+}
+
+export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: PinnedInfoViewProps) {
   const { draft, setDraft, saving, error, cancel, run } = usePinDraft();
   const addButton = useRef<HTMLButtonElement>(null);
+  const size = onBoard ? "sm" : "md";
   const addPin = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = draft?.trim();
@@ -63,10 +76,10 @@ export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
   return (
     <Panel
       onBoard={onBoard}
-      className={className}
+      className={cx(styles.pins, className)}
       heading="자주 쓰는 정보"
       actions={
-        <Button ref={addButton} size="sm" variant="ghost" onClick={() => setDraft("")} disabled={draft !== null}>
+        <Button ref={addButton} size={size} variant="ghost" onClick={() => setDraft("")} disabled={draft !== null}>
           <Icon name="plus" size={16} />
           추가
         </Button>
@@ -77,10 +90,10 @@ export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
           <Field label="자주 쓰는 정보">
             <input autoFocus readOnly={saving} value={draft} onChange={(event) => setDraft(event.target.value)} />
           </Field>
-          <Button type="submit" variant="primary" size="sm" disabled={saving || !draft.trim()}>
+          <Button type="submit" size={size} disabled={saving || !draft.trim()}>
             저장
           </Button>
-          <Button size="sm" disabled={saving} onClick={cancel}>
+          <Button variant="ghost" size={size} disabled={saving} onClick={cancel}>
             취소
           </Button>
           {error && <p role="alert">{error}</p>}
@@ -102,6 +115,7 @@ export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
               onRemove={() => remove(p.id)}
               onUpdate={(next) => upsert(next)}
               addButton={addButton}
+              size={size}
             />
           ))}
         </ul>
@@ -112,13 +126,15 @@ export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
 
 interface PinRowProps {
   pin: Pin;
+  /** 누르는 곳의 크기. sm 36(PC) · md 44(모바일) */
+  size: "sm" | "md";
   onRemove: () => Promise<unknown>;
   onUpdate: (next: Pin) => Promise<unknown>;
   /** 마지막 정보를 지운 뒤 포커스를 받을 버튼 */
   addButton: RefObject<HTMLButtonElement | null>;
 }
 
-function PinRow({ pin, onRemove, onUpdate, addButton }: PinRowProps) {
+function PinRow({ pin, size, onRemove, onUpdate, addButton }: PinRowProps) {
   const { draft, setDraft, saving, error, cancel, run } = usePinDraft();
   const editing = draft !== null;
   const textButton = useRef<HTMLButtonElement>(null);
@@ -188,7 +204,7 @@ function PinRow({ pin, onRemove, onUpdate, addButton }: PinRowProps) {
   };
 
   return (
-    <li ref={rowRef} className={styles.pin}>
+    <li ref={rowRef} className={cx(styles.pin, size === "md" && styles.pinTouch)}>
       {editing ? (
         <input
           className={cx(styles.pinInput, styles.pinValue)}
@@ -215,7 +231,7 @@ function PinRow({ pin, onRemove, onUpdate, addButton }: PinRowProps) {
       {!editing && (
         <div className={styles.pinActions}>
           <IconButton
-            size="sm"
+            size={size}
             variant="ghost"
             onClick={copy}
             aria-label={copied ? "복사했어요" : `"${line}" 복사`}
@@ -223,7 +239,7 @@ function PinRow({ pin, onRemove, onUpdate, addButton }: PinRowProps) {
             <Icon name={copied ? "check" : "copy"} size={16} />
           </IconButton>
           <IconButton
-            size="sm"
+            size={size}
             variant="ghost"
             className={styles.pinDel}
             aria-disabled={saving || undefined}
@@ -240,7 +256,7 @@ function PinRow({ pin, onRemove, onUpdate, addButton }: PinRowProps) {
           {editing && <Button size="sm" disabled={saving} onClick={close}>다시 저장</Button>}
         </div>
       )}
-      <span className={styles.srOnly} aria-live="polite">
+      <span className={accessibility.visuallyHidden} aria-live="polite">
         {copied ? "복사했어요" : ""}
       </span>
     </li>

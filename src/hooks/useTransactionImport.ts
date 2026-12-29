@@ -71,6 +71,8 @@ export function useTransactionImport() {
   return {
     text, setText, review, saved, busy: busy || categories.busy, dirty,
     error: error || (review ? categories.error : ""), setError, summary, analyze, save, undo, changeRows,
+    /** 저장된 자동 분류와 새로 기억하기 */
+    learned: categories.active, remember: categories.change,
     back: () => { setError(""); setReview(undefined); setDirty(false); },
   };
 }

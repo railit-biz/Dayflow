@@ -1,0 +1,129 @@
+.gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-7);
+}
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+}
+.figure p {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-2);
+}
+.figure p b {
+  font-weight: var(--weight-semibold);
+}
+.desk {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: clamp(var(--space-4), 3vw, var(--space-7)) var(--space-5);
+}
+.name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.muted {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.strong {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- 표 ---- */
+.table {
+  width: 100%;
+  overflow: hidden;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6) var(--space-3);
+}
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) 40px;
+  margin: 0;
+  padding: 0 var(--space-6) var(--space-4);
+}
+.totals dd {
+  margin: 0;
+}
+.date {
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.note {
+  color: var(--ink-3);
+}
+
+/* ---- 짧은 목록 ---- */
+.list {
+  display: none;
+  width: 100%;
+}
+.listHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-bottom: var(--space-2);
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rowAmount {
+  flex: none;
+  font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 1080px) {
+  .gallery {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .desk {
+    padding: var(--space-4);
+  }
+  .table {
+    display: none;
+  }
+  .desk .list {
+    display: block;
+    padding-bottom: var(--space-1);
+  }
+}
+@media (max-width: 360px) {
+  .desk {
+    padding: var(--space-2);
+  }
+}

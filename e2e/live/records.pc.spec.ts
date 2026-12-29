@@ -7,7 +7,7 @@ test("PC에서 거래를 기록하고 고친 값과 삭제가 새로고침 뒤�
 
   await page.getByRole("button", { name: "기록 추가", exact: true }).click();
   await dialog.getByRole("textbox", { name: "한 줄 기록", exact: true }).fill("동네 커피 4800");
-  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  await dialog.getByRole("button", { name: "저장하기", exact: true }).click();
   await expect(dialog).toBeHidden();
   const created = page.getByRole("row", { name: /동네 커피/ });
   await expect(created).toContainText("4,800");
@@ -36,7 +36,7 @@ test("PC에서 일정을 추가하고 고친 시간과 삭제가 새로고침 �
   await signIn(page, account, "/dashboard/calendar");
   const dialog = page.getByRole("dialog", { name: "일정", exact: true });
 
-  await page.getByRole("button", { name: /^\d+월 \d+일에 일정 추가$/ }).click();
+  await page.getByRole("button", { name: "이 날에 일정 추가", exact: true }).click();
   await dialog.getByLabel("제목", { exact: true }).fill("치과 예약");
   await dialog.getByRole("button", { name: "추가하기", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -100,10 +100,11 @@ test("PC에서 정기구독을 추가하고 고친 금액과 삭제가 새로고
   await dialog.getByRole("button", { name: "추가하기", exact: true }).click();
   await expect(dialog).toBeHidden();
 
-  const row = page.getByRole("button", { name: /^영어 회화.*수정$/ });
+  const row = page.getByRole("row", { name: /영어 회화/ });
+  const edit = row.getByRole("button", { name: "영어 회화 수정", exact: true });
   await expect(row).toContainText("9,900");
   await expect(row).toContainText("매월 15일");
-  await row.click();
+  await edit.click();
   await dialog.getByLabel("금액", { exact: true }).fill("12900");
   await dialog.getByRole("button", { name: "저장하기", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -111,7 +112,7 @@ test("PC에서 정기구독을 추가하고 고친 금액과 삭제가 새로고
   await page.reload();
   await expect(row).toContainText("12,900");
   await expect(row).toContainText("매월 15일");
-  await row.click();
+  await edit.click();
   await dialog.getByRole("button", { name: "삭제", exact: true }).click();
   await dialog.getByRole("button", { name: "네, 삭제", exact: true }).click();
   await expect(dialog).toBeHidden();

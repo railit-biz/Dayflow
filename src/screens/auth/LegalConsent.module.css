@@ -11,6 +11,3 @@
   line-height: var(--leading-normal);
   word-break: keep-all;
 }
-.center {
-  text-align: center;
-}

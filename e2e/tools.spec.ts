@@ -28,7 +28,7 @@ test("손상된 이미지 대신 새 파일을 선택해 잘라낸 결과를 다
   await expect(page.getByRole("alert").filter({ hasText: "이미지를 읽지 못했어요" })).toContainText("이미지를 읽지 못했어요");
   await page.getByRole("button", { name: "다른 이미지" }).click();
   await picker.setInputFiles(await image(page, "photo.png", 320, 180));
-  const ready = page.getByRole("button", { name: "내보내기", exact: true });
+  const ready = page.getByRole("button", { name: "JPG로 저장", exact: true });
   await expect(ready).toBeEnabled();
   const downloading = page.waitForEvent("download");
   await ready.click();

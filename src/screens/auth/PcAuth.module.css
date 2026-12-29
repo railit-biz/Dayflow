@@ -1,34 +1,43 @@
+/* PC 인증 화면의 틀. 왼쪽은 언제나 어두운 소개 칸(PcBrandPanel, PcRecoveryPanel), 오른쪽은 폼. */
 .screen {
   display: flex;
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
+  word-break: keep-all;
 }
-
 .formPanel {
-  flex: 1;
-  min-width: 0;
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  padding: clamp(var(--space-4), 4vw, 48px);
-}
-
-.recoveryBrand {
-  flex: 0 0 clamp(280px, 43vw, 440px);
   min-width: 0;
-  padding: clamp(var(--space-5), 4vw, 44px);
+  padding: clamp(var(--space-6), 4vw, 56px);
 }
-
 .recoveryForm {
-  flex: 1;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   min-width: 0;
+  padding: clamp(var(--space-6), 4vw, 48px);
+}
+/* 돌아가기 버튼이 없는 단계에서도 자리를 남겨 내용이 위아래로 움직이지 않게 한다 */
+.back {
+  min-height: 44px;
+  margin-left: calc(var(--space-4) * -1);
+}
+.recoveryBody {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) 0 68px;
+}
+.column {
   display: flex;
   flex-direction: column;
-  padding: var(--space-7) clamp(var(--space-4), 4vw, 64px);
-}
-
-.error {
-  color: var(--alert);
-  overflow-wrap: anywhere;
+  gap: var(--space-6);
+  width: 100%;
+  min-width: 0;
+  max-width: 400px;
 }

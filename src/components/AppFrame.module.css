@@ -1,0 +1,45 @@
+/* PC 2단 틀. docs/redesign-2026-12.md §5.1. 색·글자·모서리·간격은 §3 토큰만 쓴다. */
+
+/* ============== 2단 틀 ============== */
+.frame {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100vh;
+}
+.bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* 본문 칸 — 데모 배너 같은 띠를 여기 위에 얹어서, 사이드바(100dvh)는 항상 화면 맨 위부터
+   시작한다. 배너가 틀 바깥(위)에 있으면 사이드바 하단이 배너 높이만큼 화면 밖으로 밀린다. */
+.column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* 본문(<main>)은 예전처럼 칸 높이를 끝까지 채운다 */
+.column > main {
+  flex: 1 0 auto;
+}
+
+/* 본문 바로가기 — 키보드로 포커스했을 때만 보인다 */
+.skipLink {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 100;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+}
+.skipLink:not(:focus) {
+  transform: translateY(-200%);
+}
+.skipLink:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

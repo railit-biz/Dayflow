@@ -76,6 +76,35 @@
   cursor: not-allowed;
 }
 
+/* ---- 상자 안 라벨 · 큰 칸 ---- */
+.inside {
+  min-height: 48px;
+}
+.insideLabel {
+  flex: none;
+  min-width: 44px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-snug);
+  color: var(--ink-2);
+}
+.wideLabel {
+  min-width: 88px;
+}
+/* 여러 줄 칸은 라벨을 첫 줄에 맞춘다 */
+.inside:has(> textarea) {
+  align-items: flex-start;
+}
+.inside:has(> textarea) .insideLabel {
+  padding-top: 13px;
+}
+.inside :where(textarea) {
+  min-height: 46px;
+}
+.lg {
+  min-height: 60px;
+}
+
 .affix {
   display: inline-flex;
   flex: none;

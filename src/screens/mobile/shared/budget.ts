@@ -23,10 +23,14 @@ export function paydayBadge(b: MonthBudget): string {
 }
 
 /** 모바일 홈 상단 제목의 뒷부분 (PC Topbar 헤드라인의 짧은 판). */
-export const BUDGET_HEADLINE: Record<BudgetTone, string> = {
+const BUDGET_HEADLINE: Record<BudgetTone, string> = {
   empty: "오늘도 차근차근 적어봐요",
   noIncome: "오늘도 차근차근 적어봐요",
   ok: "예산 안쪽이에요",
   tight: "예산이 얼마 안 남았어요",
   over: "이번 달 예산을 넘었어요",
 };
+
+/** 예산에 딱 맞게 썼으면 PC 홈과 같이 "다 썼어요"라고 적는다. */
+export const budgetHeadline = ({ tone, remaining }: Pick<MonthBudget, "tone" | "remaining">) =>
+  tone === "over" && remaining === 0 ? "이번 달 예산을 다 썼어요" : BUDGET_HEADLINE[tone];

@@ -1,0 +1,67 @@
+/* Table — 칸 규칙은 :where 로 낮춰 화면 쪽 className 이 덮어쓸 수 있게 한다. */
+
+/* position: 숨긴 caption 이 스크롤 영역 밖으로 문서를 넓히지 않게 붙잡는다 */
+.scroll {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.table {
+  --table-row: 52px;
+  --table-edge: var(--space-3);
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+  font-variant-numeric: tabular-nums;
+}
+.compact {
+  --table-row: 44px;
+}
+.edgeCard {
+  --table-edge: var(--space-6);
+}
+.edgeNone {
+  --table-edge: 0px;
+}
+
+.table :where(th, td) {
+  box-sizing: border-box;
+  height: var(--table-row);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--line);
+  font-weight: var(--weight-regular);
+  text-align: left;
+  vertical-align: middle;
+}
+.table :where(tr > :first-child) {
+  padding-left: var(--table-edge);
+}
+.table :where(tr > :last-child) {
+  padding-right: var(--table-edge);
+}
+.table :where(thead th) {
+  height: 40px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.table :where(tbody th) {
+  font-weight: var(--weight-medium);
+}
+.table :where([data-align="end"]) {
+  text-align: right;
+}
+.table :where(tbody [data-align="end"]) {
+  font-weight: var(--weight-semibold);
+}
+.table :where(tbody:last-child > tr:last-child > *) {
+  border-bottom: 0;
+}
+.table :where(tr[data-selected] > *) {
+  background: var(--sunken);
+}

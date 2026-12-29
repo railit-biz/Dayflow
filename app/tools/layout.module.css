@@ -1,13 +1,18 @@
-/* 공개 도구 셸 — Phase 4b 파일럿 CSS Module.
-   기존 .public-tool-* 글로벌이 여기로 이전. 클래스명이 빌드 시 해시되어
-   글로벌 leak 위험 0. 토큰 (var(--bg) 등) 은 그대로 참조. */
-
-.shell {
+/* 이미지 도구 셸. 비로그인은 공개 머리줄, 로그인은 사이드바. */
+.main {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  background: var(--bg);
-  color: var(--ink);
+  min-width: 0;
+}
+/* 본문 바로가기로 잠깐 포커스를 받을 때만 쓴다. */
+.main:focus {
+  outline: none;
+}
+
+/* 사이드바와 같은 자리·여백 */
+.hold {
+  padding: var(--space-5);
+  border-right: 1px solid var(--line);
 }
 
 .bar {
@@ -16,91 +21,66 @@
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 12px 24px;
+  gap: var(--space-4);
+  padding: calc(var(--space-2) + env(safe-area-inset-top, 0px)) calc(var(--space-6) + env(safe-area-inset-right, 0px))
+    var(--space-2) calc(var(--space-6) + env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(8px);
 }
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  text-decoration: none;
-  color: inherit;
-  font-weight: 700;
-}
-
-.mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  /* 노란 글자가 다크에서도 보이도록 바탕은 늘 어두운 색 */
-  background: var(--on-highlight);
-  color: var(--highlight);
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.name {
-  font-size: 14px;
-  letter-spacing: -0.01em;
-}
-
 .nav {
   display: flex;
-  gap: 12px;
-  margin-left: 8px;
+  gap: var(--space-1);
 }
-.nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  text-decoration: none;
-  color: var(--ink-soft);
-  font-size: 13px;
-  padding: 0 10px;
-  border-radius: 8px;
-}
-.nav a[aria-current="page"],
-.nav a:hover {
-  background: var(--card);
-  color: var(--ink);
-}
-
+.nav a,
 .cta {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  margin-left: auto;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  font-size: var(--text-base);
   text-decoration: none;
-  color: var(--on-highlight);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 0 14px;
-  border-radius: 10px;
-  background: var(--yellow);
-  border: 1px solid var(--yellow-edge);
+  white-space: nowrap;
 }
-
-.body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0;
+.nav a:hover,
+.nav a[aria-current="page"] {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.nav a[aria-current="page"] {
+  font-weight: var(--weight-semibold);
+}
+.cta {
+  margin-left: auto;
+  border: 1px solid var(--control-line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+.cta:hover {
+  border-color: var(--ink);
+}
+.nav a:focus-visible,
+.cta:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 @media (max-width: 640px) {
-  .bar { flex-wrap: wrap; gap: 0 8px; padding: 4px 12px; }
-  .nav { order: 3; width: 100%; margin: 0; }
-}
-
-@media (max-width: 640px), (pointer: coarse) {
-  .brand,
-  .nav a,
-  .cta { min-height: 44px; }
+  .bar {
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+    padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  }
+  .nav {
+    order: 3;
+    width: 100%;
+    margin: 0 calc(var(--space-3) * -1);
+  }
+  .cta {
+    font-size: var(--text-sm);
+  }
 }

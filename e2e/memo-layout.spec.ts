@@ -25,6 +25,38 @@ test("메모 편집기는 중간 폭에서도 본문과 긴 태그의 삭제 버
   await expect(remove).toHaveCount(0);
 });
 
+test("맨 아래 메모를 고정해도 문서 전체에 빈 스크롤이 생기지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await page.goto("/dashboard/memo?id=2");
+  const editor = page.getByRole("region", { name: "메모 편집", exact: true });
+  const title = editor.getByLabel("메모 제목");
+  await expect(title).toHaveValue("이번 분기 회고");
+  const list = page.getByRole("region", { name: "메모 목록" });
+  const rows = list.getByRole("listitem");
+  const seeds = await rows.count();
+  for (let added = 1; added <= 15; added += 1) {
+    await page.getByRole("button", { name: "새 메모", exact: true }).click();
+    await expect(rows).toHaveCount(seeds + added);
+  }
+  await expect(title).toHaveValue("제목 없는 메모");
+  // 고정한 메모는 최근순에서 맨 위로 오므로, 가나다순의 마지막에 오는 제목을 쓴다.
+  await title.fill("힣 맨 아래 메모");
+  await title.press("Tab");
+  await list.getByRole("group", { name: "정렬" }).getByRole("button", { name: "가나다", exact: true }).click();
+  const last = rows.last();
+  await expect(last).toContainText("힣 맨 아래 메모");
+
+  const documentHeight = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await documentHeight();
+  // 목록이 문서보다 길어야 마지막 줄에서 새어 나온 높이가 드러난다.
+  expect(await last.evaluate((row) => row.parentElement!.scrollHeight)).toBeGreaterThan(before);
+
+  await editor.getByRole("button", { name: "고정", exact: true }).click();
+  await expect(last).toContainText("고정됨");
+  await last.evaluate((row) => { row.parentElement!.scrollTop = 0; });
+  expect(await documentHeight()).toBe(before);
+});
+
 test.describe("작은 폰", () => {
   test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
 

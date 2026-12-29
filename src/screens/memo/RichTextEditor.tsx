@@ -1,644 +1,91 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import Image from "@tiptap/extension-image";
-import TaskList from "@tiptap/extension-task-list";
-import TaskItem from "@tiptap/extension-task-item";
-import { Markdown } from "tiptap-markdown";
-import CharacterCount from "@tiptap/extension-character-count";
-import Placeholder from "@tiptap/extension-placeholder";
-import { Icon } from "@/components/Icon";
-import { Button, IconButton } from "@/components/ui";
-import { memoFolderLabel, MEMO_REAL_FOLDERS, useMemos, memoUpdatedLabel } from "@/data/memos";
-import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
-import { getDataSource } from "@/data/source";
-import { saveFailure } from "@/data/source/save-error";
-import { createMemoEdits } from "./memoEdits";
-import { IMAGE_URL_ONLY, memoImageUrl } from "./memoImage";
+import { createPortal } from "react-dom";
+import { EditorContent } from "@tiptap/react";
+import { cx } from "@/components/ui/cx";
+import { memoUpdatedLabel } from "@/data/memos";
+import { FormatToolbar } from "./FormatToolbar";
+import { MemoActions } from "./MemoActions";
+import type { MemoEditorProps } from "./MemoEditor";
+import { MemoMeta } from "./MemoMeta";
+import { MemoNotices } from "./MemoNotices";
+import { MemoStatusLine } from "./MemoStatusLine";
+import { MemoTitle } from "./MemoTitle";
+import { saveStatusText } from "./memoStatus";
+import { useMemoBody } from "./useMemoBody";
+import { useMemoEditing } from "./useMemoEditing";
+import { useMemoLink } from "./useMemoLink";
 import styles from "./MemoEditor.module.css";
 
-import type { MemoEditorProps } from "./MemoEditor";
-
-const COMPACT_CARET = { top: 68, right: 0, bottom: 16, left: 0 };
-
+/** 편집기 조립. PC 는 도구 → 제목 → 본문 → 상태, 모바일(compact)은 제목 → 본문 → 상태 → 서식 순서다. */
 export default function RichTextEditor({
-  memo,
-  onClose,
-  onDeleted,
-  onSaved,
-  flushBeforeLeave,
-  onPendingChange,
-  compact = false,
-  className,
+  memo, onDeleted, onSaved, flushBeforeLeave, onPendingChange, compact = false, actionsSlot, footRef, className,
 }: MemoEditorProps) {
-  const { all, upsert, remove } = useMemos();
-  const stored = all.find((m) => m.id === memo.id) ?? memo;
-  const onSavedRef = useRef(onSaved);
-  const deletedRef = useRef(false);
-  const deleting = useRef(false);
-  const mounted = useRef(true);
-  const [deleteError, setDeleteError] = useState("");
-  const [deletePending, setDeletePending] = useState(false);
-  useEffect(() => {
-    onSavedRef.current = onSaved;
-  }, [onSaved]);
+  const editing = useMemoEditing(memo, { onDeleted, onSaved, flushBeforeLeave, onPendingChange });
+  const { active, save } = editing;
+  const { editor, tools, stats, imageError } = useMemoBody({ body: active.body, compact, onChange: editing.stageBody });
+  const link = useMemoLink(active.id);
+  const updatedLabel = memoUpdatedLabel(active);
 
-  // MemoEditor가 메모 ID별로 마운트한다. 이전 계정의 작업은 처음 연결한 저장소에만 남긴다.
-  const [edits] = useState(() => {
-    const { store } = getDataSource().memos;
-    return createMemoEdits(async (patch) => {
-      const latest = store.getSnapshot().find((row) => row.id === memo.id);
-      if (!latest) throw new Error("저장할 메모를 찾을 수 없어요.");
-      const saved = await upsert({ ...latest, ...patch });
-      if (mounted.current) onSavedRef.current?.(saved);
-    });
-  });
-  const { patch, dirty, status: saveStatus, reason: saveReason } = useSyncExternalStore(
-    edits.subscribe, edits.getSnapshot, edits.getSnapshot,
+  const actions = (
+    <MemoActions
+      memo={active}
+      updatedLabel={updatedLabel}
+      stats={stats}
+      copied={link.copied}
+      deletePending={editing.deletePending}
+      deleteButton={editing.deleteButton}
+      compact={compact}
+      onPin={(pinned) => save({ pinned })}
+      onStar={(starred) => save({ starred })}
+      onCopyLink={() => void link.copy()}
+      onDelete={() => void editing.deleteMemo()}
+    />
   );
-  const active = { ...stored, ...patch };
-  const save = (change: Parameters<typeof edits.save>[0]) => {
-    if (!deletedRef.current && !deleting.current) void edits.save(change);
-  };
-
-  // ── 태그 ──
-  const [tagInputOpen, setTagInputOpen] = useState(false);
-  const [tagDraft, setTagDraft] = useState("");
-  const tagInputRef = useRef<HTMLInputElement | null>(null);
-  const commitTag = () => {
-    const next = tagDraft.trim().replace(/^#+/, "");
-    setTagDraft("");
-    setTagInputOpen(false);
-    const tags = edits.getSnapshot().patch.tags ?? stored.tags;
-    if (!next || tags.includes(next)) return;
-    save({ tags: [...tags, next] });
-  };
-  const removeTag = (t: string) => {
-    save({ tags: (edits.getSnapshot().patch.tags ?? stored.tags).filter((x) => x !== t) });
-  };
-  const openTagInput = () => {
-    setTagInputOpen(true);
-    setTagDraft("");
-    requestAnimationFrame(() => tagInputRef.current?.focus());
-  };
-
-  // ── 본문 (TipTap) ──
-  // 한국어 IME 는 ProseMirror 가 자체 처리한다. 본문은 HTML 로 저장한다(getHTML).
-  // markdown 은 빈 문단을 표현하지 못해 자동저장 왕복에서 빈 줄이 사라졌었다.
-  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushEdits = useCallback(() => {
-    if (flushTimerRef.current) {
-      clearTimeout(flushTimerRef.current);
-      flushTimerRef.current = null;
-    }
-    if (deletedRef.current || deleting.current) return Promise.resolve(false);
-    return edits.flush();
-  }, [edits]);
-
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions: [
-      StarterKit.configure({ link: { openOnClick: false } }),
-      Image,
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      // html:true → 예전에 markdown 으로 저장된 본문도 그대로 읽고, 첫 저장 때 HTML 로 바뀐다.
-      // breaks:true → 레거시 markdown 의 단일 개행을 <br> 로 보여 준다.
-      Markdown.configure({ html: true, breaks: true }),
-      CharacterCount,
-      Placeholder.configure({
-        placeholder: ({ node }) =>
-          node.type.name === "heading"
-            ? "제목을 입력하세요…"
-            : "여기에 적어보세요. 떠오르는 대로, 부담없이.",
-        showOnlyWhenEditable: true,
-        showOnlyCurrent: false,
-      }),
-    ],
-    content: active.body,
-    editorProps: {
-      // 위에 붙어 있는 서식 줄(60px)에 커서가 가리지 않게 한다.
-      ...(compact && { scrollThreshold: COMPACT_CARET, scrollMargin: COMPACT_CARET }),
-      attributes: {
-        class: styles.body,
-        spellcheck: "false",
-        "aria-label": "메모 본문",
-      },
-    },
-    onUpdate: ({ editor: ed }) => {
-      if (deleting.current || deletedRef.current) return;
-      edits.stage("body", ed.getHTML());
-      if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
-      flushTimerRef.current = setTimeout(() => edits.commit("body"), 800);
-    },
-  });
-
-  // 언마운트(메모 전환 포함) 때 남은 제목과 본문을 저장한다.
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      void flushEdits();
-    };
-  }, [flushEdits]);
-  useEffect(() => {
-    if (!flushBeforeLeave) return;
-    flushBeforeLeave.current = flushEdits;
-    return () => {
-      flushBeforeLeave.current = null;
-    };
-  }, [flushBeforeLeave, flushEdits]);
-
-  const pending = dirty || saveStatus === "saving" || saveStatus === "error";
-  useEffect(() => {
-    onPendingChange?.(pending ? memo.id : null);
-    if (!pending) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
-    const saveWhenHidden = () => {
-      if (document.visibilityState === "hidden") void flushEdits();
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("visibilitychange", saveWhenHidden);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("visibilitychange", saveWhenHidden);
-    };
-  }, [pending, onPendingChange, memo.id, flushEdits]);
-
-  // 툴바 눌림 상태를 위해 선택·트랜잭션마다 다시 그린다.
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!editor) return;
-    const rerender = () => setTick((n) => n + 1);
-    editor.on("selectionUpdate", rerender);
-    editor.on("transaction", rerender);
-    return () => {
-      editor.off("selectionUpdate", rerender);
-      editor.off("transaction", rerender);
-    };
-  }, [editor]);
-
-  const isActive = (name: string, attrs?: Record<string, unknown>) =>
-    editor ? editor.isActive(name, attrs) : false;
-
-  const [imageError, setImageError] = useState("");
-  const cmdImage = () => {
-    if (!editor) return;
-    setImageError("");
-    const input = window.prompt("이미지 URL을 입력하세요");
-    if (!input?.trim()) return;
-    const src = memoImageUrl(input);
-    if (!src) {
-      setImageError(IMAGE_URL_ONLY);
-      return;
-    }
-    editor.chain().focus().setImage({ src }).run();
-  };
-  const cmdLink = () => {
-    if (!editor) return;
-    const previous = editor.getAttributes("link").href as string | undefined;
-    const href = window.prompt("링크 URL을 입력하세요", previous ?? "https://");
-    if (href === null) return;
-    if (href === "") {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
-      return;
-    }
-    editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
-  };
-
-  const tools: Array<
-    | { sep: true; key: string }
-    | {
-        sep?: false;
-        key: string;
-        label: string;
-        icon: string;
-        on: boolean;
-        run: () => void;
-      }
-  > = [
-    {
-      key: "h",
-      label: "제목",
-      icon: "h1",
-      on: isActive("heading", { level: 2 }),
-      run: () => editor?.chain().focus().toggleHeading({ level: 2 }).run(),
-    },
-    {
-      key: "b",
-      label: "굵게",
-      icon: "bold",
-      on: isActive("bold"),
-      run: () => editor?.chain().focus().toggleBold().run(),
-    },
-    {
-      key: "i",
-      label: "기울임",
-      icon: "italic",
-      on: isActive("italic"),
-      run: () => editor?.chain().focus().toggleItalic().run(),
-    },
-    { sep: true, key: "s1" },
-    {
-      key: "ul",
-      label: "목록",
-      icon: "list",
-      on: isActive("bulletList"),
-      run: () => editor?.chain().focus().toggleBulletList().run(),
-    },
-    {
-      key: "task",
-      label: "체크리스트",
-      icon: "check",
-      on: isActive("taskList"),
-      run: () => editor?.chain().focus().toggleTaskList().run(),
-    },
-    {
-      key: "quote",
-      label: "인용",
-      icon: "quote",
-      on: isActive("blockquote"),
-      run: () => editor?.chain().focus().toggleBlockquote().run(),
-    },
-    { sep: true, key: "s2" },
-    { key: "img", label: "이미지", icon: "image", on: false, run: cmdImage },
-    {
-      key: "link",
-      label: "링크",
-      icon: "link",
-      on: isActive("link"),
-      run: cmdLink,
-    },
-  ];
-
-  // ── 메모 링크 ── (나만 열 수 있는 바로가기. MemoPage 가 ?id= 를 읽어 이 메모를 연다)
-  const [copied, setCopied] = useState(false);
-  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const copyShareLink = async () => {
-    const url = new URL("/dashboard/memo", window.location.origin);
-    url.searchParams.set("id", String(active.id));
-    try {
-      await navigator.clipboard.writeText(url.href);
-    } catch {
-      window.prompt("아래 링크를 복사해 주세요", url.href);
-      return;
-    }
-    setCopied(true);
-    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
-    copiedTimerRef.current = setTimeout(() => setCopied(false), 1800);
-  };
-  useEffect(
-    () => () => {
-      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
-    },
-    [],
-  );
-
-  const deleteMemo = async () => {
-    if (deleting.current || !window.confirm(`"${active.title}" 메모를 삭제할까요?`)) return;
-    deleting.current = true;
-    setDeleteError("");
-    setDeletePending(true);
-    try {
-      if (!(await edits.removeAfterSave(() => remove(active.id)))) return;
-      deletedRef.current = true;
-      onDeleted?.(active.id);
-    } catch {
-      setDeleteError(DELETE_FAILED);
-    } finally {
-      deleting.current = false;
-      setDeletePending(false);
-    }
-  };
-
-  // 삭제하는 동안 편집기가 inert 라 포커스를 잃는다. 지우지 못했으면 누른 버튼으로 돌려준다.
-  const deleteButton = useRef<HTMLButtonElement>(null);
-  const deleteStarted = useRef(false);
-  useEffect(() => {
-    if (deletePending) {
-      deleteStarted.current = true;
-    } else if (deleteStarted.current) {
-      deleteStarted.current = false;
-      if (!deletedRef.current && document.activeElement === document.body) deleteButton.current?.focus();
-    }
-  }, [deletePending]);
-
-  // ── 정보 팝오버 ──
-  const [infoOpen, setInfoOpen] = useState(false);
-  const infoButton = useRef<HTMLButtonElement>(null);
-  const infoPanel = useRef<HTMLDivElement>(null);
-  const closeInfo = () => {
-    setInfoOpen(false);
-    infoButton.current?.focus({ preventScroll: true });
-  };
-  useEffect(() => {
-    if (!infoOpen) return;
-    infoPanel.current?.focus({ preventScroll: true });
-    // 모바일 편집 화면(useDialog)이 document 에서 Esc 를 받아 메모를 닫으므로 캡처 단계에서 먼저 처리한다.
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
-      // 위에 다른 모달이 열려 있으면 그 모달이 먼저 닫힌다.
-      const modal = event.target instanceof Element ? event.target.closest('[aria-modal="true"]') : null;
-      if (modal && !modal.contains(infoPanel.current)) return;
-      event.preventDefault();
-      setInfoOpen(false);
-      infoButton.current?.focus({ preventScroll: true });
-    };
-    window.addEventListener("keydown", onKey, { capture: true });
-    return () => window.removeEventListener("keydown", onKey, { capture: true });
-  }, [infoOpen]);
-  const infoId = useId();
-
-  // 한 줄로 미는 서식 줄(compact)에 가려진 버튼이 더 있는지.
-  const toolsRow = useRef<HTMLDivElement>(null);
-  const [moreTools, setMoreTools] = useState(false);
-  useEffect(() => {
-    const row = toolsRow.current;
-    if (!compact || !row) return;
-    const update = () => setMoreTools(row.scrollWidth - row.clientWidth - row.scrollLeft > 1);
-    const observer = new ResizeObserver(update);
-    observer.observe(row);
-    row.addEventListener("scroll", update, { passive: true });
-    return () => {
-      observer.disconnect();
-      row.removeEventListener("scroll", update);
-    };
-  }, [compact]);
-  const folderSelectId = useId();
-
-  // 통계는 editor 의 보이는 글자 기준 (마크업 제외).
-  const ccStorage = editor?.storage as
-    | { characterCount?: { characters: () => number; words: () => number } }
-    | undefined;
-  const charCount = ccStorage?.characterCount?.characters() ?? 0;
-  const wordCount = ccStorage?.characterCount?.words() ?? 0;
-  const readMinutes = Math.max(1, Math.round(charCount / 400));
-
-  const folderOptions = MEMO_REAL_FOLDERS.some((f) => f.id === active.folder)
-    ? MEMO_REAL_FOLDERS
-    : [
-        ...MEMO_REAL_FOLDERS,
-        { id: active.folder, label: memoFolderLabel(active.folder), icon: "folder" },
-      ];
+  const toolbar = <FormatToolbar groups={tools} compact={compact} />;
 
   return (
-    <div inert={deletePending} className={`${styles.editor}${compact ? ` ${styles.compact}` : ""}${className ? ` ${className}` : ""}`}>
-      <div className={styles.head}>
-        <div className={styles.meta}>
-          <label htmlFor={folderSelectId} className={styles.srOnly}>
-            폴더
-          </label>
-          <span className={styles.folderSelect}>
-            <Icon name="folder" size={14} />
-            <select
-              id={folderSelectId}
-              value={active.folder}
-              onChange={(e) => save({ folder: e.target.value })}
-            >
-              {folderOptions.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-            <Icon name="chevronDown" size={14} />
-          </span>
-          <span className={styles.metaText}>
-            최종 편집 {memoUpdatedLabel(active)}
-          </span>
+    <div inert={editing.deletePending} className={cx(styles.editor, compact && styles.compact, compact && styles.touch, className)}>
+      {actionsSlot && createPortal(actions, actionsSlot)}
+      {(!compact || !actionsSlot) && (
+        <div className={styles.bar}>
+          {!compact && toolbar}
+          {!actionsSlot && actions}
         </div>
-        <div className={styles.actions}>
-          <IconButton
-            size="sm"
-            variant="ghost"
-            className={active.pinned ? styles.filled : undefined}
-            aria-label={active.pinned ? "고정 해제" : "고정"}
-            title={active.pinned ? "고정 해제" : "고정"}
-            aria-pressed={active.pinned}
-            onClick={() => save({ pinned: !active.pinned })}
-          >
-            <Icon name={active.pinned ? "pinFilled" : "pin"} size={16} />
-          </IconButton>
-          <IconButton
-            size="sm"
-            variant="ghost"
-            className={active.starred ? styles.filled : undefined}
-            aria-label={active.starred ? "즐겨찾기 해제" : "즐겨찾기"}
-            title={active.starred ? "즐겨찾기 해제" : "즐겨찾기"}
-            aria-pressed={active.starred}
-            onClick={() => save({ starred: !active.starred })}
-          >
-            <Icon name={active.starred ? "starFilled" : "star"} size={16} />
-          </IconButton>
-          <IconButton
-            ref={infoButton}
-            size="sm"
-            variant="ghost"
-            aria-label="메모 정보"
-            title="메모 정보"
-            aria-expanded={infoOpen}
-            aria-controls={infoOpen ? infoId : undefined}
-            onClick={() => setInfoOpen((v) => !v)}
-          >
-            <Icon name="history" size={16} />
-          </IconButton>
-          <IconButton
-            size="sm"
-            variant="ghost"
-            aria-label={copied ? "링크를 복사했어요" : "이 메모 링크 복사"}
-            title={copied ? "복사했어요" : "이 메모로 바로 오는 링크 복사 (로그인한 나만 열 수 있어요)"}
-            onClick={copyShareLink}
-          >
-            <Icon name={copied ? "check" : "link"} size={16} />
-          </IconButton>
-          <IconButton
-            ref={deleteButton}
-            size="sm"
-            variant="ghost"
-            className={styles.danger}
-            aria-label="메모 삭제"
-            title="삭제"
-            onClick={deleteMemo}
-            disabled={deletePending}
-          >
-            <Icon name="trash" size={16} />
-          </IconButton>
-          {onClose && (
-            <IconButton
-              size="sm"
-              variant="ghost"
-              aria-label="메모 닫기"
-              title="닫기"
-              disabled={deletePending}
-              onClick={async () => {
-                if (await flushEdits()) onClose();
-              }}
-            >
-              <Icon name="close" size={16} />
-            </IconButton>
-          )}
-        </div>
-
-        {infoOpen && (
-          <>
-            <button
-              type="button"
-              className={styles.infoScrim}
-              aria-label="메모 정보 닫기"
-              onClick={closeInfo}
-            />
-            <div ref={infoPanel} id={infoId} tabIndex={-1} className={styles.info} role="dialog" aria-label="메모 정보">
-              <p className={styles.infoTitle}>이 메모 정보</p>
-              <dl className={styles.infoList}>
-                <dt>마지막 편집</dt>
-                <dd>{memoUpdatedLabel(active)}</dd>
-                <dt>분량</dt>
-                <dd>
-                  {charCount}자 · {wordCount}단어
-                </dd>
-                <dt>읽는 시간</dt>
-                <dd>약 {readMinutes}분</dd>
-                <dt>폴더</dt>
-                <dd>{memoFolderLabel(active.folder)}</dd>
-                <dt>태그</dt>
-                <dd>
-                  {active.tags.length === 0
-                    ? "—"
-                    : active.tags.map((t) => `#${t}`).join(" ")}
-                </dd>
-              </dl>
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className={styles.bar}>
-        <div className={styles.toolbar}>
-          <div ref={toolsRow} className={styles.tools} role="toolbar" aria-label="서식">
-            {tools.map((t) =>
-              t.sep ? (
-                <span key={t.key} className={styles.tbSep} aria-hidden="true" />
-              ) : (
-                <button
-                  key={t.key}
-                  type="button"
-                  className={styles.tool}
-                  title={t.label}
-                  aria-label={t.label}
-                  aria-pressed={t.key === "img" ? undefined : t.on}
-                  onClick={t.run}
-                >
-                  <Icon name={t.icon} size={16} />
-                </button>
-              ),
-            )}
-          </div>
-          {compact && (
-            <span className={styles.moreTools} data-more={moreTools || undefined} aria-hidden="true">
-              <Icon name="chevronRight" size={16} />
-            </span>
-          )}
-          <span className={styles.saveStatus} role="status">
-            {saveStatus === "error" ? "저장 실패" : pending
-              ? "저장 중…" : saveStatus === "saved" ? "저장했어요" : "자동 저장"}
-          </span>
-        </div>
-        {saveStatus === "error" && (
-          <div className={styles.saveError}>
-            <span role="alert">{saveFailure(saveReason, SAVE_FAILED)}</span>
-            <Button size="sm" variant="secondary" onClick={() => void flushEdits()}>
-              다시 저장
-            </Button>
-          </div>
-        )}
-        {imageError && <p className={styles.saveError} role="alert">{imageError}</p>}
-        {deleteError && <p className={styles.saveError} role="alert">{deleteError}</p>}
-      </div>
-
+      )}
+      <MemoNotices
+        saveError={editing.saveError}
+        imageError={imageError}
+        deleteError={editing.deleteError}
+        onRetrySave={() => void editing.flush()}
+      />
       <div className={styles.paper}>
-        <input
-          className={styles.titleInput}
+        <MemoTitle
           value={active.title}
-          onChange={(e) => edits.stage("title", e.target.value)}
-          onBlur={() => edits.commit("title")}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              edits.commit("title");
-              editor?.commands.focus("start");
-            }
+          onChange={editing.stageTitle}
+          onCommit={editing.commitTitle}
+          onEnter={() => {
+            editing.commitTitle();
+            editor?.commands.focus("start");
           }}
-          placeholder="제목을 입력하세요…"
-          aria-label="메모 제목"
         />
-        <div className={styles.tags}>
-          {active.tags.map((t) => (
-            <span key={t} className={styles.tagChip}>
-              #{t}
-              <button
-                type="button"
-                onClick={() => removeTag(t)}
-                aria-label={`${t} 태그 빼기`}
-              >
-                <Icon name="x" size={12} />
-              </button>
-            </span>
-          ))}
-          {tagInputOpen ? (
-            <input
-              ref={tagInputRef}
-              className={styles.tagInput}
-              value={tagDraft}
-              aria-label="새 태그"
-              onChange={(e) => setTagDraft(e.target.value)}
-              onBlur={commitTag}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === "Enter" || e.key === ",") {
-                  e.preventDefault();
-                  commitTag();
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  setTagDraft("");
-                  setTagInputOpen(false);
-                } else if (
-                  e.key === "Backspace" &&
-                  tagDraft === "" &&
-                  active.tags.length > 0
-                ) {
-                  e.preventDefault();
-                  removeTag(active.tags[active.tags.length - 1]);
-                }
-              }}
-              placeholder="태그 입력 후 Enter"
-            />
-          ) : (
-            <button type="button" className={styles.tagAdd} onClick={openTagInput}>
-              <Icon name="plus" size={12} />
-              태그
-            </button>
-          )}
-        </div>
+        <MemoMeta
+          folder={active.folder}
+          tags={active.tags}
+          updatedLabel={compact ? updatedLabel : undefined}
+          onFolder={(folder) => save({ folder })}
+          onAddTag={editing.addTag}
+          onRemoveTag={editing.removeTag}
+        />
         <EditorContent editor={editor} className={styles.bodyHost} />
       </div>
-
-      <div className={styles.foot}>
-        <span>
-          <b>{charCount}</b>자
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          <b>{wordCount}</b>단어
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          읽는 시간 <b>{readMinutes}</b>분
-        </span>
+      <div ref={footRef} className={styles.foot}>
+        <MemoStatusLine
+          status={saveStatusText(editing.status, editing.pending)}
+          stats={stats}
+          updatedLabel={compact ? undefined : updatedLabel}
+        />
+        {compact && toolbar}
       </div>
     </div>
   );

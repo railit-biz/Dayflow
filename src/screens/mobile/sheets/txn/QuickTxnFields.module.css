@@ -1,0 +1,66 @@
+/* 빠른 기록 — 한 줄 입력, 해석 결과, 자주 쓰는 기록 */
+
+.quick input {
+  padding: 0 var(--space-1);
+}
+
+/* 해석 전에도 같은 높이를 지켜 아래 칩이 밀리지 않게 한다 */
+.result {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 104px;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+}
+.amount {
+  margin: 0;
+  line-height: var(--leading-tight);
+}
+/* 좁은 화면에서 긴 금액이 상자를 넘지 않게 줄인다 */
+.amount > span {
+  font-size: clamp(24px, 9vw, var(--text-2xl));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.label {
+  flex: 1;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.summary .day {
+  background: var(--surface);
+}
+.empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--ink-3);
+}
+
+.frequent {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.frequent > button {
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-3);
+}
+.price {
+  flex: none;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}

@@ -8,7 +8,7 @@ import { EVENT_CATEGORIES, EVENT_CATEGORY_COLORS } from "@/lib/categories";
 
 /** 카테고리 → 캘린더 범례 색상 (빠른 입력은 색을 안 고르므로 자동 매핑) */
 export const CAT_COLOR: Record<string, string> = Object.fromEntries(
-  EVENT_CATEGORY_COLORS as [string, string][],
+  EVENT_CATEGORY_COLORS,
 );
 
 export type ParsedEvent = {

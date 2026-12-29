@@ -20,7 +20,7 @@ export default function LoginClient() {
 
 function LoginInner() {
   const searchParams = useSearchParams();
-  const { router, hydrated, isMobile, dark, onSwitch } = useAuthScreen();
+  const { router, hydrated, isMobile, onSwitch } = useAuthScreen();
   const auth = useAuth();
   const rawNext = searchParams.get("next");
   // 외부 주소는 버린다 (open redirect 방지). 구글 로그인에도 같은 값을 넘긴다.
@@ -32,7 +32,7 @@ function LoginInner() {
 
   if (!hydrated) return <AuthSkeleton />;
   if (isMobile) {
-    return <LoginScreen lang="ko" dark={dark} onSwitch={onSwitch} next={next} />;
+    return <LoginScreen lang="ko" onSwitch={onSwitch} next={next} />;
   }
-  return <PCLogin lang="ko" dark={dark} onSwitch={onSwitch} next={next} />;
+  return <PCLogin lang="ko" onSwitch={onSwitch} next={next} />;
 }

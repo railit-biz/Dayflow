@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, IconButton, Segmented } from "@/components/ui";
 import { useEscapeKey } from "@/lib/useEscapeKey";
@@ -38,9 +38,12 @@ function useHiddenTabTitle(message: string) {
   }, [message]);
 }
 
-export interface FocusTimerProps {
-  /** 바깥 래퍼에 합쳐지는 className */
-  className?: string;
+/**
+ * 팝오버는 버튼 오른쪽 끝에 맞춘다. 그러면 본문 왼쪽 끝을 넘어 사이드바를 덮을 때
+ * 오른쪽으로 얼마나 밀지(px).
+ */
+export function panelShift(buttonRight: number, panelWidth: number, mainLeft: number): number {
+  return Math.max(0, Math.ceil(mainLeft - (buttonRight - panelWidth)));
 }
 
 /**
@@ -48,7 +51,7 @@ export interface FocusTimerProps {
  * 팝오버를 닫아도 타이머가 계속 돌도록 패널은 늘 마운트해 두고 hidden 으로만 숨긴다.
  * 포모도로와 타이머 상태는 알약과 끝남 안내에 쓰려고 여기서 들고 있다.
  */
-export function FocusTimer({ className }: FocusTimerProps) {
+export function FocusTimer() {
   const pomodoro = usePomodoro();
   const timer = useCountdown("timer", DEFAULT_TIMER_SECONDS);
   const [open, setOpen] = useState(false);
@@ -73,6 +76,22 @@ export function FocusTimer({ className }: FocusTimerProps) {
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const root = rootRef.current;
+      const main = root?.closest("main");
+      if (!root || !main || !panelRef.current) return;
+      const mainLeft = main.getBoundingClientRect().left + parseFloat(getComputedStyle(main).paddingLeft);
+      setShift(panelShift(root.getBoundingClientRect().right, panelRef.current.offsetWidth, mainLeft));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+
   const label = pomodoro.mode === "focus" ? "집중" : "휴식";
 
   const pillText = pomodoro.remaining === 0 ? "끝" : formatClock(pomodoro.remaining);
@@ -85,7 +104,7 @@ export function FocusTimer({ className }: FocusTimerProps) {
   useHiddenTabTitle(message);
 
   return (
-    <div ref={rootRef} className={className ? `${styles.root} ${className}` : styles.root}>
+    <div ref={rootRef} className={styles.root}>
       <Button
         ref={buttonRef}
         className={styles.pill}
@@ -110,7 +129,9 @@ export function FocusTimer({ className }: FocusTimerProps) {
       </Button>
 
       <div
+        ref={panelRef}
         id={panelId}
+        style={shift ? { right: -shift } : undefined}
         role="dialog"
         aria-label="집중 타이머"
         className={styles.panel}
@@ -118,7 +139,6 @@ export function FocusTimer({ className }: FocusTimerProps) {
       >
         <Segmented<TimerTab>
           aria-label="타이머 종류"
-          size="sm"
           block
           value={tab}
           onChange={setTab}

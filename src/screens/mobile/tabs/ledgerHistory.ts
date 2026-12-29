@@ -3,7 +3,7 @@ import type { Txn } from "@/types";
 
 export type LedgerScope = "all" | "out" | "in" | "sub" | "uncat";
 
-interface LedgerDay {
+export interface LedgerDay {
   date: string;
   items: readonly Txn[];
   total: number;

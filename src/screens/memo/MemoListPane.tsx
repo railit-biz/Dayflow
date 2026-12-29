@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/Icon";
-import { Button, Card, EmptyState, Field, Segmented } from "@/components/ui";
+import { Button, EmptyState, Field, IconButton, Segmented } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
+import a11y from "@/components/ui/visuallyHidden.module.css";
 import { memoExcerpt, memoUpdatedLabel } from "@/data/memos";
 import type { MemoDoc } from "@/types";
+import { memoTitle } from "./memoList";
 import type { MemoSort } from "./memoSearch";
 import styles from "./MemoPage.module.css";
 
@@ -11,8 +14,10 @@ const SORT_OPTIONS: ReadonlyArray<{ value: MemoSort; label: string }> = [
   { value: "title", label: "가나다" },
 ];
 
-interface MemoListPaneProps {
+export interface MemoListPaneProps {
   filtered: readonly MemoDoc[];
+  /** 목록 머리의 "전체 메모 7개" */
+  summary: string;
   selectedId?: MemoDoc["id"];
   search: string;
   setSearch: (search: string) => void;
@@ -28,6 +33,7 @@ interface MemoListPaneProps {
 
 export function MemoListPane({
   filtered,
+  summary,
   selectedId,
   search,
   setSearch,
@@ -52,14 +58,9 @@ export function MemoListPane({
   }, [deletedRow]);
   const searching = Boolean(search.trim());
   return (
-    <Card as="section" padding="none" className={styles.listCol} aria-label="메모 목록">
+    <section className={styles.listCol} aria-label="메모 목록">
       <div className={styles.listHead}>
-        <Field
-          label="메모 검색"
-          hideLabel
-          className={styles.search}
-          leading={<Icon name="search" size={16} />}
-        >
+        <Field label="메모 검색" hideLabel leading={<Icon name="search" size={16} />}>
           <input
             ref={searchInput}
             type="search"
@@ -68,13 +69,10 @@ export function MemoListPane({
             onChange={(e) => setSearch(e.target.value)}
           />
         </Field>
-        <Segmented
-          aria-label="정렬"
-          size="sm"
-          value={sort}
-          onChange={setSort}
-          options={SORT_OPTIONS}
-        />
+        <div className={styles.listTools}>
+          <span>{summary}</span>
+          <Segmented aria-label="정렬" size="sm" value={sort} onChange={setSort} options={SORT_OPTIONS} />
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -97,66 +95,59 @@ export function MemoListPane({
         <ul ref={list} className={styles.list}>
           {filtered.map((m) => {
             const on = selectedId === m.id;
+            const title = memoTitle(m);
             return (
-              <li
-                key={m.id}
-                className={`${styles.memoCard}${on ? ` ${styles.on}` : ""}`}
-              >
+              <li key={m.id} className={cx(styles.row, on && styles.on)}>
                 <button
                   type="button"
-                  className={styles.memoMain}
+                  className={styles.rowMain}
                   aria-current={on ? "true" : undefined}
                   onClick={() => onSelect(m.id)}
                 >
-                  <span className={styles.memoTitle}>
+                  <span className={styles.rowTitle}>
                     {m.pinned && (
                       <span className={styles.pinMark} title="고정됨">
                         <Icon name="pinFilled" size={14} />
-                        <span className={styles.srOnly}>고정됨 · </span>
+                        <span className={a11y.visuallyHidden}>고정됨 · </span>
                       </span>
                     )}
-                    {m.title}
+                    {title}
                   </span>
-                  <span className={styles.memoExcerpt}>
-                    {memoExcerpt(m)}
-                  </span>
-                  <span className={styles.memoMeta}>
+                  <span className={styles.rowExcerpt}>{memoExcerpt(m)}</span>
+                  <span className={styles.rowMeta}>
                     <span>{memoUpdatedLabel(m)}</span>
-                    <span className={styles.memoTagRow}>
-                      {m.tags.slice(0, 2).map((t) => (
-                        <span key={t} className={styles.memoMiniTag}>
-                          #{t}
-                        </span>
-                      ))}
-                    </span>
+                    {m.tags.length > 0 && <span>{m.tags.slice(0, 2).map((tag) => `#${tag}`).join(" ")}</span>}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  className={`${styles.memoStar}${m.starred ? ` ${styles.starred}` : ""}`}
-                  aria-pressed={m.starred}
-                  aria-label={`${m.title} 즐겨찾기`}
-                  title={m.starred ? "즐겨찾기 해제" : "즐겨찾기"}
-                  onClick={() => { if (!busy) onToggleStar(m); }}
-                  aria-disabled={busy}
-                >
-                  <Icon name={m.starred ? "starFilled" : "star"} size={16} />
-                </button>
-                <button
-                  type="button"
-                  className={styles.memoTrash}
-                  aria-label={`${m.title} 메모 삭제`}
-                  title="삭제"
-                  onClick={() => { if (!busy) onDelete(m); }}
-                  aria-disabled={busy}
-                >
-                  <Icon name="trash" size={16} />
-                </button>
+                <span className={styles.rowActions}>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    aria-pressed={m.starred}
+                    aria-label={`${title} 즐겨찾기`}
+                    title={m.starred ? "즐겨찾기 해제" : "즐겨찾기"}
+                    onClick={() => { if (!busy) onToggleStar(m); }}
+                    aria-disabled={busy}
+                  >
+                    <Icon name={m.starred ? "starFilled" : "star"} size={16} />
+                  </IconButton>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    className={styles.trash}
+                    aria-label={`${title} 메모 삭제`}
+                    title="삭제"
+                    onClick={() => { if (!busy) onDelete(m); }}
+                    aria-disabled={busy}
+                  >
+                    <Icon name="trash" size={16} />
+                  </IconButton>
+                </span>
               </li>
             );
           })}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }

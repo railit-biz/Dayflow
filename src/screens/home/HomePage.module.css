@@ -1,4 +1,4 @@
-/* HomePage — docs/redesign-2026-12.md §5.2. 카드 사이 --space-5. */
+/* 홈 배치. 카드 사이 --space-5. */
 
 .page {
   display: flex;
@@ -6,35 +6,29 @@
   gap: var(--space-5);
 }
 
-/* 1·2행: 넓은 열(2) + 오른쪽 열(1). 좁은 창에서는 HomeWidgets 가 .side 한 칸으로 쌓는다. */
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-  gap: var(--space-5);
-  align-items: start;
-}
-.rowStretch {
-  align-items: stretch;
-}
-
-.side {
-  min-width: 0;
+/* 한 줄에서 늘어나는 카드끼리 높이를 맞춘다. 기준 폭의 % 는 세 번째 카드가 같은 줄에 끼어들지
+   못하게 하는 값이고, px 는 한 줄에 둘이 들어가지 않으면 아래로 내리는 값이다. */
+.grid {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: stretch;
   gap: var(--space-5);
 }
-
-/* 위젯을 옮겨 붙이는 자리. 카드가 바깥 줄·칸의 항목으로 바로 놓이게 한다. */
-.host {
-  display: contents;
+.cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
 }
-
-.controls { text-align: right; }
-.editor { text-align: left; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); font-size: var(--text-sm); }
-.editor p { margin: var(--space-2) 0; color: var(--ink-2); }
-.widget { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-1) 0; flex-wrap: wrap; }
-.widget label { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-height: 44px; }
-.widget button { min-width: 44px; min-height: 44px; }
-.custom { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-5); align-items: start; }
-.slot { min-width: 0; }
-.slot:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.wide {
+  flex: 2 1 max(560px, 55%);
+}
+.narrow {
+  flex: 1 1 max(300px, 28%);
+}
+.half {
+  flex: 1 1 max(300px, 40%);
+}
+.full {
+  flex: 1 1 100%;
+}

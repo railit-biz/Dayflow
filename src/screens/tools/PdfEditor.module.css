@@ -1,0 +1,208 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: var(--space-5);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* 본문 폭(ImageTools 의 .page) 기준. 사이드바가 있으면 창보다 232px 좁다. */
+@container (width < 820px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- 미리보기 ---- */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.guide {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+.pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  align-items: end;
+  gap: var(--space-6) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.compact .pages {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-3);
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.page[draggable="true"] {
+  cursor: grab;
+}
+.page[data-dragging] {
+  opacity: 0.45;
+}
+.desk {
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+}
+.compact .desk {
+  padding: var(--space-2);
+}
+/* 실제 PDF 처럼 흰 종이에 여백 없이 맞춘다(pdf.ts 의 buildPdf). 결과물이라 다크에서도 흰색이다. */
+.sheet {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  background: white;
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.name {
+  display: flex;
+  gap: 6px;
+  font-size: var(--text-base);
+}
+.name b {
+  font-weight: var(--weight-semibold);
+}
+.name span {
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.controls .remove {
+  margin-left: auto;
+}
+.add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 170 / 230;
+  margin: 0;
+  border: 1px dashed var(--control-line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.add:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--sunken);
+}
+.add:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.add:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* ---- 설정 ---- */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.compact .settings {
+  gap: var(--space-4);
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.label {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--ink-2);
+}
+.papers {
+  display: grid;
+  gap: var(--space-2);
+}
+.compact .papers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* 키보드가 떠도 아래 고정 줄에 가리지 않게 한다 */
+.filename {
+  scroll-margin-bottom: 96px;
+}
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+.settings .total {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+.total b {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+.total span {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+/* 모바일 아래 고정 줄에서는 두 줄 */
+.total:not(.settings .total) {
+  flex-direction: column;
+  gap: 0;
+}
+@media (pointer: coarse) {
+  .controls > button {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* 좁은 폰에서는 44px 버튼 세 개가 한 칸에 들어가지 않는다. */
+@media (max-width: 359px) {
+  .compact .controls {
+    flex-wrap: wrap;
+  }
+}

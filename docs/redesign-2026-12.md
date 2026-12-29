@@ -1,8 +1,8 @@
 # Dayflow UI/UX 리디자인 명세 (2026-12)
 
-> 작성일: 2026-12-14 · 상태: 구현 진행 중 (브랜치 `feature/sangheon/ui-redesign`)
-> 시안 캔버스: https://claude.ai/artifact/RN7eBpunbCBRoh1T4BaWYy
-> 이 문서가 리디자인 구현의 **단일 기준**이다. 화면별 작업자는 여기 적힌 토큰·컴포넌트·범위만 따른다.
+> 작성일: 2026-12-14 · 마지막 갱신: 2026-12-29
+> UI 의 **단일 기준**이다. 토큰(§3)·공용 컴포넌트(§4)·화면별 구성(§5)은 지금 코드에 맞춰 두었다. §1·§6·§8.6·§9 는 처음 작업 때의 기록이다.
+> 화면을 계산·훅·그리기로 나누는 규칙은 [프론트 규칙](wiki/frontend.md#화면을-나누는-방법), 코드 위치는 [기능별 가이드](wiki/features.md)에 있다.
 
 ## 0. 한 줄 방향
 
@@ -30,13 +30,11 @@
 ## 2. 범위 원칙 (모든 작업자 공통)
 
 - **기능을 없애지 않는다.** 위치와 모양만 바꾼다. 옮기는 기능은 §5 에 적힌 자리로.
-- **새 도메인·스키마·API 를 만들지 않는다.** 예산 설정, 월간 리포트, 명세서 가져오기는 아직 없는 기능이다. 메뉴·버튼을 만들지 않는다.
+- **새 도메인·스키마·API 를 만들지 않는다.** 없는 기능의 메뉴·버튼을 만들지 않는다.
 - **데이터 레이어(`src/data`, `src/server`, `supabase/`)는 건드리지 않는다.** 예외는 §6 에 명시한 작업뿐.
 - 새 글로벌 클래스 금지. 화면 스타일은 컴포넌트 옆 `*.module.css`. 색·크기는 §3 토큰만 쓴다(hex 직접 금지, 인라인 style 은 동적 값에만).
 - UI 문구는 한국어 해요체, 기존 톤. 이모지를 UI 글리프로 쓰지 않는다(아이콘은 `Icon` 컴포넌트).
 - 클릭 요소는 실제 `<button>`/`<a href>`. 터치 타깃 44px 이상(모바일), PC 는 최소 36px.
-- 자기 담당 파일만 수정한다. 다른 담당 파일에 문제가 보이면 고치지 말고 보고한다.
-- git commit/push/branch 조작 금지. 패키지 매니저는 `corepack pnpm` (PATH 에 pnpm 없음).
 
 ## 3. 디자인 토큰
 
@@ -63,6 +61,14 @@
 | `--income` | `#2456C7` | `#7FA8F5` | 수입·입금 | — |
 | `--alert` | `#B73B0C` | `#F0895A` | 예산 초과, 삭제 | `--red` |
 | `--pink` / `--blue` | `#FFC1CE` / `#B9DCEC` | 동일 | 스티커 메모 전용 | 기존 유지 |
+| `--cat-work` | `#B73B0C` | `#F0895A` | 일정 분류 업무 | — |
+| `--cat-me` | `#E89AAC` | 동일 | 일정 분류 개인 | — |
+| `--cat-body` | `#8EC0D6` | 동일 | 일정 분류 운동 | — |
+| `--cat-money` | `#3F8A56` | `#8DD7A4` | 일정 분류 금융 | — |
+| `--cat-etc` | `#55514A` | `#A09A8D` | 일정 분류 기타 | — |
+
+- 일정 색은 `eventColor(event)`(`src/lib/categories.ts`)로 고른다. 화면에서 `event.color` 를 직접 읽지 않는다. 개인·운동은 밝은 바탕에서 대비가 낮아 점으로만 쓰고 분류 이름을 함께 적는다.
+- 라이트 화면 안의 어두운 구역은 `data-theme="dark"` 를 붙인다. 그 요소가 `background: var(--paper); color: var(--ink)` 를 직접 준다.
 
 - 지출 금액은 `--ink` + `−` 기호, 수입은 `--income` + `+` 기호. 색만으로 구분하지 않는다.
 - `--green` 은 남겨 두되 신규 사용 금지. 포인트 컬러 4종(yellow/coral/mint/lilac)은 그대로 `--yellow` 를 바꾼다.
@@ -73,7 +79,7 @@
 
 - 본문 폰트: **Pretendard** 한 벌(`--font-sans`). 숫자는 `font-variant-numeric: tabular-nums`.
 - `--mono` 는 금액 표시에 쓰이고 있으므로 sans + 고정폭 숫자로 바꾸고, 진짜 고정폭이 필요한 곳(코드, kbd)은 `--code`.
-- 손글씨(`--hand`, Gaegu)는 **로고에만**. 스티커 메모도 본문 글꼴을 쓴다(계정·명령어 같은 내용이 읽혀야 해서 2026-12-15 에 바꿈). 페이지 제목 옆 손글씨 부제는 전부 제거.
+- 손글씨(`--hand`, Gaegu)는 **로고(`Brand`)에만**. 스티커 메모도 본문 글꼴을 쓴다(계정·명령어 같은 내용이 읽혀야 해서 2026-12-15 에 바꿈). 페이지 제목 옆 손글씨 부제는 전부 제거.
 
 | 토큰 | 크기/굵기 | 용도 |
 |---|---|---|
@@ -97,26 +103,43 @@
 
 | 컴포넌트 | 요약 |
 |---|---|
-| `Button` | `variant: "primary" \| "secondary" \| "ghost" \| "danger"`, `size: "md"(44px) \| "sm"(36px)`, 실제 `<button>`; `href` 주면 `<a>` |
+| `Button` | `variant: "primary" \| "secondary" \| "ghost" \| "danger"`, `size: "lg"(52px) \| "md"(44px) \| "sm"(36px)`, 실제 `<button>`; `href` 주면 `<a>` |
 | `IconButton` | 정사각 44/36px, `aria-label` 필수 |
 | `Segmented` | `options`, `value`, `onChange`. `role="group"` + `aria-pressed` |
 | `Chip` | 선택형 알약. `selected` 면 `--highlight` 바탕 + `--ink` 테두리 |
 | `Card` | `--surface` + 1px `--line` + `--radius-lg`, `padding` prop |
-| `PageHeader` | 제목(`h1`, `--text-xl`) + 선택적 보조줄 + 우측 액션 슬롯. 손글씨 부제 없음 |
+| `PageHeader` | 제목(`h1`, `--text-xl`) + 선택적 보조줄(`subPlacement: "above" \| "inline" \| "below"`) + 우측 액션 슬롯. 손글씨 부제 없음 |
 | `Amount` | `value`, `type: "in" \| "out"`, 기호·색·고정폭 숫자·`₩` 표기 일괄 처리 |
-| `Badge` | 작은 라벨(`결제`, `입금`, D-day). `tone: "neutral" \| "highlight" \| "income"` |
-| `Field` | `label` + 입력 슬롯 + 오류 문구. 44px 높이 |
+| `Badge` | 작은 라벨(`결제`, `입금`, D-day). `tone: "neutral" \| "highlight" \| "income" \| "alert" \| "soon"` |
+| `Field` | `label` + 입력 슬롯 + 오류 문구. 44px 높이. 모바일 시트는 `labelPosition="inside"`(48px), 큰 금액은 `size="lg"`(60px) |
 | `EmptyState` | 제목 + 한 줄 설명 + 선택적 액션 |
+| `SegmentedNav` | 주소로 나뉘는 탭 한 줄. 링크 + `aria-current="page"`, 좁으면 가로 스크롤 |
+| `TextLink` | 밑줄 글자 링크(`--text-sm`, `--ink-2`). 터치 기기에서 누르는 자리 44px |
+| `Notice` | 알림 한 줄(최소 52px). `tone: "neutral" \| "alert"`, `icon`, `action` |
+| `ProgressBar` | 비율 막대 12px/`thin` 8px. `tone: "normal" \| "near" \| "over" \| "muted"`, `marker`(경과선), `mark`(예산 지점) |
+| `StackedBar` | 전체를 몫으로 나눈 막대. 이름과 금액을 적은 범례를 함께 둔다 |
+| `Switch` | 44×26. 켜짐은 `--ink` 바탕 + `--highlight` 손잡이, 다크는 `--on-ink` 손잡이(밝은 바탕에 노랑이 묻혀서) |
+| `Checkbox` | 진짜 체크박스 + 글자. 줄 전체 44px |
+| `RowList` · `Row` | 카드 안 줄 목록. 구분선은 줄 안쪽 여백 안에만 |
+| `KeyValueList` | 이름–값 `<dl>` |
+| `Table` | 실제 표. 줄 52/`compact` 44, 머리 40, 좁으면 표만 스크롤 |
+| `Avatar` · `Dot` · `Marker` · `DoneMark` | 사용자 원 · 색 점 · 형광펜 · 완료 체크 원 |
+
+`src/components/` 의 `Brand`(로고), `Paper`(점 무늬 판·스티커 종이), `ConfirmActions`(목록 줄의 확인 묶음), `billing/PlanComparison`(무료·Pro 비교표)도 함께 쓴다.
+
+예산 상태는 `budgetUsage(쓴 돈, 예산)`(`src/lib/budget-status.ts`) 하나로 정한다. 85%부터 "거의 다 썼어요", 쓴 돈이 예산 이상이면 "초과".
+
+공용 부품과 화면 부품은 props 만 받아 그리고, 상태·저장·조회는 훅이나 부르는 쪽에 둔다. 상태별 문구와 역할은 `tests/support/render.ts` 로 확인한다.
 
 ## 5. 정보 구조와 화면별 명세
 
-### 5.1 PC 셸 (`src/components/Shell.*`, `app/dashboard/layout.tsx`)
+### 5.1 PC 셸 (`src/components/Shell.tsx` 가 내보내는 `AppFrame`·`Sidebar`·`Topbar`·`Loading`, `app/dashboard/layout.tsx`)
 
 - 사이드바 내비는 **한 줄 항목**(44px, 아이콘 + 라벨). 보조 설명 줄 제거.
   - 홈
   - 머니: 거래(`/dashboard/txns`), 정기구독
   - 일상: 캘린더, 메모
-  - 도구: 연봉 계산기, 대출 이자 계산기, (플래그 켜진 경우) 이미지 자르기, 이미지 → PDF
+  - 도구: 연봉 계산기, 대출 이자 계산기, (플래그 켜진 경우) 이미지 자르기, 이미지 → PDF. 이미지 도구로 가도 사이드바는 그대로다
 - "가계부" 항목은 없앤다. `/dashboard/ledger` 는 `/dashboard/txns` 로 리다이렉트.
 - 하단: 사용자 행(아바타·이름·플랜) + 환경설정 + 로그아웃. 무료 플랜 로그인 사용자에게만 Pro 안내 카드(설정의 계정 탭으로 이동, 가격은 `src/lib/payments/pricing.ts` 에서 읽음).
 - 높이 700px 에서도 내비가 잘리지 않아야 한다(넘치면 내비 영역만 스크롤).
@@ -126,52 +149,84 @@
 
 위에서부터:
 
-1. **상단 줄**: 날짜 + 데이터 기반 제목(예산 사용률에 따라 "이번 달은 예산 안쪽이에요" / "예산이 얼마 안 남았어요" / "이번 달 예산을 넘었어요", 거래가 없으면 "오늘도 차근차근 적어봐요"). 오른쪽에 빠른 기록 입력(Enter → 기존 빠른 기록 모달에 내용 전달), 검색 버튼(⌘K), 집중 타이머 버튼(누르면 기존 타이머 3종을 담은 팝오버).
-2. **1행**: `BudgetHero`(넓게) + `Upcoming`.
-   - `BudgetHero`: 남은 예산(= 이번 달 월급 실수령 − 지출, 기존 MoneyFlow 계산 유지), 월급일까지 D-day, 하루 사용 가능 금액, 사용률 막대 + "오늘" 표시(이번 달 경과율), 분류별 지출 상위 5, 수입/지출/고정비(활성 구독의 월 환산 합계) 요약.
-   - `Upcoming`: 앞으로 14일의 일정(`useEvents`) + 구독 결제일(`useSubscriptions`) + 다음 월급일을 날짜별로 묶어 최대 6줄.
-3. **2행**: 왼쪽 열에 `DeskBoard` + `RecentTxns`(최근 5건, 실제 `<table>`, 행 클릭 시 수정 모달, "전체 거래" 링크), 오른쪽 열에 `Checklist`(압축형) + 설정에서 켠 경우 미니 달력.
-4. **`DeskBoard` "내 보드"**: 스티커 메모(최대 3장) · 오늘의 한 줄(daily-log) · 자주 쓰는 정보(pinned-info)를 카드 하나 안의 점 무늬 판에 붙여 둔다. 윗줄은 스티커 3장, 아랫줄은 종이 두 장. 따로 떨어진 카드 세 장으로 나누지 않는다(한 판에 모여 있는 밀도가 이 영역의 성격이다). 테이프 장식은 판에 붙은 것에만 쓴다.
+1. **상단 줄**(`Topbar`): 날짜 + 예산 상태에 따른 제목("이번 달은 예산 안쪽이에요" / "예산이 얼마 안 남았어요" / "이번 달 예산을 다 썼어요" / "이번 달 예산을 넘었어요", 거래나 급여 기록이 없으면 "오늘도 차근차근 적어봐요"). 오른쪽은 빠른 기록 입력(Enter → 빠른 기록 모달에 내용 전달), 검색(⌘K), 집중 타이머(누르면 타이머 3종 팝오버), 위젯 편집, 테마 버튼.
+2. **세 줄 배치**(`HomeGrid`): 기본은 아래와 같고 모두 2:1 이다. 본문이 좁으면 한 줄씩 쌓인다.
+
+   | 줄 | 넓은 자리 | 좁은 자리 |
+   |---|---|---|
+   | 1 | `BudgetHero` | `Upcoming` |
+   | 2 | `DeskBoard` | `Checklist` |
+   | 3 | `RecentTxns` | `MiniCalendar`(설정에서 켠 경우) |
+
+   - 순서와 숨김을 바꾸면 `homeCells()` 가 순서대로 읽으며 줄을 다시 묶는다. 넓은 것과 좁은 것이 이웃하면 2:1, 좁은 것끼리는 반반, 짝이 없으면 한 줄 전체.
+   - `BudgetHero`: 남은 예산(= 이번 달 급여 − 지출, 이 화면의 형광펜 하나), 월급일까지 D-day, 오늘의 예산, 사용률 막대 + "오늘" 표시(이번 달 경과율), 분류별 지출 상위 5, 수입·지출·고정비(활성 구독의 월 환산 합계).
+   - `Upcoming`: 앞으로 14일의 일정 + 구독 결제일 + 다음 월급일을 날짜순으로 최대 6줄.
+   - `Checklist`: 끝낸 일은 맨 아래에 접어 둔다.
+   - `RecentTxns`: 최근 5건, 실제 `<table>`, "전체 거래" 링크.
+3. **`DeskBoard` "내 보드"**: 스티커 메모(무료 3장·Pro 12장) · 오늘의 한 줄(daily-log) · 자주 쓰는 정보(pinned-info)를 카드 하나 안의 점 무늬 판에 붙여 둔다. 따로 떨어진 카드로 나누지 않는다(한 판에 모여 있는 밀도가 이 영역의 성격이다).
    - 자주 쓰는 정보는 한 줄에 정보 하나(제목·구분선 없음). 비워 두고 나가면 지워진다.
    - 오늘의 한 줄은 종이에 바로 적는다(상자 안에 상자를 두지 않는다).
    - 모바일은 홈 탭 끝에 `DailyLogCard` · `PinnedInfoCard` 를 카드로 둔다.
+4. **위젯 편집**(`WidgetEditor`): 상단 버튼이 모달을 연다. 무료면 같은 버튼이 Pro 안내를 연다. 모바일은 홈 맨 아래에서 펼친다.
 
-- 홈의 도구 홍보 카드 3장은 제거(사이드바와 중복). 타이머 3장은 상단 팝오버로 이동.
-- `MiniCalendar` 안의 저장되지 않는 "한 줄 메모"(HomePage 로컬 state)는 제거.
-- 1440×900 에서 1·2행이 스크롤 없이 대부분 보여야 한다.
+- 홈에 도구 홍보 카드를 두지 않는다(사이드바와 중복).
 
 ### 5.3 거래 (`src/screens/txns/`, `src/screens/ledger/`)
 
-- 가계부 + 거래내역을 `/dashboard/txns` 하나로 합친다.
-- 상단: 제목 "거래" + 월 이동(‹ 2026년 12월 ›) + 액션(CSV 내보내기, 영수증 첨부, ＋ 기록).
-- 합계 띠: 수입 / 지출 / 남은 돈 / 건수 (선택한 달 기준).
-- 탭 `내역 | 분석`.
-  - 내역: 필터 한 줄(유형 세그먼트, 분류 선택, 검색) → `<table>`(날짜·내역·분류·금액, 같은 날은 날짜 한 번만) → 페이징(25건) → 오른쪽 상세 패널(기존 기능 유지).
-  - 분석: 기존 가계부의 월별 추이 막대 + 분류별 지출.
-- `TxnModal` 의 "⚡ B+C" 배지 제거, 칩의 이모지 제거.
+- 가계부 + 거래내역은 `/dashboard/txns` 하나다.
+- 머리: 제목 "거래" + 월 이동(‹ 2026년 12월 ›) + 액션(CSV 내보내기, 거래 가져오기, ＋ 기록 추가).
+- **탭 다섯 개**를 PC 는 `SegmentedNav`(모바일은 §5.6)로 두고 주소로 나눈다(`txnTabs.ts`). 달·필터·쪽은 탭을 옮겨도 남는다.
+
+  | 탭 | 주소 | 구성 |
+  |---|---|---|
+  | 내역 | `/dashboard/txns` | 합계 카드 → 알림 줄(예산 초과, 정기결제 후보) → 목록 카드 + 상세 카드 |
+  | 분석 | `?tab=analysis` | 합계 카드 → 소비 리포트 + 월별 추이 → 분류별 지출 + (Pro 분류 비교 / 무료 안내 카드) → Pro 연간 분석 |
+  | 예산 | `?tab=budget` | 왼쪽 예산 목록, 오른쪽 추가·수정 폼 |
+  | 저축 목표 | `?tab=goals` | 왼쪽 목표 목록, 오른쪽 추가·수정 폼 |
+  | 반복 · 자동 분류 | `?tab=auto` | 왼쪽 반복 거래와 정기결제 후보, 오른쪽 자동 분류 규칙 |
+
+- 합계 카드: 남은 돈(가장 크게) / 수입 / 지출 / 건수. 내역과 분석 탭에만 있고 고른 달 기준이다.
+- 목록: 필터 한 줄(유형 세그먼트, 분류 선택, 검색) → `<table>`(날짜·내역·분류·금액, 같은 날은 날짜 한 번만) → 쪽 나누기(12건).
+- 예산은 보고 있는 달과 상관없이 늘 이번 달이다. 그래서 예산 초과 알림은 이번 달을 볼 때만 내역 탭에 띄운다.
+- 예산·저축 목표는 무료 한도가 차면 추가 폼 자리에 안내 카드(`LimitCard`)를 둔다. 한도 안의 항목은 계속 고칠 수 있다.
+- 가져오기 모달은 단계마다 폭이 다르다(붙여넣기 560 · 미리보기 1040 · 결과 440). 미리보기는 확인이 필요한 거래와 그대로 가져올 거래를 나눈다.
 
 ### 5.4 메모 (`src/screens/memo/`)
 
-- 보기 방식 `보드 | 목록` 세그먼트.
-  - 목록: 기존 3단(폴더 · 목록 · 에디터) 그대로, 새 토큰으로 정돈.
-  - 보드: 왼쪽 폴더, 위쪽 "고정한 메모" 줄, 아래 점 격자 보드에 메모 카드를 자유 배치(끌어서 이동). 본문에 이미지가 있으면 첫 장을 카드 위에 표시. 스티커 메모(sticky-notes 도메인, 최대 3장)도 보드에 함께 놓인다.
-  - 카드 위치는 서버에 컬럼이 없으므로 **브라우저에만 저장**(`src/store/memoBoard.ts`, zustand persist). 위치가 없는 메모는 자동 격자 배치.
-- 에디터는 `src/screens/memo/MemoEditor.tsx` 로 분리해 export(모바일 메모가 재사용).
+- 머리(메모 수·마지막 편집, 빠른 검색, 새 메모) 아래 왼쪽에 폴더·태그(폭 184), 그 옆 카드 하나 안에 목록(290)과 편집기.
+- 편집기는 PC 가 서식·동작 줄 → 제목 → 본문 → 상태 순서, 모바일은 제목 → 본문 → 상태 → 서식 순서로 서식 줄이 키보드 바로 위에 붙는다.
+- 에디터는 `src/screens/memo/MemoEditor.tsx` 를 PC·모바일이 함께 쓴다.
+- 빠른 검색은 전체 검색(⌘K)과 같은 틀(`SearchFrame`)이다.
+- 처음 계획에 있던 자유 배치 "보드 보기"는 만들지 않았다.
 
-### 5.5 정기구독 · 캘린더 · 설정 · 계산기
+### 5.5 정기구독 · 캘린더 · 설정 · 계산기 · 이미지 도구
 
-- 정기구독: PC 추가를 모바일 시트 대신 기존 `SubEditModal` 의 생성 모드로. `SubsClient.tsx` 의 `AddSubSheet` import 제거.
-- 캘린더: `EventModal` 의 "⚡ B+C" 배지·이모지 제거, 토큰 정돈.
-- 설정: 프로필 아바타 대체 문자 정렬 수정, 공용 컴포넌트로 정돈.
-- 연봉·대출 계산기: 토큰 정돈, 손글씨 부제 제거.
+- 정기구독: 다음 결제 + 앞으로 7일(날짜마다 두 건까지 이름) 카드와 매달 나가는 돈 카드 → 구독 표(결제일·금액·이름순). 일시정지한 구독은 늘 뒤에 둔다. 추가·수정은 `SubFormModal` 하나.
+- 캘린더: 달력 카드(아래에 분류 범례) + 고른 날 카드(280). 오늘은 "오늘" 배지, 고른 날은 테두리.
+- 설정: 왼쪽 검색·섹션 목록(200) + 오른쪽 카드. 바로 저장되는 것은 `Switch`·`Chip`, 아직 없는 것은 섹션 맨 아래 `ComingSoonCard` 에 모은다. 계정 · 결제는 현재 플랜 → 무료·Pro 비교표(무료일 때만) → 결제 내역.
+- 연봉·대출 계산기: 왼쪽 입력, 오른쪽 결과. 대출은 아래에 상환표(처음 8회차). 나눈 막대(`StackedBar`)에는 금액을 적은 범례를 함께 둔다.
+- 이미지 도구: 비로그인은 공개 머리줄, 로그인하면 사이드바. 편집 화면은 왼쪽 미리보기, 오른쪽 설정(320). 모바일은 저장 줄을 아래에 고정한다.
 
 ### 5.6 모바일 (`src/screens/mobile/`)
 
-- 탭: **홈 / 거래 / ＋ / 캘린더 / 메모**. 기존 "메뉴"는 상단 오른쪽 프로필 버튼으로 이동(구독·알림·프로필·테마·도구 그대로).
-- 홈: 남은 예산 카드 → 다가오는 일 → 최근 거래 → 스티커 한 줄 → (아래로) 오늘 할 일.
-- 빠른 기록 시트: 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 분류·날짜 칩) → 자주 쓰는 기록 → 자세히 입력 / 저장.
-- 시트는 **열릴 때만 마운트**하거나 닫힌 동안 `inert` + `visibility: hidden`. `.dfm` 은 `overflow: clip`.
-- 메모 탭: 폴더 칩 + 고정 먼저 정렬된 목록 → 메모 열면 `MemoEditor` 재사용.
+- 탭: **홈 / 거래 / ＋ / 캘린더 / 메모**. 구독·결제 알림·월급일·테마·도구·프로필은 상단 오른쪽 프로필 버튼의 "내 메뉴"에 있다.
+- 홈: 남은 예산 카드 → 다가오는 일(최대 4줄) → 최근 거래(3건) → 스티커 한 줄 → 오늘 할 일 → 오늘의 한 줄 → 자주 쓰는 정보.
+- 거래: 맨 위 칩 한 줄(`ChipNav`)로 PC 와 같은 다섯 보기를 나눈다. 주소도 같은 `?tab=` 이다.
+  - 내역: 이번 달 요약(남은 예산, 급여 기록이 없으면 지출) → 예산 초과 알림 → 거르기 칩과 날짜별 목록. 날짜 묶음은 "더 보기"로 늘린다.
+  - 분석: 소비 리포트 → 분류별 지출 → 월별 흐름 → 정기결제 후보 알림 → Pro 분석(무료는 안내). 이번 달만 보여 준다.
+  - 예산 · 저축 목표 · 반복 · 자동 분류: 목록이 먼저다. 추가 폼은 버튼 뒤에 접어 두고, 수정 폼은 그 항목 안에서 연다. 폼은 한 번에 하나만 연다. 무료 한도 안내를 누르면 업그레이드 시트가 열린다.
+- 계산기: PC 와 같은 화면에 `SubHeader` 머리줄(뒤로 + 제목)만 바꿔 쓴다.
+- 캘린더: 날짜 칸에는 분류 색 점(세 개까지), 아래에 고른 날의 일정.
+- 빠른 기록 시트: 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 분류·날짜) → 자주 쓰는 기록 → 자세히 입력 / 저장.
+- 시트는 **열릴 때만 마운트**한다(닫히는 애니메이션이 끝나면 지운다).
+- 메모 탭: 스티커 줄 → 폴더 칩 + 고정 먼저 정렬된 목록 → 메모를 열면 `MemoEditor` 재사용.
+- 업그레이드 시트에는 무료·Pro 비교표(`PlanComparison` 의 `layout="compact"`)를 둔다.
+
+### 5.7 랜딩 · 인증
+
+- 랜딩(`src/screens/landing/`): 머리 → 첫 화면(홈 예시) → 기능 → 체험(`#demo`) → 미리보기 → FAQ → 시작 안내 → 바닥글. 늘 라이트다.
+  - 앱에 있는 기능만 적는다. 이용자 수·후기·절약 비율·걸리는 시간을 약속하지 않는다. 예시 금액은 `sample.ts` 에만 두고 서로 맞아야 한다(`tests/landing.test.ts`).
+- 로그인·가입(PC): 왼쪽 어두운 소개 구역(`data-theme="dark"`) + 오른쪽 폼. 비밀번호 찾기는 왼쪽에 네 단계를 보여 준다. 모바일은 폼만 둔다. 폼 내용(`LoginForm`·`SignupForm`·`RecoveryRequest`·`RecoveryReset`)은 PC·모바일이 같다.
 
 ## 6. 데이터 관련 예외 작업
 
@@ -179,12 +234,12 @@
 
 ## 7. 검증
 
-- 게이트: `corepack pnpm verify` (typecheck + lint + test + build) 초록.
+- 게이트: `pnpm verify` (typecheck + lint + test + build) 초록.
 - 화면 확인: `pnpm dev:demo`로 시드 데이터를 띄우고 `/dashboard`에서 라이트·다크, 1440px·390px 확인.
 
-## 8. 1단계 구현 결과 — 화면 작업자가 지켜야 할 계약 (2026-12-14)
+## 8. 토큰·공용 컴포넌트 사용법
 
-토큰·글꼴, 공용 컴포넌트, 공용 chrome, PC 셸은 구현이 끝났고 typecheck·lint·build 를 통과했다. 아래는 그 작업자들이 남긴 사용법이다. 화면 작업자는 이 절의 이름·props 를 그대로 쓴다.
+토큰·글꼴, 공용 컴포넌트, PC 셸을 쓰는 방법이다. 이 절의 이름·props 를 그대로 쓴다. §8.2 에 없는 새 부품(`Switch`·`Table` 등)의 props 는 `src/components/ui/` 의 타입을 본다.
 
 ### 8.1 토큰과 글꼴
 
@@ -212,7 +267,7 @@
 - `--on-highlight` #1D1B16 (다크도 같음): 형광·스티커(yellow/pink/blue/highlight) 위 글자. 스티커 안에서 var(--ink) 를 쓰면 다크에서 밝아지니 반드시 이걸 쓰세요.
 - `--income` #2456C7 / #7FA8F5: 수입·입금 (+ 기호와 함께)
 - `--alert` #B73B0C / #F0895A: 예산 초과, 삭제
-- `--yellow` #FFE27A: 실제 값. app/dashboard/layout.tsx 가 html 인라인으로 덮어씁니다.
+- `--yellow` #FFE27A: 실제 값. src/hooks/useBodyTheme.ts 가 html 인라인으로 덮어씁니다.
 - `--yellow-edge`, `--pink`, `--pink-edge`, `--blue`, `--blue-edge`, `--tape`, `--tape-edge`: 스티커 전용. 다크에서도 같은 값입니다.
 - `--green`: 레거시. 신규 사용 금지입니다.
 - `--scrim` rgba 45% / 60%: 모달·시트 뒤에 까는 막
@@ -254,27 +309,10 @@
 - 모서리: `--radius-sm` 8, `--radius-md` 12, `--radius-lg` 16, `--radius-pill` 999px. 기존 md 14 → 12, lg 22 → 16 으로 값이 바뀌었습니다.
 - 간격: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-5` 20, `--space-6` 24, `--space-7` 32. 카드 안쪽은 --space-6, 카드 사이는 --space-5 입니다.
 
-## 바뀐 글로벌 클래스 동작 (이름은 유지)
-- `.card`: 그림자 없음, --radius-lg. `.card-pad` 는 24, `.grid` 간격은 20.
-- `.timer-btn`: 보조 버튼 모양. 36px, --line-strong 테두리, color --ink 명시.
-- `.timer-btn.primary`: 바탕 --ink, 글자 --on-ink. 예전의 노란 글자가 아닙니다.
-- `.icon-btn`: 36px 정사각.
-- `.field` 입력: 44px, --surface 바탕, --control-line 테두리.
-- `.seg`: --sunken 트랙 위에 선택 칸만 --surface + --shadow-sm.
-- `.cat-chip`: 36px 알약. 선택(`.on`)은 --highlight 바탕, --on-highlight 글자, --ink 테두리.
-- `.modal`: --radius-lg, --shadow-lift. 머리 구분선은 실선, 바닥 영역은 --surface.
-- `.tag`: 12/600, --sunken 바탕, --radius-sm. 대문자 변환 없음.
-- `.section-h h2` 앞의 막대 장식을 없앴습니다.
+## 남아 있는 글로벌 클래스
+- 화면이 쓰는 것은 모달 틀(`.modal-head`·`.modal-body`·`.modal-foot`)뿐입니다. `.modal` 은 --radius-lg, --shadow-lift 이고 머리 제목은 h2·h3 모두 같은 모양입니다.
+- `.field`, `.seg`, `.cat-chip`, `.color-chip`, `.section-h`, `.row`, `.muted`, `.tag` 는 정의만 남아 있고 쓰는 화면이 없습니다. 새로 쓰지 않습니다.
 - 다크에서는 `color-scheme: dark` 입니다. 그래서 글자색을 지정하지 않은 button·input 은 글자가 밝아집니다. 밝은 바탕(스티커·형광) 위 컨트롤은 color 를 꼭 명시하세요.
-
-## var(--code) 로 바꿔야 할 곳 (담당 밖이라 고치지 않음)
-- 반드시 바꿀 곳
-  - src/screens/memo/MemoPage.module.css:637 `.memoBody :global(code)`
-  - src/screens/memo/MemoPage.module.css:644 `.memoBody :global(pre)`
-  - src/components/Modal.css:97 `.quick-tip code`
-- kbd(Shell.module.css:324, SearchOverlay.module.css:51·185, MemoPage.module.css:794)는 시안이 `font: inherit` 라서 sans 그대로 둬도 됩니다.
-- 영수증 흉내 영역(ReceiptUploadModal.module.css:518 `.rcptOcrCard`, mobile.module.css:1426 `.dfmReceipt`)은 고정폭 느낌을 원할 때만 --code 를 쓰세요.
-- 나머지 --mono 용처(금액·숫자 약 140곳)는 그대로 두면 됩니다.
 
 ### 8.2 공용 컴포넌트 (`src/components/ui`)
 
@@ -307,6 +345,7 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
 4) Chip — pill <button type="button">
   selected?: boolean   (true/false sets aria-pressed; leaving it out makes a plain button)
   size?: "md" | "sm"   (44 / 36px, default "md")
+  current?: boolean   (the view being shown: aria-current="page"; do not combine with selected)
   children?: ReactNode; className?: string; + button props
   Selected = --highlight background, --ink border, --on-highlight text, weight 600.
 
@@ -316,12 +355,14 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
   heading?: ReactNode   (card title, 15/600)
   headingLevel?: 2 | 3   (default 2)
   actions?: ReactNode   (right side of the header row, e.g. a "전체 거래" link)
+  touchHead?: boolean   (mobile card header, 44px high so its link is easy to tap)
   children?: ReactNode; className?: string; + HTML props
   The prop is called heading, not title, because title would clash with the native tooltip attribute.
 
 6) PageHeader — <header>
   title: ReactNode   (renders as h1, --text-xl/700)
-  sub?: ReactNode   (small line ABOVE the title, 13px --ink-3, e.g. "12월 14일 월요일")
+  sub?: ReactNode   (small line, 13px --ink-3, e.g. "12월 14일 월요일")
+  subPlacement?: "above" | "inline" | "below"   (default "above")
   actions?: ReactNode   (right-side button group, wraps on narrow screens)
   children?: ReactNode   (same row, right after the h1, e.g. the ‹ 2026년 12월 › month switcher)
   className?: string; + HTML props
@@ -338,7 +379,7 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
   For strings: formatAmount(value: number, opts?: { type?: "in" | "out"; signed?: boolean }): string follows the same rules (use it for aria-label, title and similar). MINUS_SIGN = "−".
 
 8) Badge — <span>, 12/600, --radius-sm
-  tone?: "neutral" | "highlight" | "income" | "alert"   (default "neutral")
+  tone?: "neutral" | "highlight" | "income" | "alert" | "soon"   (default "neutral"; soon = 준비중)
   neutral = --sunken background, --ink text ("결제"). highlight = --highlight with --on-highlight ("D-11"). income = --income with --on-ink ("입금"). alert = --alert with --on-ink.
   children?: ReactNode; className?: string; + span props
 
@@ -362,11 +403,9 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
 ### 8.3 공용 화면 요소
 
 - 페이지 제목은 `PageHeader`, 필터는 `Segmented`, 금액은 `Amount`를 쓴다.
-- 캘린더의 월간 그리드는 `CalendarPage.module.css`에 둔다. 오늘은 강조색, 선택일은 테두리로 구분한다. 좁은 칸에서는 시작 시각을 감추고 선택한 날짜의 목록에 정확한 시간을 표시한다.
+- 캘린더의 월간 그리드는 `src/screens/calendar/MonthCard.module.css`에 둔다. 오늘은 강조색 배지, 선택일은 테두리로 구분한다. 정확한 시간은 선택한 날짜의 목록에 표시한다.
 - 홈과 캘린더는 `CalendarEventRow`를 공유한다. 일정 수정 버튼은 마우스를 올리지 않아도 보이고, 일정 제목과 장소가 길면 줄바꿈한다.
 - 모달 닫기는 `ModalCloseButton`, 삭제는 `Button`의 danger 변형을 사용한다.
-- Selected chips: .cat-tile.on, .time-chip.on and .duration-row button.on use --highlight + --on-highlight with an --ink border (no more ink background with yellow text).
-- .seg.big no longer fixes the track height. Its buttons are 38px, so the track is 44px.
 - Search: SearchEntry ids are now home/txns/subs/calendar/memo/salary/loan/crop/pdf/settings. Transaction results use id "txns" (was "ledger"); the SearchEntry type itself is unchanged.
 - DemoBanner: uses `<Button variant="primary" size="sm">`. The `.banner .cta` rule in DemoBanner.module.css keeps it dark (--on-highlight background, --highlight text) in both light and dark mode, and 44px on touch screens.
 - The modal and the search overlay use --shadow-lift, following styles.css and the token stage.
@@ -374,45 +413,39 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
 ### 8.4 PC 셸 (Shell · Icon · nav)
 
 [Topbar] import { Topbar, type TopbarProps } from "@/components/Shell";
-props: { headline?: string; onQuickEntry?: (text: string) => void; onSearch?: () => void; dark?: boolean; onToggleDark?: () => void; timerSlot?: React.ReactNode }
+props: { today: Date; headline?: string; onQuickEntry?: (text: string) => void; onSearch?: () => void; dark?: boolean; onToggleDark?: () => void; timerSlot?: React.ReactNode; widgetSlot?: React.ReactNode }
 - headline 이 없거나 "" 이면 "오늘도 차근차근 적어봐요" 를 씁니다. 날짜("12월 14일 월요일")는 Topbar 가 직접 그립니다(<time>, h1 위).
-- 빠른 기록 입력칸은 onQuickEntry 를 줄 때만 보입니다(숨은 라벨 "빠른 기록", 폭 320px, Field 사용). Enter 를 누르면 trim 한 내용으로 onQuickEntry(text) 를 호출하고 칸을 비웁니다. 빈 문자열과 한글 조합 중의 Enter 는 무시합니다.
-- 검색 버튼("검색 ⌘K", aria-keyshortcuts 지정)은 onSearch 를 줄 때만 보입니다. 테마 버튼(aria-label "다크 모드로 바꾸기"/"라이트 모드로 바꾸기")은 onToggleDark 를 줄 때만 보입니다. timerSlot 은 오른쪽 끝에 그대로 놓입니다.
+- 빠른 기록 입력칸은 onQuickEntry 를 줄 때만 보입니다(숨은 라벨 "빠른 기록", 폭 260~340px, Field 사용). Enter 를 누르면 trim 한 내용으로 onQuickEntry(text) 를 호출하고 칸을 비웁니다. 빈 문자열과 한글 조합 중의 Enter 는 무시합니다.
+- 검색 버튼("검색 ⌘K", aria-keyshortcuts 지정)은 onSearch 를 줄 때만 보입니다. 테마 버튼(aria-label "다크 모드로 바꾸기"/"라이트 모드로 바꾸기")은 onToggleDark 를 줄 때만 보입니다. 순서는 빠른 기록 → 검색 → timerSlot → widgetSlot → 테마입니다.
 - 루트는 <header>, 제목은 h1(--text-xl/700) 입니다. 아래 여백은 --space-5 입니다.
 
 [Icon] import { Icon } from "@/components/Icon"; props { name: string; size?: number (기본 18); className?: string }. 24 격자, 선 굵기 1.6, currentColor, 항상 aria-hidden.
-전체 이름: home, wallet, repeat, crop, pdf, coin, cash, note, settings, bell, moon, sun, plus, check, x, play, pause, reset, arrow, arrowUp, arrowDown, search, trash, cal, sparkle, zap, coffee, target, flame, copy, folder, star, starFilled, pin, pinFilled, tag, bold, italic, list, image, link, more, history, quote, h1, logout, close, arrowRight, chevronLeft, chevronRight, chevronDown, chevronUp, filter, download, upload, receipt, board, timer, user, edit, calculator, alert
+전체 이름: home, wallet, repeat, crop, pdf, coin, cash, note, settings, bell, moon, sun, plus, check, x, play, pause, reset, arrow, arrowUp, arrowDown, search, trash, cal, sparkle, zap, coffee, target, flame, copy, folder, star, starFilled, pin, pinFilled, tag, bold, italic, list, image, link, more, history, quote, h1, logout, close, arrowRight, chevronLeft, chevronRight, chevronDown, chevronUp, filter, download, upload, receipt, board, timer, user, edit, calculator, alert, info, minus, rotateLeft, rotateRight, flipHorizontal, clock, mail, lock, key, shield, eye, eyeOff
 (close 는 x 와 모양이 같습니다. more 는 가로 점 3개입니다.)
 
 [Sidebar] <Sidebar active={NavKey | null} />. 예전 onSelect prop 은 없앴고, 항목이 next/link 로 직접 이동합니다.
 active 키(NavKey, src/lib/nav.ts 의 NAV_KEYS): "home" | "txns" | "subs" | "calendar" | "memo" | "salary" | "loan" | "crop" | "pdf" | "settings". "settings" 이면 하단 환경설정 버튼이 눌린 모양이 됩니다.
 pathToNavKey(pathname) 대응: /dashboard → home, /dashboard/ledger → txns, /dashboard/cash → loan, /tools/crop·/tools/pdf → crop·pdf, 그 밖의 경로는 null.
 
-[기타 export] Shell.tsx 의 AppFrame({ sidebar, top?, children }) 는 .app 2단 틀이고 top 은 본문 칸 맨 위 띠(데모 배너) 자리입니다. LoadingScreen 은 전체 화면 로고 + 뼈대, PageSkeleton 은 본문 자리 뼈대입니다. 두 화면 모두 role=status, 0.15초 늦게 나타나며 prefers-reduced-motion 을 따릅니다. 타입 AppFrameProps, SidebarProps, TopbarProps.
+[기타 export] Shell.tsx 의 AppFrame({ sidebar?, top?, children }) 는 2단 틀이고(sidebar 가 없으면 한 칸) top 은 본문 칸 맨 위 띠(데모 배너) 자리입니다. LoadingScreen 은 전체 화면 로고 + 뼈대, PageSkeleton 은 본문 자리 뼈대입니다. 두 화면 모두 role=status, 0.15초 늦게 나타나며 prefers-reduced-motion 을 따릅니다. 타입 AppFrameProps, SidebarProps, TopbarProps.
 nav.ts 의 export 는 NAV_KEYS, type NavKey, navKeyToHref(key)(기존과 동일), pathToNavKey(pathname) 입니다.
 
 ### 8.5 공용 연결부 (이미 구현됨 — 그대로 쓴다)
 
-- **빠른 기록 전달**: `useModalStore().openTxn(undefined, text)` 를 부르면 거래 모달이 빠른 기록 모드로 열리고 입력칸에 `text` 가 들어간 채 시작한다. (`src/store/modal.ts`, `ModalState.quickText`, `TxnModal` 의 `initialQuickText` → `TxnQuick` 의 `initialText`)
+- **빠른 기록 전달**: `useModalStore().openTxn(undefined, text)` 를 부르면 거래 모달이 빠른 기록 모드로 열리고 입력칸에 `text` 가 들어간 채 시작한다. (`src/store/modal.ts`, `ModalState.quickText`, `TxnModal` 의 `initialQuickText` → `useQuickEntry` 의 `initialText`)
 - **검색 열기**: `useSearchStore((s) => s.setOpen)(true)` (`src/store/search.ts`). dashboard layout 과 `HomeClient` 는 이미 이 store 를 쓴다.
 - **금액 포맷**: `formatWon` / `formatAmount` 은 `ko-KR` 로 고정됐다. 금액 표시는 공용 `Amount` 를 우선 쓴다.
 
-### 8.6 문서 대조에서 확인된 기능 결함 — 해당 화면 작업자가 함께 고친다
+### 8.6 처음 점검에서 확인한 기능 결함 (모두 고침)
 
-- **정기구독 수정·삭제·상태 변경이 저장되지 않는다.** `SubsPage.tsx` 의 `SubEditModal` 저장·삭제 버튼이 `onClose` 만 부른다. `useSubscriptions()` 의 `upsert` / `remove` 로 실제 저장되게 한다(추가는 `AddSubSheet` 가 하는 방식 참고).
-- **모바일 스티커 메모는 조회만 된다.** 추가·수정·삭제 경로가 없고 "전체 →" 가 동작하지 않는다.
-- **모바일 메뉴의 이미지 도구 항목은 route 가 null** 이라 눌러도 이동하지 않는다.
+- **정기구독 수정·삭제·상태 변경이 저장되지 않았다.** 저장·삭제 버튼이 `onClose` 만 불렀다. 지금은 `useSubscriptions()` 의 `upsert` / `remove` 로 끝난다.
+- **모바일 스티커 메모는 조회만 됐다.** 지금은 스티커 시트로 추가·수정·삭제한다.
+- **모바일 메뉴의 이미지 도구 항목이 이동하지 않았다.** 지금은 `/tools/*` 링크다.
 - 정의되지 않은 CSS 변수 사용: `--shadow-lg`(MemoPage.module.css), `--mint`(mobile/screens/Notifications.tsx), `--serif`(mobile/screens/Theme.tsx) → §3 토큰으로 바꾼다.
 
 ### 8.7 검증 명령
 
-`package.json` 의 `verify` 는 안에서 `pnpm` 을 다시 부르는데 이 환경의 PATH 에는 pnpm 이 없다. 아래처럼 PATH 를 잡고 쓴다.
-
-```bash
-export PATH="/tmp/claude-1000/s/001589154349/scratchpad/bin:$PATH"   # corepack pnpm 실행 파일
-pnpm exec tsc --noEmit
-pnpm exec eslint <내 파일들> --ext .ts,.tsx --max-warnings 0
-```
+`pnpm verify`(typecheck + lint + test + build). 한 파일만 돌리는 방법은 [테스트](wiki/testing.md#한-파일한-테스트만-돌리기).
 
 ## 8.9 입력 모달 (일정 · 거래)
 
@@ -422,7 +455,13 @@ pnpm exec eslint <내 파일들> --ext .ts,.tsx --max-warnings 0
 - 일정 색은 분류를 따라간다(범례와 같게). 거래의 결제 수단, 일정 알림처럼 저장·동작하지 않는 입력은 두지 않는다.
 - 폼 뼈대 스타일은 `src/components/ModalForm.module.css` 를 같이 쓴다.
 
-## 9. 진행 상황 (2026-12-15 기준)
+## 9. 진행 상황
+
+### 2026-12-29 두 번째 리디자인
+
+모든 화면을 새 시안에 맞추고 계산·훅·그리기로 나눴다. 바뀐 모양은 §4·§5 에 있다. 기능·데이터·DB 는 바꾸지 않았다.
+
+아래는 2026-12-15 에 적은 기록이다. 그 뒤 바뀐 것은 §5 가 맞다.
 
 1차분(홈·거래·메모 목록·모바일 탭, 토큰·공용 컴포넌트)은 `main` 에 올라가 운영 배포됐다(`de5e76e`). 그 뒤 "실제 사용자가 막히지 않게" 정리한 2차분은 아래와 같다. typecheck · lint · build 통과, 데모 데이터로 PC 6개 화면과 모바일 3개 화면을 눈으로 확인했다. 실제 Supabase 로그인 상태에서의 확인은 하지 않았다.
 
@@ -445,12 +484,12 @@ pnpm exec eslint <내 파일들> --ext .ts,.tsx --max-warnings 0
 
 ### 남은 것
 
-- 메모 **보드 보기**(§5.4) — 미구현. 목록 보기만 있다.
+- 메모 보드 보기(§5.4) — 만들지 않았다. 목록 보기만 있다.
 - **알림** — 푸시·이메일·일정 알림 모두 없다. 설정에는 "준비중" 으로만 보인다.
 - **이용약관·개인정보처리방침은 초안이다.** `/terms`·`/privacy` 의 운영자 정보와 시행일을 `src/lib/legal.ts` 에 채우고 내용을 확인한 뒤 배포한다.
 - Supabase 대시보드 설정(Site URL · Redirect URLs · SMTP · 메일 템플릿)과 마이그레이션 0013 적용 — README "운영 전 Supabase 설정".
 - ~~Pro 로 잠긴 기능이 아직 없다.~~ 이후 스티커·반복 거래·자동 분류·저축 목표 한도와 Pro 전용 표시가 생겼다. 현재 목록은 `docs/wiki/architecture.md` "플랜으로 막힌 기능".
 - 연봉 계산기 요율은 2025년 기준이다. 2026년 공식 요율로 갱신 필요.
-- `landing.css` 의 일부 클래스(`.section`, `.footer`, `.hero` …)가 아직 전역이다.
+- ~~랜딩 전용 전역 CSS.~~ 지우고 구역마다 CSS 모듈로 옮겼다.
 - `db.types.ts` 재생성(0009·0011·0012 반영).
 - 실제 로그인 상태 점검: `docs/supabase-e2e-checklist.md`.

@@ -7,7 +7,7 @@ import { useTransactions } from "@/data/transactions";
 import { toLocalYmd } from "@/lib/date";
 import { EnvBadge } from "@/components/EnvBadge";
 import { Icon } from "@/components/Icon";
-import { IconButton } from "@/components/ui";
+import { Avatar, IconButton } from "@/components/ui";
 
 import { MobileHome } from "@/screens/mobile/tabs/Home";
 import { MobileLedger } from "@/screens/mobile/tabs/Ledger";
@@ -20,7 +20,7 @@ import { useMobileNavigation } from "@/screens/mobile/useMobileNavigation";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { ToastHost } from "@/screens/mobile/shared/Toast";
 import {
-  BUDGET_HEADLINE,
+  budgetHeadline,
   useMonthBudget,
 } from "@/screens/mobile/shared/budget";
 import { SubscriptionsScreen } from "@/screens/mobile/screens/Subscriptions";
@@ -72,7 +72,6 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     });
   const { user } = useAuth();
   const userName = user?.displayName || user?.email?.split("@")[0] || "";
-  const avatarChar = (userName[0] ?? "나").toUpperCase();
   const { all: txnsAll } = useTransactions();
   const budget = useMonthBudget(txnsAll);
 
@@ -139,16 +138,11 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   } else if (stackTop === "theme") {
     page = <ThemeScreen onBack={popStack} />;
   } else if (stackTop === "salary" || stackTop === "loan") {
-    // 계산기는 PC 화면을 그대로 쓴다(자체 제목·반응형 배치를 갖고 있다).
+    // 계산기는 PC 와 같은 화면을 쓴다. onBack 을 주면 뒤로 버튼이 있는 머리줄을 그린다.
     page = (
-      <>
-        <SubHeader title="도구" onBack={popStack} />
-        <div className={styles.dfmToolPage}>
-          <Suspense fallback={null}>
-            {stackTop === "salary" ? <SalaryCalcPage /> : <LoanCalcPage />}
-          </Suspense>
-        </div>
-      </>
+      <Suspense fallback={null}>
+        {stackTop === "salary" ? <SalaryCalcPage onBack={popStack} /> : <LoanCalcPage onBack={popStack} />}
+      </Suspense>
     );
   } else if (stackTop === "menu") {
     page = (
@@ -173,7 +167,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     );
   } else if (tab === "ledger") {
     page = (
-      <MobileLedger budget={budget} onOpenTxn={sheets.txnDetail.show} onAddTxn={sheets.addTxn.show} />
+      <MobileLedger budget={budget} onOpenTxn={sheets.txnDetail.show} onAddTxn={sheets.addTxn.show} onUpgrade={sheets.upgrade.show} />
     );
   } else if (tab === "calendar") {
     page = (
@@ -194,7 +188,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     );
   }
 
-  const headline = BUDGET_HEADLINE[budget.tone];
+  const headline = budgetHeadline(budget);
   const title =
     tab === "home"
       ? userName
@@ -209,11 +203,11 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         <header className={styles.dfmTop} inert={memoDetailsOpen}>
           <div className={styles.dfmTitleBlock}>
             <p className={styles.dfmDate}>{todayLabel()} <EnvBadge /></p>
-            <h1 className={styles.dfmTitle}>{title}</h1>
+            <h1 className={`${styles.dfmTitle} ${tab === "home" ? styles.dfmTitleLong : ""}`}>{title}</h1>
           </div>
           <div className={styles.dfmTopActions}>
-            <IconButton aria-label="검색" onClick={sheets.search.show}>
-              <Icon name="search" />
+            <IconButton variant="ghost" aria-label="검색" onClick={sheets.search.show}>
+              <Icon name="search" size={20} />
             </IconButton>
             <button
               type="button"
@@ -221,7 +215,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
               onClick={() => navigate("menu")}
               aria-label="내 메뉴 (구독·프로필·테마·도구)"
             >
-              <span aria-hidden="true">{avatarChar}</span>
+              <Avatar name={userName} fallback="나" />
             </button>
           </div>
         </header>
@@ -252,7 +246,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
               onClick={fabAction.run}
               aria-label={fabAction.label}
             >
-              <Icon name="plus" size={24} />
+              <Icon name="plus" size={22} />
             </button>
           </div>
           {TABS_AFTER_ADD.map((item) => (
@@ -296,7 +290,7 @@ const TabButton = ({
     onClick={() => onSelect(tab)}
     aria-current={active ? "page" : undefined}
   >
-    <Icon name={TAB_ITEMS[tab].icon} size={22} />
+    <Icon name={TAB_ITEMS[tab].icon} size={20} />
     <span className={styles.label}>{TAB_ITEMS[tab].label}</span>
   </button>
 );

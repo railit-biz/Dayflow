@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button, Card } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import { saveFailure } from "@/data/source/save-error";
@@ -7,7 +7,7 @@ import styles from "./StickyNotes.module.css";
 
 export interface PaperProps {
   className?: string;
-  /** 보드 위에 붙는 종이로 그린다(홈 보드). 없으면 혼자 서는 카드(모바일). */
+  /** PC 홈 보드 위에 놓는다. 없으면 혼자 서는 카드(모바일)이고 누르는 곳이 44px 로 커진다. */
   onBoard?: boolean;
 }
 
@@ -20,37 +20,25 @@ export function SaveError({ reason, onRetry }: { reason?: unknown; onRetry: () =
   );
 }
 
-/** 카드 또는 보드 위 종이 — 머리줄(제목 + 오른쪽 동작)과 본문. */
+/** 카드 — 머리줄(제목 + 오른쪽 동작)과 본문. 보드 위에서는 한 단계 낮은 제목을 쓴다. */
 export function Panel({
-  onBoard,
+  onBoard = false,
   heading,
   actions,
   className,
   children,
 }: PaperProps & { heading: string; actions?: ReactNode; children: ReactNode }) {
-  const headingId = useId();
-  if (!onBoard) {
-    return (
-      <Card
-        as="section"
-        padding="sm"
-        className={cx(styles.deskCard, className)}
-        heading={heading}
-        actions={actions}
-      >
-        {children}
-      </Card>
-    );
-  }
   return (
-    <section className={cx(styles.paper, className)} aria-labelledby={headingId}>
-      <div className={styles.paperHead}>
-        <h3 id={headingId} className={styles.paperTitle}>
-          {heading}
-        </h3>
-        {actions}
-      </div>
+    <Card
+      as="section"
+      padding="sm"
+      headingLevel={onBoard ? 3 : 2}
+      touchHead={!onBoard}
+      className={cx(onBoard ? styles.paper : styles.deskCard, className)}
+      heading={heading}
+      actions={actions}
+    >
       {children}
-    </section>
+    </Card>
   );
 }

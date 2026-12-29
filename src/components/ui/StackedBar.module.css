@@ -1,0 +1,16 @@
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.bar > span {
+  flex: 0 1 0;
+  min-width: 2px;
+}
+@media (forced-colors: active) {
+  .bar > span {
+    forced-color-adjust: none;
+  }
+}

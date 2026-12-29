@@ -1,182 +1,133 @@
 "use client";
 
-import { Fragment, useMemo, useRef, useState, type FormEvent } from "react";
+import { useId, type RefObject } from "react";
 import { Icon } from "@/components/Icon";
-import { Card, EmptyState, Field, IconButton } from "@/components/ui";
-import { useChecklist } from "@/data/checklist";
-import { saveFailure } from "@/data/source/save-error";
-import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
+import { Card, Checkbox, EmptyState, Field, IconButton } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
+import accessibility from "@/components/ui/visuallyHidden.module.css";
 import type { ChecklistTask } from "@/types";
-import { neighborTask, splitTasks } from "./checklistOrder";
-import { keepFocus } from "./keepFocus";
+import { useChecklistPanel } from "./useChecklistPanel";
 import styles from "./Checklist.module.css";
 
-export interface ChecklistProps {
-  /** 바깥 Card 에 합쳐지는 className (그리드 배치용) */
-  className?: string;
+/** 홈 "오늘 할 일" — 추가·완료·삭제. 끝낸 일은 맨 아래에 접어 둔다. */
+export function Checklist() {
+  return <ChecklistView {...useChecklistPanel()} />;
 }
 
-/**
- * 홈 "오늘 할 일" 압축 카드 — 추가·완료 토글·삭제.
- * 개수 제한은 두지 않는다. 모바일 홈과 데이터 계층에는 제한이 없어서, PC 에만 상한을 두면
- * 이미 있는 할 일이 상한보다 많을 때 머리의 "N개 남음" 과 "최대 N개" 안내가 어긋났다.
- */
-export function Checklist({ className }: ChecklistProps) {
-  const { data: tasks, upsert, remove } = useChecklist();
-  const [input, setInput] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [announcement, setAnnouncement] = useState("");
-  const writing = useRef(false);
-  const listRef = useRef<HTMLUListElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+export interface ChecklistViewProps {
+  pending: readonly ChecklistTask[];
+  completed: readonly ChecklistTask[];
+  /** 새 할 일 칸의 글 */
+  input: string;
+  saving: boolean;
+  error: string;
+  /** 화면 낭독기에 알릴 저장 결과 */
+  announcement: string;
+  completedOpen: boolean;
+  onInput: (text: string) => void;
+  onAdd: () => void;
+  onToggle: (task: ChecklistTask) => void;
+  onRemove: (task: ChecklistTask) => void;
+  onToggleCompleted: () => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  completedRef?: RefObject<HTMLButtonElement | null>;
+}
 
-  const run = async (work: () => Promise<unknown>, failure: string, onSuccess?: () => void) => {
-    if (writing.current) return;
-    writing.current = true;
-    setSaving(true);
-    setError("");
-    setAnnouncement("");
-    try {
-      await work();
-      onSuccess?.();
-    } catch (reason) {
-      setError(saveFailure(reason, failure));
-    } finally {
-      writing.current = false;
-      setSaving(false);
-    }
-  };
-
-  const { pending, completed } = useMemo(() => splitTasks(tasks), [tasks]);
-  const ordered = [...pending, ...completed];
-
-  const rowOf = (t: ChecklistTask) =>
-    listRef.current?.querySelector<HTMLElement>(`[id="todo-${t.id}"]`) ?? null;
-
-  /** 옮기거나 지운 뒤 next 의 체크 칸으로, 없으면 입력칸으로 포커스를 보낸다. */
-  const focusAfter = (t: ChecklistTask, next: ChecklistTask | undefined) =>
-    keepFocus(rowOf(t), () => (next && rowOf(next)?.querySelector("input")) ?? inputRef.current);
-
-  const toggle = (t: ChecklistTask) => {
-    const nextDone = !t.done;
-    // 끝낸 항목은 아래로 내려가므로 다음 할 일로 간다. 되돌린 항목과 마지막 할 일은 그 자리에 둔다.
-    const next = nextDone ? (neighborTask(pending, t.id) ?? t) : t;
-    const focusNext = focusAfter(t, next);
-    void run(() => upsert({
-      ...t,
-      done: nextDone,
-      completedAt: nextDone ? new Date().toISOString() : undefined,
-    }), SAVE_FAILED, () => {
-      setAnnouncement(nextDone ? `"${t.text}" 끝냈어요` : `"${t.text}" 다시 할 일로 옮겼어요`);
-      focusNext?.();
-    });
-  };
-
-  const del = (t: ChecklistTask) => {
-    const focusNext = focusAfter(t, neighborTask(ordered, t.id));
-    void run(() => remove(t.id), DELETE_FAILED, () => {
-      setAnnouncement(`"${t.text}" 삭제했어요`);
-      focusNext?.();
-    });
-  };
-
-  const add = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const text = input.trim();
-    if (!text) return;
-    const form = e.currentTarget;
-    void run(async () => {
-      await upsert({ text, done: false, time: "지금" });
-      setInput((current) => current.trim() === text ? "" : current);
-    }, SAVE_FAILED, () => {
-      // 추가 버튼으로 저장하면 버튼이 비활성이 되므로 이어서 적을 수 있게 입력으로 돌려준다.
-      const active = document.activeElement;
-      if (!active || active === document.body || form.contains(active)) inputRef.current?.focus();
-    });
-  };
-
-  const renderTask = (t: ChecklistTask) => (
-    <li id={`todo-${t.id}`} tabIndex={-1} className={t.done ? `${styles.task} ${styles.done}` : styles.task}>
-      <label className={styles.taskMain}>
-        <input
-          type="checkbox"
-          className={styles.check}
-          checked={t.done}
-          aria-disabled={saving || undefined}
-          onChange={() => toggle(t)}
-        />
-        <span className={styles.taskLabel}>{t.text}</span>
-        {t.time && <span className={styles.taskMeta}>{t.time}</span>}
-      </label>
-      <IconButton
-        size="sm"
-        variant="ghost"
-        className={styles.taskDel}
-        aria-label={`"${t.text}" 삭제`}
-        aria-disabled={saving || undefined}
-        onClick={() => del(t)}
-      >
-        <Icon name="trash" size={16} />
-      </IconButton>
-    </li>
+export function ChecklistView({
+  pending, completed, input, saving, error, announcement, completedOpen,
+  onInput, onAdd, onToggle, onRemove, onToggleCompleted, inputRef, completedRef,
+}: ChecklistViewProps) {
+  const completedId = useId();
+  const total = pending.length + completed.length;
+  const renderTask = (task: ChecklistTask) => (
+    <TaskRow key={task.id} task={task} saving={saving} onToggle={onToggle} onRemove={onRemove} />
   );
 
   return (
     <Card
       as="section"
-      padding="sm"
-      className={className ? `${styles.card} ${className}` : styles.card}
+      className={styles.card}
       heading="오늘 할 일"
-      actions={
-        tasks.length > 0 ? (
-          <span className={styles.count}>
-            {pending.length === 0 ? "모두 끝냈어요" : `${pending.length}개 남음`}
-          </span>
-        ) : undefined
-      }
+      actions={total > 0 ? (pending.length === 0 ? "모두 끝냈어요" : `${pending.length}개 남음`) : undefined}
     >
-      <form className={styles.addTask} onSubmit={add}>
+      <form className={styles.addTask} onSubmit={(e) => { e.preventDefault(); onAdd(); }}>
         <Field label="새 할 일" hideLabel className={styles.addField}>
           <input
             ref={inputRef}
             placeholder="할 일을 입력하고 Enter"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => onInput(e.target.value)}
           />
         </Field>
-        <IconButton
-          type="submit"
-          aria-label="할 일 추가"
-          disabled={saving || !input.trim()}
-        >
+        <IconButton type="submit" aria-label="할 일 추가" disabled={saving || !input.trim()}>
           <Icon name="plus" size={18} />
         </IconButton>
       </form>
-      <p className={styles.srOnly} role="status">{announcement}</p>
+      <p className={accessibility.visuallyHidden} role="status">{announcement}</p>
       {error && <p className={styles.error} role="alert">{error}</p>}
 
-      {tasks.length === 0 ? (
+      {total === 0 && (
         <EmptyState
           compact
           title="오늘 할 일이 비어 있어요"
           description="위 칸에 적고 Enter 를 눌러 추가해요."
         />
-      ) : (
-        <ul ref={listRef} className={styles.tasks}>
-          {/* 한 배열로 그려야 완료로 옮겨 갈 때 행이 새로 만들어지지 않고 포커스가 남는다. */}
-          {ordered.map((t, i) => (
-            <Fragment key={t.id}>
-              {i === pending.length && i > 0 && (
-                <li className={styles.divider} aria-hidden="true">
-                  완료 {completed.length}
-                </li>
-              )}
-              {renderTask(t)}
-            </Fragment>
-          ))}
-        </ul>
+      )}
+      {pending.length > 0 && <ul className={styles.tasks}>{pending.map(renderTask)}</ul>}
+      {completed.length > 0 && (
+        <div className={styles.completed}>
+          <button
+            ref={completedRef}
+            type="button"
+            className={styles.fold}
+            aria-expanded={completedOpen}
+            aria-controls={completedOpen ? completedId : undefined}
+            onClick={onToggleCompleted}
+          >
+            <Icon name="check" size={16} />
+            <span className={styles.foldLabel}>완료 {completed.length}개</span>
+            <Icon name={completedOpen ? "chevronUp" : "chevronDown"} size={16} />
+          </button>
+          {completedOpen && (
+            <ul id={completedId} aria-label="완료한 일" className={styles.tasks}>{completed.map(renderTask)}</ul>
+          )}
+        </div>
       )}
     </Card>
+  );
+}
+
+function TaskRow({ task, saving, onToggle, onRemove }: {
+  task: ChecklistTask;
+  saving: boolean;
+  onToggle: (task: ChecklistTask) => void;
+  onRemove: (task: ChecklistTask) => void;
+}) {
+  return (
+    <li id={`todo-${task.id}`} tabIndex={-1} className={cx(styles.task, task.done && styles.done)}>
+      <Checkbox
+        className={styles.taskMain}
+        checked={task.done}
+        // disabled 로 막으면 저장하는 동안 포커스를 잃는다.
+        aria-disabled={saving || undefined}
+        onChange={() => onToggle(task)}
+        label={
+          <>
+            <span className={styles.taskLabel}>{task.text}</span>
+            {task.time && <span className={styles.taskMeta}>{task.time}</span>}
+          </>
+        }
+      />
+      <IconButton
+        size="sm"
+        variant="ghost"
+        className={styles.taskDel}
+        aria-label={`"${task.text}" 삭제`}
+        aria-disabled={saving || undefined}
+        onClick={() => onRemove(task)}
+      >
+        <Icon name="trash" size={16} />
+      </IconButton>
+    </li>
   );
 }

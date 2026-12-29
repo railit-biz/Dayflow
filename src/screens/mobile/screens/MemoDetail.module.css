@@ -1,10 +1,15 @@
 /* 모바일 메모 편집 화면 — 탭 화면 위를 덮는 전체 화면. 시트(z 50)보다는 아래. */
 .screen {
+  /* 바닥의 서식 줄이 쓰는 안전 영역. 키보드가 뜨면 홈 표시줄이 가려져 필요 없다. */
+  --memo-safe-bottom: env(safe-area-inset-bottom, 0px);
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: var(--paper);
+  background: var(--surface);
   color: var(--ink);
+}
+.screen[data-keyboard] {
+  --memo-safe-bottom: 0px;
 }
 .panel {
   box-sizing: border-box;
@@ -13,11 +18,38 @@
   height: 100%;
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
-/* 공용 머리줄은 본문 여백 안에 놓인다. 이 화면은 여백이 없어 직접 준다. */
-.panel > header {
+.panel:focus {
+  outline: none;
+}
+
+/* 정보 팝오버가 본문 위로 내려오므로 본문보다 위에 쌓는다. */
+.head {
+  position: relative;
+  z-index: 2;
   flex: none;
+  display: flex;
+  align-items: center;
+  padding: calc(var(--space-1) + env(safe-area-inset-top)) var(--space-1) var(--space-1);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.head > button {
+  color: var(--ink);
+}
+.head h1 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4) var(--space-2);
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 여섯 버튼과 제목이 320px 에 들어가게 간격을 두지 않는다. */
+.head > div > div {
+  gap: 0;
 }
 
 .body {
@@ -27,7 +59,7 @@
   /* 끝까지 밀어도 화면 전체가 따라 움직이지 않게 한다. */
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  /* 위에 붙은 서식 줄에 가리지 않게 한다. */
-  scroll-padding-top: 68px;
-  padding-bottom: env(safe-area-inset-bottom);
+  /* 위의 실패 안내와 바닥의 서식 줄에 가리지 않게 한다. useMemoBody.ts 의 COMPACT_CARET 과 같은 값.
+     아래 안쪽 여백은 두지 않는다. 두면 바닥에 붙은 줄이 그만큼 떠오른다. */
+  scroll-padding-block: 68px 120px;
 }
