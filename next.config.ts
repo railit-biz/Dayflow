@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
   },
+  // 비밀 링크 페이지(app/guide)가 실행 중에 읽는 문서를 배포본에 넣는다.
+  outputFileTracingIncludes: { "/guide/[token]": ["./docs/wiki/overview.md"] },
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 
