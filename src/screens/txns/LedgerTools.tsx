@@ -88,7 +88,7 @@ function RulePanel({ budget, rules, spent, rows }: { rows: readonly Txn[]; budge
             </div>
             <ConfirmActions name={r.label} label="삭제" variant="ghost" busy={busy} note="기존 거래는 그대로 남아요."
               confirm={<Button size="sm" variant="danger" disabled={busy} aria-label={`${r.label} 삭제 확정`} onClick={async () => {
-                if (await run({ id: r.id })) { clear(); heading.current?.focus(); }
+                if (await run({ id: r.id })) { if (editing === r.id) clear(); heading.current?.focus(); }
               }}>삭제 확정</Button>}>
               <Button size="sm" disabled={busy || inactive} aria-label={`${r.label} 금액 수정`} onClick={() => {
                 setEditing(r.id); setAmount(String(r.amount)); setInvalid("");
