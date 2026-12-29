@@ -31,3 +31,18 @@ test("확인 중에는 해지만, 예약한 뒤에는 상태만 보여 준다", 
     assert.match(reserved.html, /해지를 예약했어요/);
   }
 });
+
+test("상태마다 할 수 있는 일만 버튼으로 보인다", async () => {
+  const cases: Array<[Partial<BillingSummary>, string[], RegExp]> = [
+    [{ status: "trialing" }, ["카드 변경", "구독 해지"], /무료 체험 중/],
+    [{ status: "past_due" }, ["카드 변경", "구독 해지"], /결제하지 못했어요/],
+    [{ status: "canceled" }, ["다시 구독하기"], /해지했어요/],
+    [{ status: "none" }, [], /^$/],
+    [{ status: "expired" }, [], /^$/],
+  ];
+  for (const [patch, labels, text] of cases) {
+    const view = await buttons(patch);
+    assert.deepEqual(view.labels, labels, patch.status);
+    assert.match(view.html, text);
+  }
+});
