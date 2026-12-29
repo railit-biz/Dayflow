@@ -15,3 +15,13 @@ export function keyboardInsets(bounds: { top: number; bottom: number }, viewport
   const top = Math.min(covered, Math.max(0, Math.round(viewport.offsetTop - bounds.top)));
   return { top, bottom: covered - top, covered };
 }
+
+const CARET_GAP = 16;
+
+/**
+ * 커서가 바닥에 붙은 서식 줄 위로 보이려면 더 내려야 하는 거리. 이미 보이면 0.
+ * 서식 줄은 스크롤 영역 안쪽 바닥을 덮으므로 그 높이만큼 보이는 자리가 줄어든다.
+ */
+export function hiddenCaretScroll(caretBottom: number, scrollerBottom: number, footHeight: number): number {
+  return Math.max(0, caretBottom + CARET_GAP - (scrollerBottom - footHeight));
+}

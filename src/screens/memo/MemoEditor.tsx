@@ -9,8 +9,6 @@ const RichTextEditor = lazy(() => import("./RichTextEditor"));
 export interface MemoEditorProps {
   /** 편집할 메모. 최신 값은 메모 캐시에서 같은 id 로 다시 찾아 쓴다. */
   memo: MemoDoc;
-  /** 주면 머리 오른쪽 끝에 닫기 버튼이 생긴다(보드 패널, 모바일 화면). */
-  onClose?: () => void;
   /** 삭제 확인 후 remove 가 끝나면 호출된다. 부모는 여기서 선택을 비우거나 화면을 닫는다. */
   onDeleted?: (id: MemoDoc["id"]) => void;
   /** 저장(upsert)이 끝날 때마다 저장된 메모로 호출된다. */
@@ -18,8 +16,12 @@ export interface MemoEditorProps {
   /** 필터가 바뀌어도 저장 대기 중인 편집기를 유지한다. */
   onPendingChange?: (id: MemoDoc["id"] | null) => void;
   flushBeforeLeave?: RefObject<(() => Promise<boolean>) | null>;
-  /** 모바일 전체 화면. 바깥 화면이 스크롤하고 서식 줄만 위에 남아 키보드가 떠도 본문 자리가 생긴다. */
+  /** 모바일 전체 화면. 바깥 화면이 스크롤하고 상태와 서식 줄이 바닥(키보드 바로 위)에 붙는다. */
   compact?: boolean;
+  /** 고정·즐겨찾기·정보·링크·삭제를 그릴 자리(모바일 화면 머리). 없으면 편집기 위쪽에 둔다. */
+  actionsSlot?: HTMLElement | null;
+  /** 바닥에 붙는 묶음. 바깥 화면이 커서가 가리는지 계산할 때 높이를 잰다. */
+  footRef?: RefObject<HTMLDivElement | null>;
   className?: string;
 }
 
