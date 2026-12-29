@@ -237,7 +237,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
         </div>
       </Card>
 
-      <LedgerTools rows={all} viewMonth={month} />
+      <LedgerTools rows={all} />
       <Segmented
         aria-label="보기"
         className={styles.tabs}

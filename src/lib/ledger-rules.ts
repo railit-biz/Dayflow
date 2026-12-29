@@ -1,3 +1,4 @@
+import { budgetUsage, type BudgetUsage } from "@/lib/budget-status";
 import { toLocalYmd } from "@/lib/date";
 import type { Txn } from "@/types";
 
@@ -68,4 +69,44 @@ export function annualTotals(rows: readonly Txn[], year: number, today: string) 
     else { expense += Math.abs(row.amount); month.expense += Math.abs(row.amount); }
   }
   return { months, income, expense, net: income - expense };
+}
+
+/** 무료 한도를 넘겨 멈춘 규칙. 규칙은 등록한 순서대로 온다. */
+const isStopped = (index: number, pro: boolean) => !pro && index >= FREE_RULES;
+
+export interface BudgetRow {
+  rule: LedgerRule;
+  spent: number;
+  usage: BudgetUsage;
+  /** 무료 한도를 넘겨 알림과 계산에서 빠진 예산 */
+  stopped: boolean;
+}
+
+/** 분류별 예산과 이번 달 사용량. spending 은 spendingByCategory 의 결과. */
+export function budgetRows(rules: readonly LedgerRule[], spending: ReadonlyMap<string, number>, pro: boolean): BudgetRow[] {
+  return rules.filter((rule) => rule.kind === "budget").map((rule, index) => {
+    const spent = spending.get(rule.category) ?? 0;
+    return { rule, spent, usage: budgetUsage(spent, rule.amount), stopped: isStopped(index, pro) };
+  });
+}
+
+export interface OverBudget { category: string; excess: number }
+
+/** 예산보다 더 쓴 분류. 딱 맞게 쓴 예산과 멈춘 예산은 알리지 않는다. */
+export function overBudgets(rows: readonly BudgetRow[]): OverBudget[] {
+  return rows.filter((row) => !row.stopped && row.usage.excess > 0)
+    .map(({ rule, usage }) => ({ category: rule.category, excess: usage.excess }));
+}
+
+export interface RepeatRow {
+  rule: LedgerRule;
+  /** 다음에 기록할 날짜(YYYY-MM-DD) */
+  nextDate: string;
+  stopped: boolean;
+}
+
+export function repeatRows(rules: readonly LedgerRule[], pro: boolean): RepeatRow[] {
+  return rules.filter((rule) => rule.kind !== "budget").map((rule, index) => ({
+    rule, nextDate: dueDate(rule.next_month, rule.billing_day), stopped: isStopped(index, pro),
+  }));
 }

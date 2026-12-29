@@ -15,3 +15,25 @@ export function savingsProgress({ target, saved, deadline }: GoalInput, today: s
     monthly: months ? Math.ceil(remaining / months) : null,
   };
 }
+
+export interface GoalRow {
+  goal: SavingsGoal;
+  percent: number;
+  remaining: number;
+  /** 목표일까지 매월 모아야 하는 돈. 기한이 지났으면 null. */
+  monthly: number | null;
+  state: "saving" | "done" | "overdue";
+  /** 무료 한도를 넘겨 보관만 하는 목표 */
+  stored: boolean;
+}
+
+export function goalRows(goals: readonly SavingsGoal[], today: string, pro: boolean): GoalRow[] {
+  return goals.map((goal, index) => {
+    const { percent, remaining, monthly } = savingsProgress(goal, today);
+    return {
+      goal, percent, remaining, monthly,
+      state: remaining === 0 ? "done" : monthly === null ? "overdue" : "saving",
+      stored: !pro && index >= FREE_GOALS,
+    };
+  });
+}
