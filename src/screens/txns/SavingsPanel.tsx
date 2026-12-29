@@ -1,68 +1,51 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { ConfirmActions } from "./ConfirmActions";
 import { Button, Field, formatAmount } from "@/components/ui";
-import { useSavingsGoals } from "@/data/useSavingsGoals";
-import { FREE_GOALS, savingsProgress, type SavingsGoal } from "@/lib/savings";
+import { FREE_GOALS } from "@/lib/savings";
+import { useGoalForm } from "./useGoalForm";
 import styles from "./LedgerTools.module.css";
 
 export function SavingsPanel() {
-  const { goals, busy, error, save, today, pro } = useSavingsGoals();
-  const [editing, setEditing] = useState<SavingsGoal>();
+  const form = useGoalForm();
+  const { rows, busy, error, editing, values, set } = form;
   const heading = useRef<HTMLElement>(null);
-  const [message, setMessage] = useState("");
-  const full = !pro && goals.length >= FREE_GOALS;
-  // 기한이 지난 목표도 모은 금액이나 이름만 고쳐 저장할 수 있게 원래 목표일까지는 허용한다.
-  const minDeadline = editing && editing.deadline < today ? editing.deadline : today;
-  function reset() { setEditing(undefined); setMessage(""); }
   return (
     <div className={styles.panel}>
-      <strong ref={heading} tabIndex={-1}>저축 목표 · {goals.length}개</strong>
+      <strong ref={heading} tabIndex={-1}>저축 목표 · {rows.length}개</strong>
       <p className={styles.hint}>현재까지 모은 금액을 직접 입력해요. 이번 달부터 목표일이 있는 달까지 남은 금액을 나눠 계산해요.</p>
       {error && <p role="alert" className={styles.alert}>{error} <Button size="sm" disabled={busy}
-        onClick={async () => { if (await save()) reset(); }}>다시 확인</Button></p>}
-      {goals.map((goal, index) => {
-        const { percent, remaining, monthly } = savingsProgress(goal, today);
-        const paused = !pro && index >= FREE_GOALS;
-        return (
-          <div className={styles.row} key={goal.id}>
-            <div className={styles.info}>
-              <b>{goal.name} · {percent}%</b>
-              <progress aria-label={goal.name + " 달성률"} value={Math.min(goal.saved, goal.target)} max={goal.target} />
-              <span>{formatAmount(goal.saved)} / {formatAmount(goal.target)} · {goal.deadline}까지</span>
-              <span>{!remaining ? "목표 달성!" : monthly === null ? "기한 지남 · " + formatAmount(remaining) + " 남음" :
-                formatAmount(remaining) + " 남음 · 매월 " + formatAmount(monthly) + " 필요"}</span>
-              {paused && <span>무료 한도 초과로 보관 중</span>}
-            </div>
-            <ConfirmActions name={goal.name} label="삭제" variant="ghost" busy={busy} onOpen={reset}
-              confirm={<Button size="sm" variant="danger" disabled={busy} aria-label={`${goal.name} 삭제 확정`} onClick={async () => {
-                if (await save({ goal })) { reset(); heading.current?.focus(); }
-              }}>삭제 확정</Button>}>
-              <Button size="sm" disabled={busy || paused} aria-label={`${goal.name} 목표 수정`}
-                onClick={() => { reset(); setEditing(goal); }}>목표 수정</Button>
-            </ConfirmActions>
+        onClick={() => void form.retry()}>다시 확인</Button></p>}
+      {rows.map(({ goal, percent, remaining, monthly, state, stored }) => (
+        <div className={styles.row} key={goal.id}>
+          <div className={styles.info}>
+            <b>{goal.name} · {percent}%</b>
+            <progress aria-label={goal.name + " 달성률"} value={Math.min(goal.saved, goal.target)} max={goal.target} />
+            <span>{formatAmount(goal.saved)} / {formatAmount(goal.target)} · {goal.deadline}까지</span>
+            <span>{state === "done" ? "목표 달성!" : state === "overdue" ? "기한 지남 · " + formatAmount(remaining) + " 남음" :
+              formatAmount(remaining) + " 남음 · 매월 " + formatAmount(monthly ?? 0) + " 필요"}</span>
+            {stored && <span>무료 한도 초과로 보관 중</span>}
           </div>
-        );
-      })}
-      {full && !editing ? <p className={styles.hint}>무료 플랜은 목표 {FREE_GOALS}개, Pro는 개수 제한 없이 관리할 수 있어요.</p> :
-        <form key={editing?.id ?? "new"} className={styles.form} onSubmit={async (event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const data = new FormData(form);
-          const name = String(data.get("name")).trim();
-          const target = Number(data.get("target"));
-          const saved = Number(data.get("saved"));
-          const deadline = String(data.get("deadline"));
-          if (!name || target < 1) { setMessage("목표 이름과 1원 이상의 목표 금액을 입력해 주세요."); return; }
-          if (await save({ goal: editing, values: { name, target, saved, deadline } })) {
-            form.reset(); reset();
-          }
-        }}>
-          <Field label="목표 이름"><input required name="name" maxLength={60} defaultValue={editing?.name} placeholder="예: 여행 경비" /></Field>
-          <Field label="목표 금액" trailing="원"><input required name="target" inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} defaultValue={editing?.target} /></Field>
-          <Field label="모은 금액" trailing="원"><input name="saved" inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} defaultValue={editing?.saved} placeholder="0" /></Field>
-          <Field label="목표일"><input name="deadline" required type="date" min={minDeadline} max="9999-12-31" defaultValue={editing?.deadline} /></Field>
-          {message && <span role="alert">{message}</span>}
-          {editing && <Button disabled={busy} onClick={reset}>취소</Button>}
+          <ConfirmActions name={goal.name} label="삭제" variant="ghost" busy={busy} onOpen={form.reset}
+            confirm={<Button size="sm" variant="danger" disabled={busy} aria-label={`${goal.name} 삭제 확정`} onClick={async () => {
+              if (await form.remove(goal)) heading.current?.focus();
+            }}>삭제 확정</Button>}>
+            <Button size="sm" disabled={busy || stored} aria-label={`${goal.name} 목표 수정`}
+              onClick={() => form.edit(goal)}>목표 수정</Button>
+          </ConfirmActions>
+        </div>
+      ))}
+      {form.full && !editing ? <p className={styles.hint}>무료 플랜은 목표 {FREE_GOALS}개, Pro는 개수 제한 없이 관리할 수 있어요.</p> :
+        <form key={editing?.id ?? "new"} className={styles.form} onSubmit={(event) => { event.preventDefault(); void form.submit(); }}>
+          <Field label="목표 이름"><input required maxLength={60} value={values.name} placeholder="예: 여행 경비"
+            onChange={(e) => set("name", e.target.value)} /></Field>
+          <Field label="목표 금액" trailing="원"><input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={values.target}
+            onChange={(e) => set("target", e.target.value)} /></Field>
+          <Field label="모은 금액" trailing="원"><input inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={values.saved} placeholder="0"
+            onChange={(e) => set("saved", e.target.value)} /></Field>
+          <Field label="목표일"><input required type="date" min={form.minDeadline} max="9999-12-31" value={values.deadline}
+            onChange={(e) => set("deadline", e.target.value)} /></Field>
+          {form.message && <span role="alert">{form.message}</span>}
+          {editing && <Button disabled={busy} onClick={form.reset}>취소</Button>}
           <Button disabled={busy || !!error} type="submit" variant="primary">{editing ? "목표 저장" : "목표 추가"}</Button>
         </form>}
     </div>

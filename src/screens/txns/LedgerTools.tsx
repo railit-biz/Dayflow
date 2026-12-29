@@ -1,31 +1,26 @@
 import { ConfirmActions } from "./ConfirmActions";
 import { SavingsPanel } from "./SavingsPanel";
 import { CategoryPanel, PaymentSuggestions } from "./LedgerAutomation";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Field, formatAmount } from "@/components/ui";
 import { useLedgerRules } from "@/data/LedgerProvider";
-import { annualTotals, dueDate, firstMonth, FREE_RULES, spendingByCategory, type LedgerRule } from "@/lib/ledger-rules";
-import { catsFor, catsWith, txnAmountError } from "@/lib/txn-parse";
+import { FREE_RULES, repeatRows, type BudgetRow } from "@/lib/ledger-rules";
 import type { Txn, TxnType } from "@/types";
+import { formatDigits } from "./ledgerForm";
+import { useAnnualReport } from "./useAnnualReport";
+import { useBudgetRows } from "./useBudgetRows";
+import { useRuleForm } from "./useRuleForm";
 import styles from "./LedgerTools.module.css";
+
+// 모바일 거래 탭의 거래 관리 묶음. PC 는 tabs/* 가 같은 훅을 쓴다.
 
 const panels = ["반복 거래", "분류별 예산", "자동 분류", "저축 목표", "연간 분석"] as const;
 type Panel = typeof panels[number];
 
-interface LedgerToolsProps {
-  rows: readonly Txn[];
-  /** 보고 있는 달(YYYY-MM). 다른 달을 볼 때는 이번 달 예산 알림을 띄우지 않는다. */
-  viewMonth?: string;
-}
-
-export function LedgerTools({ rows, viewMonth }: LedgerToolsProps) {
-  const { rules, today, pro, error, busy, run } = useLedgerRules();
+export function LedgerTools({ rows }: { rows: readonly Txn[] }) {
+  const { today, pro } = useLedgerRules();
+  const { budgets, over, busy, error, retry } = useBudgetRows(rows);
   const [panel, setPanel] = useState<Panel>();
-  const month = today.slice(0, 7);
-  const spent = useMemo(() => spendingByCategory(rows, month), [rows, month]);
-  const budgets = rules.filter((r) => r.kind === "budget");
-  const active = pro ? budgets : budgets.slice(0, FREE_RULES);
-  const over = active.filter((r) => (spent.get(r.category) ?? 0) > r.amount);
   return (
     <section className={styles.tools} aria-label="거래 관리">
       <div className={styles.tabs}>
@@ -36,98 +31,73 @@ export function LedgerTools({ rows, viewMonth }: LedgerToolsProps) {
           </button>
         ))}
       </div>
-      {over.length > 0 && (viewMonth ?? month) === month && <p role="status" className={styles.alert}>
-        이번 달 예산 초과 · {over.map((r) => r.category + " " + formatAmount(spent.get(r.category)! - r.amount)).join(" · ")}
+      {over.length > 0 && <p role="status" className={styles.alert}>
+        이번 달 예산 초과 · {over.map((item) => item.category + " " + formatAmount(item.excess)).join(" · ")}
       </p>}
-      {error && <div role="alert" className={styles.alert}>{error} <Button size="sm" disabled={busy} onClick={() => void run()}>다시 확인</Button></div>}
+      {error && <div role="alert" className={styles.alert}>{error} <Button size="sm" disabled={busy} onClick={retry}>다시 확인</Button></div>}
       {panel === "연간 분석" && (pro ? <Annual rows={rows} today={today} /> :
         <p className={styles.note}>Pro에서는 한 해의 월별 수입·지출과 연간 수지를 비교할 수 있어요.</p>)}
       {panel === "자동 분류" && <CategoryPanel />}
       {panel === "저축 목표" && <SavingsPanel />}
       <PaymentSuggestions rows={rows} />
-      {(panel === "분류별 예산" || panel === "반복 거래") && <RulePanel rows={rows} key={panel} budget={panel === "분류별 예산"}
-        rules={panel === "분류별 예산" ? budgets : rules.filter((r) => r.kind !== "budget")} spent={spent} />}
+      {(panel === "분류별 예산" || panel === "반복 거래") &&
+        <RulePanel rows={rows} key={panel} budgets={panel === "분류별 예산" ? budgets : undefined} />}
     </section>
   );
 }
 
-function RulePanel({ budget, rules, spent, rows }: { rows: readonly Txn[]; budget: boolean; rules: LedgerRule[]; spent: Map<string, number> }) {
-  const { busy, run, pro, today } = useLedgerRules();
-  const [type, setType] = useState<TxnType>("out");
-  const [label, setLabel] = useState("");
-  const [category, setCategory] = useState("식비");
-  const [amount, setAmount] = useState("");
-  const [day, setDay] = useState(Number(today.slice(8)));
-  const [editing, setEditing] = useState<string>();
+/** budgets 를 주면 분류별 예산, 없으면 반복 거래. */
+function RulePanel({ rows, budgets }: { rows: readonly Txn[]; budgets?: readonly BudgetRow[] }) {
+  const { rules } = useLedgerRules();
+  const budget = budgets !== undefined;
+  const form = useRuleForm(rows, budget);
+  const { busy, pro, editing, invalid } = form;
   const heading = useRef<HTMLElement>(null);
-  const [invalid, setInvalid] = useState("");
-  const categories = useMemo(() => {
-    const used = rows.filter((row) => row.type === type && (row.cat?.length ?? 0) <= 80).map((row) => row.cat);
-    return catsWith(type, [...used, category]);
-  }, [rows, type, category]);
-  const full = !pro && rules.length >= FREE_RULES;
-  const start = firstMonth(today, day);
-  const title = budget ? "분류별 예산" : "반복 거래";
-  const clear = () => { setEditing(undefined); setAmount(""); setLabel(""); setInvalid(""); };
+  const items = budgets?.map(({ rule, stopped, spent, usage }) => ({ rule, stopped, detail: <>
+    <progress aria-label={rule.category + " 예산 사용률"} value={Math.min(spent, rule.amount)} max={rule.amount} />
+    <span>{formatAmount(spent)} 사용 · {usage.excess > 0 ? `${formatAmount(usage.excess)} 초과` : `${formatAmount(usage.remaining)} 남음`}</span>
+  </> })) ?? repeatRows(rules, pro).map(({ rule, stopped, nextDate }) => ({ rule, stopped,
+    detail: <span>{rule.category} · 매월 {rule.billing_day}일 · 다음 {nextDate}</span> }));
   return (
     <div className={styles.panel}>
-      <strong ref={heading} tabIndex={-1}>{title} · {rules.length}{!pro && " / " + FREE_RULES}개</strong>
+      <strong ref={heading} tabIndex={-1}>{budget ? "분류별 예산" : "반복 거래"} · {form.count}{!pro && " / " + FREE_RULES}개</strong>
       <p className={styles.hint}>{budget ? "매달 같은 금액을 적용하고, 이번 달 지출이 넘으면 이곳에 알려드려요." :
         "대시보드에 접속할 때 지난 날짜까지 자동 기록해요. 해당 일이 없는 달은 말일로 맞춰요."}</p>
-      {rules.map((r, i) => {
-        const used = spent.get(r.category) ?? 0;
-        const inactive = !pro && i >= FREE_RULES;
-        return (
-          <div key={r.id} className={styles.row}>
-            <div className={styles.info}>
-              <b>{r.label} · {formatAmount(r.amount, { type: budget ? undefined : r.kind === "in" ? "in" : "out" })}</b>
-              {inactive ? <span>무료 한도 초과로 중지됨</span> : budget ? <>
-                <progress aria-label={r.category + " 예산 사용률"} value={Math.min(used, r.amount)} max={r.amount} />
-                <span>{formatAmount(used)} 사용 · {formatAmount(Math.abs(r.amount - used))} {used > r.amount ? "초과" : "남음"}</span>
-              </> : <span>{r.category} · 매월 {r.billing_day}일 · 다음 {dueDate(r.next_month, r.billing_day)}</span>}
-            </div>
-            <ConfirmActions name={r.label} label="삭제" variant="ghost" busy={busy} note="기존 거래는 그대로 남아요."
-              confirm={<Button size="sm" variant="danger" disabled={busy} aria-label={`${r.label} 삭제 확정`} onClick={async () => {
-                if (await run({ id: r.id })) { clear(); heading.current?.focus(); }
-              }}>삭제 확정</Button>}>
-              <Button size="sm" disabled={busy || inactive} aria-label={`${r.label} 금액 수정`} onClick={() => {
-                setEditing(r.id); setAmount(String(r.amount)); setInvalid("");
-              }}>금액 수정</Button>
-            </ConfirmActions>
+      {items.map(({ rule, stopped, detail }) => (
+        <div key={rule.id} className={styles.row}>
+          <div className={styles.info}>
+            <b>{rule.label} · {formatAmount(rule.amount, { type: budget ? undefined : rule.kind === "in" ? "in" : "out" })}</b>
+            {stopped ? <span>무료 한도 초과로 중지됨</span> : detail}
           </div>
-        );
-      })}
-      {full && !editing ? <p className={styles.hint}>무료 한도에 도달했어요. Pro에서는 개수 제한 없이 등록할 수 있어요.</p> :
-        <form className={styles.form} onSubmit={async (event) => {
-          event.preventDefault();
-          const message = txnAmountError(Number(amount));
-          if (message) { setInvalid(message); return; }
-          if (!editing && !budget && !label.trim()) { setInvalid("거래명을 적어 주세요."); return; }
-          if (await run(editing ? { id: editing, amount: Number(amount) } : { add: {
-            kind: budget ? "budget" : type, label: budget ? category : label.trim(), category,
-            amount: Number(amount), billing_day: budget ? 1 : day, next_month: start,
-          } })) clear();
-        }}>
+          <ConfirmActions name={rule.label} label="삭제" variant="ghost" busy={busy} note="기존 거래는 그대로 남아요."
+            confirm={<Button size="sm" variant="danger" disabled={busy} aria-label={`${rule.label} 삭제 확정`} onClick={async () => {
+              if (await form.remove(rule.id)) heading.current?.focus();
+            }}>삭제 확정</Button>}>
+            <Button size="sm" disabled={busy || stopped} aria-label={`${rule.label} 금액 수정`}
+              onClick={() => form.edit(rule.id)}>금액 수정</Button>
+          </ConfirmActions>
+        </div>
+      ))}
+      {form.full && !editing ? <p className={styles.hint}>무료 한도에 도달했어요. Pro에서는 개수 제한 없이 등록할 수 있어요.</p> :
+        <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void form.submit(); }}>
           {!editing && !budget && <>
-            <Field label="입출금"><select value={type} onChange={(e) => {
-              const next = e.target.value as TxnType;
-              setType(next); setCategory(catsFor(next)[0]);
-            }}><option value="out">지출</option><option value="in">수입</option></select></Field>
-            <Field label="거래명"><input maxLength={80} placeholder="예: 월세" value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
-            <Field label="매월 기록일"><select value={day} onChange={(e) => setDay(Number(e.target.value))}>
+            <Field label="입출금"><select value={form.type} onChange={(e) => form.setType(e.target.value as TxnType)}>
+              <option value="out">지출</option><option value="in">수입</option></select></Field>
+            <Field label="거래명"><input maxLength={80} placeholder="예: 월세" value={form.label} onChange={(e) => form.setLabel(e.target.value)} /></Field>
+            <Field label="매월 기록일"><select value={form.day} onChange={(e) => form.setDay(Number(e.target.value))}>
               {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}일</option>)}
             </select></Field>
           </>}
-          {!editing && <Field label="거래 분류"><select value={category} onChange={(e) => setCategory(e.target.value)}>
-            {categories.map((cat) => <option key={cat}>{cat}</option>)}
+          {!editing && <Field label="거래 분류"><select value={form.category} onChange={(e) => form.setCategory(e.target.value)}>
+            {form.categories.map((cat) => <option key={cat}>{cat}</option>)}
           </select></Field>}
-          <Field label={editing ? rules.find((r) => r.id === editing)?.label + " 새 금액" : "금액"} trailing="원">
-            <input inputMode="numeric" placeholder="0" value={amount ? Number(amount).toLocaleString("ko-KR") : ""}
-              onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 13))} />
+          <Field label={editing ? editing.label + " 새 금액" : "금액"} trailing="원">
+            <input inputMode="numeric" placeholder="0" value={formatDigits(form.amount)}
+              onChange={(e) => form.setAmount(e.target.value)} />
           </Field>
-          {!editing && !budget && <span className={styles.hint}>첫 기록 {dueDate(start, day)}</span>}
-          {invalid && <span role="alert" className={styles.alert}>{invalid}</span>}
-          {editing && <Button disabled={busy} onClick={clear}>취소</Button>}
+          {!editing && !budget && <span className={styles.hint}>첫 기록 {form.firstDate}</span>}
+          {invalid && <span role="alert" className={styles.alert}>{invalid.message}</span>}
+          {editing && <Button disabled={busy} onClick={form.reset}>취소</Button>}
           <Button type="submit" disabled={busy} variant="primary">{editing ? "금액 저장" : budget ? "예산 추가" : "반복 등록"}</Button>
         </form>}
     </div>
@@ -135,24 +105,20 @@ function RulePanel({ budget, rules, spent, rows }: { rows: readonly Txn[]; budge
 }
 
 function Annual({ rows, today }: { rows: readonly Txn[]; today: string }) {
-  const current = Number(today.slice(0, 4));
-  const [year, setYear] = useState(current);
-  const report = useMemo(() => annualTotals(rows, year, today), [rows, year, today]);
-  const max = Math.max(1, ...report.months.map((m) => m.expense));
-  const shown = report.months.slice(0, year === current ? Number(today.slice(5, 7)) : 12);
+  const { report, onPrevious, onNext } = useAnnualReport(rows, today);
   return (
     <div className={styles.panel}>
       <div className={styles.row}>
-        <Button size="sm" disabled={year <= 1} onClick={() => setYear(year - 1)}>이전 해</Button>
-        <strong>{year}년 수지 {formatAmount(report.net)}</strong>
-        <Button size="sm" disabled={year >= current} onClick={() => setYear(year + 1)}>다음 해</Button>
+        <Button size="sm" disabled={!report.canPrevious} onClick={onPrevious}>이전 해</Button>
+        <strong>{report.year}년 수지 {formatAmount(report.net)}</strong>
+        <Button size="sm" disabled={!report.canNext} onClick={onNext}>다음 해</Button>
       </div>
       <p className={styles.hint}>수입 {formatAmount(report.income)} · 지출 {formatAmount(report.expense)}</p>
       <table className={styles.table} aria-label="월별 수입과 지출">
         <thead><tr><th scope="col">월</th><th scope="col">수입</th><th scope="col">지출</th></tr></thead>
-        <tbody>{shown.map((m, i) => <tr key={i}>
-          <th scope="row">{i + 1}월</th><td>{formatAmount(m.income)}</td>
-          <td>{formatAmount(m.expense)}<progress aria-label={i + 1 + "월 지출"} max={max} value={m.expense} /></td>
+        <tbody>{report.months.map((m) => <tr key={m.month}>
+          <th scope="row">{m.month}월</th><td>{formatAmount(m.income)}</td>
+          <td>{formatAmount(m.expense)}<progress aria-label={m.month + "월 지출"} max={report.maxExpense} value={m.expense} /></td>
         </tr>)}</tbody>
       </table>
     </div>
