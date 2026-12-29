@@ -62,12 +62,14 @@ app/
 │  ├ billing/          — 구독 상태·가입(prepare→confirm)·카드 변경(card/)·해지(cancel)·결제 내역(payments)
 │  ├ cron/billing/     — 매일 청구·만료 (Vercel Cron, CRON_SECRET)
 │  └ webhooks/toss/    — 취소 반영 (서명 검증 + 토스 재조회)
-├ tools/ crop/ pdf/     — 로그인 없이 쓰는 무료 도구
+├ tools/ crop/ pdf/     — 로그인 없이 쓰는 무료 도구 (로그인하면 공개 머리줄 대신 사이드바)
+├ guide/[token]/        — 비밀 링크로 여는 서비스 문서 (docs/wiki/overview.md)
 ├ terms/ privacy/       — 약관·개인정보처리방침 (값은 src/lib/legal.ts)
 ├ dashboard/
 │  ├ layout.tsx        — 인증 확인 → PC 셸(AppFrame+Sidebar) 또는 MobileApp. 모달·검색·Tweaks 마운트
 │  ├ page.tsx          — 홈의 HomeClient 진입점
 │  ├ txns/ calendar/ memo/ subs/ : page.tsx 에서 *Client.tsx 를 내보낸다
+│  │                     PC 거래는 ?tab= 으로 탭이 나뉜다 (analysis·budget·goals·auto, 없으면 내역)
 │  ├ ledger/           — /dashboard/txns 로 redirect (가계부·거래내역 통합)
 │  ├ settings/         — 단일 라우트, 8개 섹션을 탭으로 전환
 │  └ salary/ loan/ — 계산기 (클라 전용). cash/ 는 loan 과 같은 화면(옛 경로)
@@ -77,19 +79,22 @@ app/
 
 ### 화면 구성 (`src/screens/`)
 
-- `landing/LandingPage.tsx`는 서버 컴포넌트다. 메뉴는 `LandingNav`, 체험 영역은 `InteractiveDemo`, 로그인·데모 이동은 `LandingRedirect`에서 처리한다.
-- `auth/` — `PcLogin`/`MobileLogin`, `PcSignup`/`MobileSignup`, `PcForgot`/`MobileForgot`(`mode="request" | "reset"`), 공유 `useAuthForms`·`authRoute`·`AuthField`·`SignupForm`·`PasswordStrength`·`AgreeCheck`·`SignupSent`
-- `home/` — `HomePage`, `BudgetHero`, `Upcoming`, `RecentTxns`, `Checklist`, `StickyNotes.tsx`의 `DeskBoard`, PC·모바일이 공유하는 `DailyLogCard.tsx`·`PinnedInfoCard.tsx` 및 `BoardPanel.tsx`, `MiniCalendar`, `FocusTimer`, `timers/*`
-- `txns/TxnsPage.tsx` (내역 | 분석 탭) + `ledger/TxnModal.tsx`
-- `calendar/` — `CalendarPage`, `EventModal`
+화면마다 **계산(순수 함수 `*.ts`) · 상태와 저장(훅 `use*.ts`) · 그리기(props 만 받는 `*.tsx`)** 로 나누고, `*Page`·탭 파일은 조립만 한다. 규칙은 아래 컨벤션.
+
+- `landing/LandingPage.tsx`는 서버 컴포넌트다. 메뉴는 `LandingNav`, 체험 영역은 `InteractiveDemo`, 로그인·데모 이동은 `LandingRedirect`에서 처리한다. 나머지 구역은 `Features`·`Gallery`·`Faq`·`LandingFooter`, 예시 금액은 `sample.ts` 에만 둔다.
+- `auth/` — `PcLogin`/`MobileLogin`, `PcSignup`/`MobileSignup`, `PcForgot`/`MobileForgot`(`mode="request" | "reset"`), 공유 내용 `LoginForm`·`SignupForm`·`SignupSent`·`RecoveryRequest`·`RecoveryReset`, 조각 `AuthParts`·`AuthField`·`PasswordField`·`GoogleStart`·`AgreeCheck`, 계산 `authForm.ts`, 훅 입구 `useAuthForms`, `authRoute`
+- `home/` — `HomePage`(값 `useHomeData`, 배치 `useHomeLayout`), `HomeGrid`+`homeCells.ts`(줄 나누기), `BudgetHero`, `Upcoming`, `RecentTxns`, `Checklist`, `StickyNotes.tsx`의 `DeskBoard`, PC·모바일이 공유하는 `DailyLogCard.tsx`·`PinnedInfoCard.tsx` 및 `BoardPanel.tsx`, `MiniCalendar`, `FocusTimer`, `timers/*`. 위젯 편집은 PC `WidgetEditor`(상단 버튼 + 모달), 모바일 `HomeWidgets`
+- `txns/` — `TxnsPage`(상태는 `useTxnsPage`), 탭 정의와 주소 `txnTabs.ts`. 내역 `TxnList`·`TxnDetail`, 분석 `TxnsAnalysis`, 나머지 탭 `tabs/{BudgetTab,GoalsTab,AutoTab}`, 가져오기 `TransactionImport`+`Import*`
+- `ledger/` — `TxnModal` = `TxnModalQuick`(한 줄) + `TxnModalForm`
+- `calendar/` — `CalendarPage` → `CalendarView`(`MonthCard`·`DayCard`), `EventModal` = `EventQuick` + `EventForm`
   - 두 모달 모두 "한 줄 입력 + 폼 하나(추가·수정 공용)" 구조. 폼 뼈대는 `src/components/ModalForm.module.css` 공용.
-- `memo/` — `MemoPage`(선택·저장), `MemoListPane`(목록), `MemoQuickSearch`(빠른 검색), `memoSearch.ts`(필터와 순위), `MemoEditor`(PC·모바일 공용)
-- `subs/` — `SubsPage`, `SubFormModal`(추가·수정 공용)
-- `settings/` — `SettingsPage` + `sections/*`. 저장 로직이 없는 항목은 `SettingRow` 의 `comingSoon` 으로 "준비중" 표시 + 비활성.
-- `salary/`, `loan/`, `tools/`
+- `memo/` — `MemoPage`(선택·저장은 `useMemoPage`), `MemoFolders`, `MemoListPane`(목록), `MemoQuickSearch`(빠른 검색), `memoSearch.ts`(필터와 순위), `MemoEditor` → `RichTextEditor`(PC·모바일 공용, 저장은 `useMemoEditing`)
+- `subs/` — `SubsPage` → `SubsView`(`SubsOverview`·`SubsTable`), 계산 `subsModel.ts`, `SubFormModal` → `SubFormDialog`(추가·수정 공용)
+- `settings/` — `SettingsPage` + `SettingsNav` + `sections/*`. 섹션 목록은 `settingsSections.ts`. 저장 로직이 없는 항목은 `comingSoonItems.ts` 에 적고 `ComingSoonCard` 가 누를 수 없는 "준비중" 목록으로 보여 준다.
+- `salary/`(계산 `salary.ts`), `loan/`(계산 `calculator.ts`), `tools/`(틀 판정 `toolShell.ts`)
 - `mobile/` — `MobileApp`(탭 홈/거래/＋/캘린더/메모), `useMobileNavigation`(경로·방문 기록), `sheets/MobileSheets`(시트 대상과 열림 상태), `tabs/*`, `sheets/*`(공용 `Sheet`·`useSheet`·`useSheetAction`), `screens/*`, `shared/*`. 내 메뉴에서 구독·테마·월급일·계산기(PC 화면 재사용)·프로필(계정 삭제 포함)로 들어간다.
 
-공용: `src/components/ui/`(Button, IconButton, Segmented, Chip, Card, PageHeader, Amount, Badge, Field, EmptyState), `Shell.tsx`(AppFrame/Sidebar/Topbar), `Modal.tsx`, `Icon.tsx`, `SearchOverlay/`.
+공용: `src/components/ui/`(Button, IconButton, TextLink, Segmented, SegmentedNav, Chip, Switch, Checkbox, Field, Card, PageHeader, Notice, Amount, Badge, ProgressBar, StackedBar, RowList·Row, KeyValueList, Table, Avatar, Dot, Marker, DoneMark, EmptyState), `Shell.tsx`(AppFrame/Sidebar/Topbar/Loading 을 모아 내보냄), `Brand.tsx`, `Paper.tsx`, `ConfirmActions.tsx`, `Modal.tsx`, `ModalActions.tsx`, `Icon.tsx`, `SearchOverlay/`, `billing/`(PlanComparison·PlanPicker·BillingStatus·PaymentHistory).
 
 ### 데이터 레이어 (3-tier)
 
@@ -131,15 +136,16 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 ### Tweaks / 데모
 
 - `usePreferences()` (Zustand persist + `profiles.preferences` 동기화) — 다크모드 / 액센트 컬러 / 월급일 / 홈 위젯 배치 등 환경설정.
-- 다크 모드는 `body.dark`, 액센트는 CSS 변수 `--yellow`(`--highlight`) 를 런타임에 바꾼다.
+- 다크 모드는 `body.dark`, 액센트는 CSS 변수 `--yellow`(`--highlight`) 를 런타임에 바꾼다. 대시보드와 로그인한 이미지 도구가 `useBodyTheme` 를 함께 쓴다.
 - `<TweaksPanel>` 은 개발용. dev 빌드와 `NEXT_PUBLIC_SHOW_TWEAKS=1` 빌드에서만 마운트.
 - `useDataModeStore` — `live | mock`. persist 안 함.
 
 ## 스타일
 
 - 토큰은 `src/styles/styles.css` 에 정의: `--paper/--surface/--sunken/--line/--line-strong/--ink/--ink-2/--ink-3/--on-ink/--highlight/--on-highlight/--income/--alert`, 글자 `--text-hero…--text-xs`, 모서리 `--radius-sm/md/lg/pill`, 간격 `--space-1…7`. 옛 이름(`--bg`, `--card`, `--ink-mute`, `--red` …)은 별칭으로 남아 있다.
-- 글꼴: Pretendard(패키지의 조각 CSS + `app/fonts.module.css`, `--font-sans`). 글꼴을 통째로 preload 하지 않는다. Gaegu(`--hand`)는 로고·랜딩·모바일 프로필 아바타에만(스티커 메모도 본문 글꼴). 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
-- 공용 디자인 토큰은 `styles.css`에서 관리한다. 셸과 캘린더는 CSS 모듈을 쓰고, 랜딩 전용 `landing.css`는 랜딩 화면에서만 불러온다.
+- 글꼴: Pretendard(패키지의 조각 CSS + `app/fonts.module.css`, `--font-sans`). 글꼴을 통째로 preload 하지 않는다. Gaegu(`--hand`)는 로고(`Brand`)에만(스티커 메모도 본문 글꼴). 숫자는 `tabular-nums`. 실제 고정폭은 `--code`.
+- 공용 디자인 토큰은 `styles.css`에서 관리한다. 글로벌 CSS 는 `styles.css` 와 `src/components/Modal.css` 둘뿐이고, 랜딩까지 모든 화면이 CSS 모듈을 쓴다.
+- 라이트 화면 안의 어두운 구역은 `data-theme="dark"` 를 붙인다. 일정 색은 `eventColor(event)`(`src/lib/categories.ts`)로 고른다.
 - **새 글로벌 클래스 금지.** 컴포넌트 옆 `*.module.css` 를 쓴다. 새 CSS 에 hex 를 직접 쓰지 않고 토큰을 쓴다.
 - 화면 머리는 `PageHeader`, 버튼·칩·세그먼트·입력은 `src/components/ui` 를 쓴다. 아이콘은 `Icon`. UI 에 이모지를 아이콘처럼 쓰지 않는다.
 
@@ -148,11 +154,15 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - 모든 UI 카피는 한국어, **해요체**(`-요`). 기존 문구 톤에 맞춘다.
 - 실제로 동작하지 않는 것을 화면에 두지 않는다: 빈 핸들러 버튼, 가짜 수치·후기, 저장 안 되는 입력 금지. 아직 없으면 빼거나 "준비중" 으로 비활성 표시.
 - TypeScript: `@ts-nocheck` 추가 금지. 정 필요하면 `@ts-expect-error` + 사유. 신규 코드는 `any` 없이 실 타입.
+- **화면은 셋으로 나눈다.** 계산은 순수 함수(`*.ts`), 상태·저장은 훅(`use*.ts`), 그리기는 props 만 받는 컴포넌트. 그리는 컴포넌트에서 저장소 훅·`useAuth`·`fetch` 를 부르지 않고, 오늘 날짜는 인자나 props 로 받는다. PC·모바일이 같은 내용이면 계산과 훅을 함께 쓴다. 두세 줄짜리를 억지로 쪼개지 않는다.
+- 상태가 여럿인 컴포넌트(빈 목록·불러오는 중·실패·Pro 잠김·초과)는 `tests/support/render.ts` 의 `render()` 로 상태별 문구와 역할을 확인한다. 컴포넌트보다 먼저 import 하고 역할·이름으로 찾는다. 누르는 흐름은 e2e.
+- 예산 상태는 `budgetUsage()`(`src/lib/budget-status.ts`) 하나로 정한다. 85%부터 "거의 다 썼어요", 쓴 돈이 예산 이상이면 "초과". 화면에서 85나 100과 직접 비교하지 않는다. 목록의 짧은 날짜는 `src/lib/day-label.ts`.
+- PC 거래 탭의 주소는 `src/screens/txns/txnTabs.ts` 의 `txnTabHref()` 로 만든다.
 - 라우트 page.tsx 는 가능한 RSC. 인터랙션 leaf 만 `'use client'`.
 - 첫 렌더에서 `window` 를 읽어 분기하지 않는다(hydration 오류). `useMediaQuery` 는 hydration 뒤에 실제 값을 준다. PC·모바일 판정은 `useIsMobileScreen()`(`MOBILE_QUERY`)만 쓴다.
 - 새 페이지는 `page.tsx` 에서 `metadata.title` 을 정한다. 대시보드 이름은 `src/lib/page-title.ts`.
 - 모바일 시트·새 메모의 뒤로가기는 `useOverlayHistory` 가 한 곳에서 처리한다. 시트에서 `history` 를 직접 만지지 않는다.
-- **a11y (jsx-a11y, `--max-warnings 0`)**: 클릭 가능한 요소는 진짜 `<button>` / `<a href>`. 전환이 어려운 div/span 은 `eslint-disable-next-line <규칙> -- <사유>` 로 예외와 사유를 적는다(예: `src/components/SearchOverlay/SearchOverlay.tsx`). 모달은 `Modal`(role="dialog") 을 쓴다. `no-autofocus` 는 off — 모달 첫 입력 포커스는 허용.
+- **a11y (jsx-a11y, `--max-warnings 0`)**: 클릭 가능한 요소는 진짜 `<button>` / `<a href>`. 전환이 어려운 div/span 은 `eslint-disable-next-line <규칙> -- <사유>` 로 예외와 사유를 적는다(예: `src/screens/loan/LoanSchedule.tsx`). 모달은 `Modal`(role="dialog") 을 쓴다. `no-autofocus` 는 off — 모달 첫 입력 포커스는 허용.
 
 ## Commit message convention
 
