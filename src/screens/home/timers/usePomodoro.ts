@@ -6,6 +6,7 @@ import { toLocalYmd } from "@/lib/date";
 import { usePreferencesStore } from "@/store/preferences";
 import { addSession, readSessions } from "./pomodoroLog";
 import { useCountdown, type Countdown } from "./useCountdown";
+import { useKeptState } from "./useKeptState";
 
 export type PomodoroMode = "focus" | "break";
 
@@ -22,21 +23,22 @@ export interface PomodoroTimer extends Countdown {
 export function usePomodoro(): PomodoroTimer {
   const userId = usePreferencesStore((s) => s.userId);
   const ymd = toLocalYmd(useToday());
-  const [mode, setMode] = useState<PomodoroMode>("focus");
+  const [mode, setMode] = useKeptState<PomodoroMode>("pomodoro.mode", "focus");
   const [sessions, setSessions] = useState(0);
   useEffect(() => setSessions(readSessions(userId, ymd)), [userId, ymd]);
 
-  const countdown = useCountdown(POMODORO_MINUTES.focus * 60, () => {
+  const countdown = useCountdown("pomodoro", POMODORO_MINUTES.focus * 60, (endedAt) => {
     if (mode !== "focus") return;
-    const saved = addSession(userId, toLocalYmd(new Date()));
-    setSessions((count) => saved ?? count + 1);
+    const endedYmd = toLocalYmd(new Date(endedAt));
+    const saved = addSession(userId, endedYmd);
+    if (endedYmd === ymd) setSessions((count) => saved ?? count + 1);
   });
 
   const { reset } = countdown;
   const switchMode = useCallback((next: PomodoroMode) => {
     setMode(next);
     reset(POMODORO_MINUTES[next] * 60);
-  }, [reset]);
+  }, [reset, setMode]);
 
   return { ...countdown, mode, sessions, switchMode };
 }

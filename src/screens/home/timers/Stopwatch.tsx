@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Badge, Button, IconButton } from "@/components/ui";
 import { TimerDial } from "./TimerDial";
 import { formatStopwatch, lapRows } from "./clock";
+import { useKeptState } from "./useKeptState";
 import styles from "./timers.module.css";
 
 /** 화면을 고치는 간격. 시간은 실제 시각으로 계산하므로 정확도와는 상관없다. */
@@ -17,10 +18,10 @@ interface StopwatchProps {
 
 export function Stopwatch({ visible }: StopwatchProps) {
   /** 멈추기 전까지 잰 시간 */
-  const [saved, setSaved] = useState(0);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [saved, setSaved] = useKeptState("stopwatch.saved", 0);
+  const [startedAt, setStartedAt] = useKeptState<number | null>("stopwatch.startedAt", null);
   const [now, setNow] = useState(0);
-  const [laps, setLaps] = useState<number[]>([]);
+  const [laps, setLaps] = useKeptState<number[]>("stopwatch.laps", []);
   const running = startedAt !== null;
   const elapsedAt = (time: number) =>
     saved + (startedAt === null ? 0 : Math.max(0, time - startedAt));

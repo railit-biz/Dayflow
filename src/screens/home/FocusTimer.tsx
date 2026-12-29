@@ -50,7 +50,7 @@ export interface FocusTimerProps {
  */
 export function FocusTimer({ className }: FocusTimerProps) {
   const pomodoro = usePomodoro();
-  const timer = useCountdown(DEFAULT_TIMER_SECONDS);
+  const timer = useCountdown("timer", DEFAULT_TIMER_SECONDS);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<TimerTab>("pomodoro");
   const rootRef = useRef<HTMLDivElement>(null);
