@@ -74,27 +74,29 @@ function Screen({ path, title }: { path: string; title: string }) {
   );
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test("대시보드 밖으로 이동하면 새 화면의 제목이 남는다", async () => {
   const { document, container } = fakeBrowser();
   const root = createRoot(container);
+  // 바쁜 컴퓨터에서는 커밋이 늦다. 제목이 될 때까지 기다린 뒤, 그대로 남는지도 본다.
+  const expectTitle = async (title: string) => {
+    for (let tries = 0; document.title !== documentTitle(title) && tries < 200; tries += 1) await wait(10);
+    await wait(50);
+    assert.equal(document.title, documentTitle(title));
+  };
   const go = async (path: string, title: string) => {
     startTransition(() => root.render(h(Screen, { path, title })));
-    await settle();
+    await expectTitle(title);
   };
 
   await go("/dashboard/txns", "거래");
-  assert.equal(document.title, documentTitle("거래"));
 
   // 라우트 metadata 가 늦게 들어와도 지금 화면 이름으로 되돌린다.
   document.title = documentTitle("홈");
-  await settle();
-  assert.equal(document.title, documentTitle("거래"));
+  await expectTitle("거래");
 
   await go("/dashboard/calendar", "캘린더");
-  assert.equal(document.title, documentTitle("캘린더"));
 
   await go("/tools/crop", "이미지 자르기");
-  assert.equal(document.title, documentTitle("이미지 자르기"));
 });
