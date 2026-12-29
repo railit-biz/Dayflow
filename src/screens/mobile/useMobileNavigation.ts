@@ -11,15 +11,34 @@ import {
   type MobileRoute,
   type MobileTab,
 } from "./navigation";
+import { useOverlayHistory } from "./useOverlayHistory";
 
-export function useMobileNavigation(initialTab: MobileTab) {
+interface OpenSheets {
+  open: boolean;
+  /** 맨 위 시트에 닫기를 요청한다. 저장 중이거나 확인을 취소하면 열린 채로 둔다. */
+  requestClose: () => void;
+}
+
+export function useMobileNavigation(initialTab: MobileTab, sheets: OpenSheets) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { tab, stackTop, memoId } = mobileLocation(pathname, searchParams, initialTab);
   const pendingHref = useRef<string | null>(null);
   const [newMemoOpen, setNewMemoOpen] = useState(false);
-  const memoDetailsOpen = !!memoId || (tab === "memo" && !stackTop && newMemoOpen);
+  const newMemoShown = !memoId && tab === "memo" && !stackTop && newMemoOpen;
+  const memoDetailsOpen = !!memoId || newMemoShown;
+
+  // 시트와 새 메모는 주소가 없어 방문 기록을 따로 넣는다.
+  const overlay = useOverlayHistory(sheets.open || newMemoShown, () => {
+    if (sheets.open) {
+      sheets.requestClose();
+      return;
+    }
+    // 적던 태그는 포커스를 잃을 때, 제목과 본문은 편집기가 사라질 때 저장된다.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setNewMemoOpen(false);
+  });
 
   useEffect(() => {
     if (tab !== "memo" || stackTop || memoId) setNewMemoOpen(false);
@@ -34,13 +53,17 @@ export function useMobileNavigation(initialTab: MobileTab) {
 
   const push = (href: string) => {
     if (href === window.location.pathname + window.location.search) return;
-    pendingHref.current = href;
-    router.push(href, { scroll: false });
+    overlay.leave((replace) => {
+      pendingHref.current = href;
+      router[replace ? "replace" : "push"](href, { scroll: false });
+    });
   };
 
   const backOrReplace = (fallback: string) => {
-    if (window.history.state?.dayflowMobileVisit) router.back();
-    else router.replace(fallback, { scroll: false });
+    overlay.whenSettled(() => {
+      if (window.history.state?.dayflowMobileVisit) router.back();
+      else router.replace(fallback, { scroll: false });
+    });
   };
 
   const navigate = (route: MobileRoute) => {

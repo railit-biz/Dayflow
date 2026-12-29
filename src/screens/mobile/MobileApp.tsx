@@ -28,6 +28,7 @@ import { ProfileScreen } from "@/screens/mobile/screens/Profile";
 import { ThemeScreen } from "@/screens/mobile/screens/Theme";
 import { MemoDetailScreen } from "@/screens/mobile/screens/MemoDetail";
 import { MobileSheets, useMobileSheets } from "@/screens/mobile/sheets/MobileSheets";
+import { requestSheetClose } from "@/screens/mobile/sheets/useSheet";
 import type { SearchPick } from "@/screens/mobile/sheets/SearchSheet";
 
 // 계산기는 메뉴에서 들어갈 때만 내려받는다.
@@ -61,9 +62,14 @@ const todayLabel = () =>
   });
 
 const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
-  const { tab, stackTop, memoId, memoDetailsOpen, navigate, popStack, openMemo, closeMemo, openNewMemo } =
-    useMobileNavigation(initialTab);
   const sheets = useMobileSheets();
+  const { tab, stackTop, memoId, memoDetailsOpen, navigate, popStack, openMemo, closeMemo, openNewMemo } =
+    useMobileNavigation(initialTab, {
+      open: sheets.anyOpen,
+      requestClose: () => {
+        if (!requestSheetClose()) sheets.hideAll();
+      },
+    });
   const { user } = useAuth();
   const userName = user?.displayName || user?.email?.split("@")[0] || "";
   const avatarChar = (userName[0] ?? "나").toUpperCase();

@@ -44,7 +44,11 @@ export function useMobileSheets() {
   const editProfile = useSheetVisibility();
   const password = useSheetVisibility();
 
+  const all = [addTxn, txnDetail, event, subscription, sticky, search, upgrade, editProfile, password];
+
   return {
+    anyOpen: all.some(({ open }) => open),
+    hideAll: () => all.forEach(({ hide }) => hide()),
     addTxn,
     txnDetail,
     event,
