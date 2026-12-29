@@ -15,7 +15,7 @@ import { UpgradeReturnWatcher } from "@/components/UpgradeReturnWatcher";
 import { Button, EmptyState } from "@/components/ui";
 import { DashboardTitle } from "./DashboardTitle";
 import styles from "./layout.module.css";
-import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useIsMobileScreen } from "@/lib/useMediaQuery";
 import { usePreferences, usePreferencesSync } from "@/data/preferences";
 import { useAuth } from "@/data/auth";
 import { useTransactions } from "@/data/transactions";
@@ -99,8 +99,8 @@ export default function AppLayout({
     [router],
   );
 
-  const isNarrowViewport = useMediaQuery("(max-width: 768px)");
-  const isMobile = tweaks.forceMobile || isNarrowViewport;
+  const isMobileScreen = useIsMobileScreen();
+  const isMobile = tweaks.forceMobile || isMobileScreen;
 
   // TweaksPanel 은 디자인/프로토타입용 개발 도구. 데이터모드·모바일강제 같은
   // 개발 전용 토글이 들어 있고, 사용자용 항목(다크/액센트/달력)은 Settings 로
