@@ -1,10 +1,11 @@
--- 읽기 전용 배포 점검. 가입 트리거(bootstrap/0000)와 0006, 0012~0018의 구조를 카탈로그에서 대조한다.
+-- 읽기 전용 배포 점검. 가입 트리거(bootstrap/0000)와 0006, 0012~0023의 구조를 카탈로그에서 대조한다.
 -- 사용자 레코드를 조회하지 않는다. 정책 식과 역할은 결과에서 별도로 확인한다.
 with expected(table_name) as (
   values ('profiles'), ('sticky_notes'), ('notes'), ('checklist_items'),
     ('daily_logs'), ('pinned_info'), ('accounts'), ('categories'),
     ('transactions'), ('subscriptions'), ('calendar_events'), ('webhook_events'),
-    ('ledger_rules'), ('category_rules'), ('savings_goals')
+    ('ledger_rules'), ('category_rules'), ('savings_goals'),
+    ('billing_subscriptions'), ('billing_payments'), ('billing_refunds')
 ), inventory as (
   select e.table_name, c.oid, c.relrowsecurity,
     coalesce(p.commands, '{}'::text[]) as commands,
@@ -28,7 +29,8 @@ select table_name,
   case
     when oid is null then 'missing table'
     when not relrowsecurity then 'RLS disabled'
-    when table_name = 'webhook_events' and policy_count <> 0 then 'unexpected policy'
+    when table_name in ('webhook_events','billing_subscriptions','billing_payments','billing_refunds')
+      and policy_count <> 0 then 'unexpected policy'
     when table_name = 'webhook_events' and not exists (
       select 1 from pg_catalog.pg_constraint k
       where k.conrelid = i.oid and k.contype = 'p'
@@ -45,7 +47,8 @@ select table_name,
           when i.table_name = 'category_rules' then to_regprocedure('public.check_category_rule_limit()')
           else to_regprocedure('public.check_savings_limit()') end
     ) then 'check rule limit trigger'
-    when table_name not in ('webhook_events','ledger_rules','category_rules','savings_goals') and
+    when table_name not in ('webhook_events','ledger_rules','category_rules','savings_goals',
+      'billing_subscriptions','billing_payments','billing_refunds') and
       (policy_count <> 4 or commands <> array['DELETE','INSERT','SELECT','UPDATE'])
       then 'check policy coverage'
     when table_name = 'profiles' and not exists (
@@ -83,6 +86,12 @@ select table_name,
         and has_function_privilege('authenticated', f.oid, 'EXECUTE')
         and not has_function_privilege('anon', f.oid, 'EXECUTE')
     ) then 'check ledger posting function'
+    -- 0016과 0021은 이름과 권한이 같아 본문으로 구분한다. 0021은 무료 한도를 넘는 규칙을 건너뛰지 않고 멈춰 둔다.
+    when table_name = 'ledger_rules' and not exists (
+      select 1 from pg_catalog.pg_proc f
+      where f.oid = to_regprocedure('public.post_due_ledger_rules()')
+        and regexp_replace(f.prosrc, '\s', '', 'g') like '%continuewhennotproandposition\_no>3;%'
+    ) then 'check ledger posting version'
     when table_name = 'ledger_rules' and not (
       has_table_privilege('authenticated', i.oid, 'SELECT')
       and has_table_privilege('authenticated', i.oid, 'DELETE')
@@ -102,6 +111,70 @@ select table_name,
       and not has_any_column_privilege('anon', i.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
       and not has_table_privilege('anon', i.oid, 'DELETE,TRUNCATE,TRIGGER')
     ) then 'check ledger grants'
+    -- 결제 테이블은 service_role만 읽고 쓴다. 빌링키가 들어 있어 컬럼 단위 권한도 없어야 한다.
+    when table_name in ('billing_subscriptions','billing_payments','billing_refunds') and exists (
+      select 1 from unnest(array['anon', 'authenticated']) as r(role_name)
+      where has_any_column_privilege(r.role_name, i.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+        or has_table_privilege(r.role_name, i.oid, 'DELETE,TRUNCATE,TRIGGER')
+    ) then 'check billing grants'
+    when table_name in ('billing_subscriptions','billing_payments','billing_refunds') and not (
+      has_table_privilege('service_role', i.oid, 'SELECT')
+      and has_table_privilege('service_role', i.oid, 'INSERT')
+      and has_table_privilege('service_role', i.oid, 'UPDATE')
+    ) then 'check billing grants'
+    -- 기대 컬럼: 이름, 타입, not null 여부. 0020·0022·0023이 추가한 것만 본다.
+    when exists (
+      select 1 from (values
+        ('billing_payments', 'refunded_amount', 'integer', true),
+        ('billing_payments', 'refunded_at', 'timestamp with time zone', false),
+        ('billing_payments', 'refund_applied_at', 'timestamp with time zone', false),
+        ('billing_payments', 'receipt_url', 'text', false),
+        ('billing_subscriptions', 'plan_off_at', 'timestamp with time zone', false),
+        ('billing_subscriptions', 'cancel_requested_at', 'timestamp with time zone', false)
+      ) as w(table_name, column_name, type_name, is_not_null)
+      where w.table_name = i.table_name and not exists (
+        select 1 from pg_catalog.pg_attribute a
+        where a.attrelid = i.oid and a.attname = w.column_name
+          and a.attnum > 0 and not a.attisdropped
+          and format_type(a.atttypid, a.atttypmod) = w.type_name
+          and a.attnotnull = w.is_not_null
+      )
+    ) then 'check billing columns'
+    -- 제약은 이름과 종류를 보고, 외래 키는 탈퇴할 때의 동작(c=cascade, n=set null, a=no action)까지 본다.
+    when exists (
+      select 1 from (values
+        ('billing_subscriptions', 'billing_subscriptions_pkey', 'p', ' '),
+        ('billing_subscriptions', 'billing_subscriptions_user_id_fkey', 'f', 'c'),
+        ('billing_subscriptions', 'billing_subscriptions_key_when_renewing', 'c', ' '),
+        ('billing_subscriptions', 'billing_subscriptions_cancel_request_when_pending', 'c', ' '),
+        ('billing_payments', 'billing_payments_pkey', 'p', ' '),
+        ('billing_payments', 'billing_payments_user_id_fkey', 'f', 'n'),
+        ('billing_payments', 'billing_payments_refunded_range', 'c', ' '),
+        ('billing_payments', 'billing_payments_refunded_at_set', 'c', ' '),
+        ('billing_payments', 'billing_payments_receipt_https', 'c', ' '),
+        ('billing_refunds', 'billing_refunds_pkey', 'p', ' '),
+        ('billing_refunds', 'billing_refunds_order_id_fkey', 'f', 'a')
+      ) as w(table_name, constraint_name, kind, on_delete)
+      where w.table_name = i.table_name and not exists (
+        select 1 from pg_catalog.pg_constraint k
+        where k.conrelid = i.oid and k.conname = w.constraint_name
+          and k.contype::text = w.kind and k.convalidated
+          and (w.kind <> 'f' or k.confdeltype::text = w.on_delete)
+      )
+    ) then 'check billing constraints'
+    when table_name in ('billing_subscriptions','billing_payments') and not exists (
+      select 1 from pg_catalog.pg_trigger t
+      where t.tgrelid = i.oid and t.tgenabled in ('O', 'A') and t.tgtype = 19
+        and t.tgfoid = to_regprocedure('public.set_updated_at()')
+    ) then 'check billing updated_at trigger'
+    when table_name = 'billing_refunds' and not exists (
+      select 1 from pg_catalog.pg_proc f
+      where f.oid = to_regprocedure('public.billing_record_refunds(text,jsonb)')
+        and not f.prosecdef
+        and has_function_privilege('service_role', f.oid, 'EXECUTE')
+        and not has_function_privilege('authenticated', f.oid, 'EXECUTE')
+        and not has_function_privilege('anon', f.oid, 'EXECUTE')
+    ) then 'check refund function'
     else 'expected structure'
   end as structural_check, details
 from inventory i
