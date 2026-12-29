@@ -26,17 +26,21 @@ export type SwipeAction = {
   /** Icon 이름 */
   icon?: string;
 } & (
-  | { color: "delete"; onClick: () => Promise<void> }
+  | {
+      color: "delete";
+      /** 지우기 전에 묻는 말 */
+      confirm: string;
+      onClick: () => Promise<void>;
+    }
   | { color?: Exclude<SwipeActionColor, "delete">; onClick: () => void }
 );
 
 export interface SwipeRowProps {
   children: ReactNode;
-  /** 동작 하나(삭제)만 둘 때 */
-  onDelete?: () => Promise<void>;
-  /** 여러 동작. 마지막 동작이 끝까지 밀었을 때 실행된다. */
-  actions?: SwipeAction[];
-  actionLabel?: string;
+  /** 항목 이름. 화면 낭독기가 어느 항목의 버튼인지 읽는다. */
+  name: string;
+  /** 마지막 동작은 끝까지 밀었을 때 실행된다. */
+  actions: SwipeAction[];
   revealWidth?: number;
 }
 
@@ -53,24 +57,10 @@ const ACT_CLASS: Record<SwipeActionColor, string | undefined> = {
 
 export const SwipeRow = ({
   children,
-  onDelete,
-  actions,
-  actionLabel = "삭제",
+  name,
+  actions: acts,
   revealWidth,
 }: SwipeRowProps) => {
-  const acts: SwipeAction[] =
-    actions && actions.length
-      ? actions
-      : onDelete
-        ? [
-            {
-              label: actionLabel,
-              color: "delete",
-              onClick: onDelete,
-              icon: "trash",
-            },
-          ]
-        : [];
   const perWidth = 76;
   const totalWidth = revealWidth ?? perWidth * acts.length;
 
@@ -107,6 +97,10 @@ export const SwipeRow = ({
     if (action.color !== "delete") {
       setDx(0);
       action.onClick();
+      return;
+    }
+    if (!window.confirm(action.confirm)) {
+      setDx(0);
       return;
     }
 
@@ -231,28 +225,6 @@ export const SwipeRow = ({
 
   return (
     <div className={styles.dfmSwipe + (removing ? " " + styles.removing : "")} inert={removing}>
-      {acts.length > 0 && (
-        <div className={styles.dfmSwipeActions} style={{ width: totalWidth }}>
-          {acts.map((a, i) => {
-            const colorKey = a.color || "neutral";
-            const colorCls = ACT_CLASS[colorKey] ?? styles.actNeutral;
-            return (
-              <button
-                key={i}
-                type="button"
-                className={`${styles.dfmSwipeAction} ${colorCls}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  runAction(a);
-                }}
-              >
-                {a.icon && <Icon name={a.icon} size={16} />}
-                <span>{a.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
       <div
         role="presentation"
         className={styles.dfmSwipeContent + (animating ? " " + styles.anim : "")}
@@ -266,6 +238,29 @@ export const SwipeRow = ({
       >
         {children}
       </div>
+      {acts.length > 0 && (
+        <div className={styles.dfmSwipeActions} style={{ width: totalWidth }}>
+          {acts.map((a, i) => {
+            const colorKey = a.color || "neutral";
+            const colorCls = ACT_CLASS[colorKey] ?? styles.actNeutral;
+            return (
+              <button
+                key={i}
+                type="button"
+                className={`${styles.dfmSwipeAction} ${colorCls}`}
+                aria-label={`${name} ${a.label}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  runAction(a);
+                }}
+              >
+                {a.icon && <Icon name={a.icon} size={16} />}
+                <span>{a.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
