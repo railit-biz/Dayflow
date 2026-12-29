@@ -113,7 +113,7 @@ app/
 | `landing/` | 랜딩(`LandingPage` 는 서버 컴포넌트), `InteractiveDemo`, `LandingRedirect` |
 | `auth/` | `PcLogin`/`MobileLogin` 처럼 PC·모바일 틀 + 함께 쓰는 내용 `LoginForm`·`SignupForm`·`RecoveryRequest`·`RecoveryReset`, 훅 `useAuthForms`, `authRoute` |
 | `home/` | PC 홈(`HomePage`) 카드들과 배치(`HomeGrid`), 위젯 편집, 타이머(`timers/`) |
-| `txns/`, `ledger/` | PC 거래(`TxnsPage`)의 다섯 탭(`TxnList`·`TxnsAnalysis`·`tabs/`), 가져오기(`TransactionImport`), 거래 모달(`TxnModal`). `LedgerTools`·`MonthlyReport` 는 모바일 거래 탭만 쓴다 |
+| `txns/`, `ledger/` | PC 거래(`TxnsPage`)의 다섯 탭(`TxnList`·`TxnsAnalysis`·`tabs/`), 가져오기(`TransactionImport`), 거래 모달(`TxnModal`). 탭 주소와 폼·예산 훅은 모바일 거래 탭도 쓴다 |
 | `calendar/` | `CalendarPage` → `CalendarView`, `EventModal` |
 | `memo/` | `MemoPage`, `MemoEditor`(TipTap) |
 | `subs/` | `SubsPage` → `SubsView`, `SubFormModal` |
@@ -135,7 +135,7 @@ flowchart TD
 
 **PC 화면 연결**: `app/dashboard/<이름>/page.tsx` → `<이름>Client.tsx`("use client") → `src/screens/<이름>/<이름>Page.tsx`. Client 파일은 `useModalStore().openTxn` 같은 전역 동작을 화면 props 로 넘기는 일만 한다. 화면 안에서는 계산(순수 함수)·상태와 저장(`use*.ts`)·그리기(props 만 받는 컴포넌트)를 나눈다([화면을 나누는 방법](frontend.md#화면을-나누는-방법)).
 
-**모바일은 라우트를 따로 두지 않는다.** 대시보드 레이아웃이 `children` 대신 `MobileApp` 을 그리고, `useMobileNavigation` → `mobileLocation()`(`src/screens/mobile/navigation.ts`)이 같은 URL 을 탭·스택 화면으로 해석한다. 예: `/dashboard/txns` → 거래 탭, `/dashboard/settings` → 프로필, `/dashboard/settings?tab=appearance` → 테마.
+**모바일은 라우트를 따로 두지 않는다.** 대시보드 레이아웃이 `children` 대신 `MobileApp` 을 그리고, `useMobileNavigation` → `mobileLocation()`(`src/screens/mobile/navigation.ts`)이 같은 URL 을 탭·스택 화면으로 해석한다. 예: `/dashboard/txns` → 거래 탭, `/dashboard/settings` → 프로필, `/dashboard/settings?tab=appearance` → 테마. 거래 탭 안의 보기는 PC 와 같은 `?tab=` 을 `useLedgerView()`(`src/screens/mobile/tabs/ledger/useLedgerView.ts`)가 읽는다. 칩으로 바꾸면 방문 기록을 쌓지 않고 주소만 바꾸며, "예산 보기"·"확인하기" 링크는 기록을 쌓아 뒤로가기로 돌아온다.
 
 **모바일 판정**은 `MOBILE_QUERY` 하나다. 폭 768px 이하이거나, 가로로 돌린 터치 폰(기기의 짧은 변 500px 이하)이다. 그래서 폰을 돌려도 입력하던 화면이 PC 화면으로 바뀌지 않는다. 대시보드와 인증 화면이 같이 쓰고, 인증 뼈대의 CSS(`app/(auth)/AuthSkeleton.module.css`)에 같은 조건이 한 번 더 있다(`tests/screen-mode.test.ts` 가 대조).
 
@@ -154,8 +154,8 @@ PC 와 모바일이 함께 쓰는 코드:
 
 - 데이터: 모든 도메인 훅과 store 스냅샷(같은 저장소를 구독한다).
 - 폼 로직: `src/hooks/useTxnForm.ts`(`TxnModalForm` 과 모바일 `TxnForm`), `src/hooks/useFormAction.ts`(모달·시트 저장 상태). 예산·반복 거래·저축 목표·자동 분류 폼은 `src/screens/txns/` 의 `useRuleForm`·`useGoalForm`·`useCategoryForm`.
-- 컴포넌트: `MemoEditor`(모바일 `MemoDetail`), `DailyLogCard`·`PinnedInfoCard`(모바일 홈), `MonthlyReport`·`LedgerTools`·`TransactionImport`(모바일 거래 탭), `DeleteAccountModal`(모바일 프로필), `src/components/billing/`(구독 상태·결제 내역·주기 선택·무료와 Pro 비교표), `src/components/TxnTypeSelector.tsx`, `src/components/ResizableSticky.tsx`.
-- 계산기: 모바일 메뉴에서 `SalaryCalcPage`·`LoanCalcPage` 를 그대로 띄운다.
+- 컴포넌트: `MemoEditor`(모바일 `MemoDetail`), `DailyLogCard`·`PinnedInfoCard`(모바일 홈), `TransactionImport`·`LedgerNotices`(모바일 거래 탭), `DeleteAccountModal`(모바일 프로필), `src/components/billing/`(구독 상태·결제 내역·주기 선택·무료와 Pro 비교표), `src/components/TxnTypeSelector.tsx`, `src/components/ResizableSticky.tsx`.
+- 계산기: 모바일 메뉴에서 `SalaryCalcPage`·`LoanCalcPage` 를 띄운다. `onBack` 을 주면 PC 머리 대신 뒤로 버튼이 있는 머리줄을 그린다.
 
 진입 동작은 다르다. PC 는 `useModalStore` 로 `TxnModal`·`EventModal` 을, 모바일은 `useMobileSheets()`(`src/screens/mobile/sheets/MobileSheets.tsx`)로 시트를 연다.
 
@@ -298,10 +298,10 @@ flowchart LR
 | 반복 거래 / 분류별 예산 | 종류별 3개 | 제한 없음 | `src/lib/ledger-rules.ts` 의 `FREE_RULES` 로 `src/data/LedgerProvider.tsx` 가 추가를 막고, 목록은 `budgetRows()`·`repeatRows()` 가 앞 3개만 활성으로 돌려준다 | `supabase/migrations/0016_ledger_rules.sql` 의 `check_ledger_quota` 트리거. `post_due_ledger_rules()` 는 무료면 앞 3개만 기록하고 나머지는 멈춰 둔다(`supabase/migrations/0021_ledger_rules_limit.sql`) |
 | 자동 분류 | 먼저 등록한 5개만 적용 | 모두 적용 | `src/lib/ledger-automation.ts` 의 `FREE_CATEGORIES`, `src/data/useCategoryRules.ts` | `supabase/migrations/0017_category_rules.sql` 의 `check_category_rule_limit` 트리거 |
 | 저축 목표 | 1개 | 제한 없음 | `src/lib/savings.ts` 의 `FREE_GOALS`, `src/data/useSavingsGoals.ts` | `supabase/migrations/0018_savings_goals.sql` 의 `check_savings_limit` 트리거 |
-| 분류별 지출 비교·절약 가능액 | 안내 문구만 | 표시 | PC `src/screens/txns/TxnsAnalysis.tsx`(`SpendingComparison` 또는 `DeepAnalysisCard`), 모바일 `src/screens/txns/MonthlyReport.tsx` | 없음 (클라 전용) |
-| 정기결제 후보의 결제일·연간 예상액 | 후보만 | 함께 표시 | PC `src/screens/txns/tabs/CandidateCard.tsx`, 모바일 `src/screens/txns/LedgerAutomation.tsx` | 없음 (클라 전용) |
+| 분류별 지출 비교·절약 가능액 | 안내 문구만 | 표시 | PC `src/screens/txns/TxnsAnalysis.tsx`(`SpendingComparison` 또는 `DeepAnalysisCard`), 모바일 `src/screens/mobile/tabs/ledger/AnalysisView.tsx`(`DeepAnalysis` 또는 `ProTeaser`) | 없음 (클라 전용) |
+| 정기결제 후보의 결제일·연간 예상액 | 후보만 | 함께 표시 | PC `src/screens/txns/tabs/CandidateCard.tsx`, 모바일 `src/screens/mobile/tabs/ledger/CandidateList.tsx` | 없음 (클라 전용) |
 | 홈 위젯 편집 | 기본 배치 | 순서·숨김 저장 | `src/screens/home/useHomeLayout.ts`, `src/lib/home-widgets.ts` | 없음 (`profiles.preferences` 에 저장) |
-| 연간 분석 | 안내 문구 | 표시 | PC `src/screens/txns/TxnsAnalysis.tsx`(`AnnualReport`), 모바일 `src/screens/txns/LedgerTools.tsx` | 없음 |
+| 연간 분석 | 안내 문구 | 표시 | PC `src/screens/txns/TxnsAnalysis.tsx`(`AnnualReport`), 모바일 `src/screens/mobile/tabs/ledger/DeepAnalysis.tsx` | 없음 |
 
 - 클라이언트는 `live` 모드 + `useUserPlan().isPro` + 조회 오류 없음일 때만 Pro 로 본다. 데모(mock)는 항상 무료 한도다.
 - 한도를 바꿀 때는 클라이언트 상수와 마이그레이션 트리거를 함께 고친다. 둘 중 하나만 바꾸면 화면과 저장 결과가 어긋난다.
@@ -342,7 +342,7 @@ flowchart LR
 | 새 도메인 데이터(테이블) | `src/data/source/types.ts` 의 `DataSource` → `src/data/source/mock.ts`·`src/data/source/supabase.ts`·`src/data/source/mappers/` → `src/data/<도메인>.ts` 훅. 스키마는 [DB](database.md#마이그레이션-추가하기) |
 | 로그인 후 도착지·콜백 오류 처리 | `src/lib/auth/flow.ts` |
 | 플랜 한도 | `src/data/plan/sticky-limit.ts`, `src/lib/ledger-rules.ts`, `src/lib/ledger-automation.ts`, `src/lib/savings.ts` + 새 마이그레이션. 비교표(`src/components/billing/planFeatures.ts`)는 이 상수를 읽는다 |
-| PC 거래의 탭 | `src/screens/txns/txnTabs.ts`, `src/screens/txns/TxnsPage.tsx` |
+| 거래의 탭 | `src/screens/txns/txnTabs.ts`(공용), PC `src/screens/txns/TxnsPage.tsx`, 모바일 `src/screens/mobile/tabs/Ledger.tsx` |
 | 예산 상태 기준(85%·초과) | `src/lib/budget-status.ts` |
 | 결제 상태·날짜 규칙 | `src/lib/billing/cycle.ts`, 청구 흐름은 `src/lib/billing/service.ts` ([결제](billing.md)) |
 | 가격·체험 기간 | `src/lib/payments/pricing.ts`. 기존 구독자의 다음 청구에도 바로 적용된다 |

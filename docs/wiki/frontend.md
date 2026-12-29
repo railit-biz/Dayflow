@@ -116,7 +116,7 @@ flowchart LR
 | `useOverlayHistory.ts` | 뒤로가기가 시트·새 메모만 닫게 한다. `MobileApp` 이 한 번만 쓰므로 새 시트에서 따로 부르지 않는다 |
 | `sheets/MobileSheets.tsx` | 어떤 시트가 무엇을 들고 열렸는지 관리. 새 시트는 여기와 `MobileApp` 에 연결한다 |
 | `shared/SubHeader.tsx` | 스택 화면 머리줄(뒤로 + h1 + 액션, 아래 설명) |
-| `shared/ChipRow.tsx` | 가로로 넘기는 칩 한 줄. `ChipNav`(보기 나누기), `ChipFilter`(거르기) |
+| `shared/ChipRow.tsx` | 가로로 넘기는 칩 한 줄. `ChipNav`(보기 나누기, 거래 탭), `ChipFilter`(거르기) |
 | `shared/SwipeRow.tsx` | 옆으로 밀어 삭제(`onDelete`)나 다른 동작(`actions`)을 여는 목록 행 |
 | `shared/Toast.tsx` | `showToast(message, tone)`, `showSaveError()` |
 | `shared/MobileScreenState.tsx` | `MobileListState` 로 목록의 로딩·오류·빈 상태 |
@@ -199,7 +199,7 @@ stateDiagram-v2
 - `div`·`span` 에 `onClick` 을 달아야만 하는 예외는 해당 줄에 `eslint-disable-next-line <규칙> -- <이유>` 로 이유를 적는다. 지금 이런 예외는 없다. 배경을 눌러 닫는 막은 `role="presentation"` 을 주고 `event.target === event.currentTarget` 일 때만 닫는다(`src/components/SearchOverlay/SearchFrame.tsx`). 같은 형식으로 다른 규칙을 끈 예는 `src/screens/loan/LoanSchedule.tsx`(`no-noninteractive-tabindex`).
 - 대화상자는 `Modal`, 시트는 `Sheet` 를 쓴다. 둘 다 포커스 가두기·ESC·포커스 복귀를 한다.
 - PC 대시보드 맨 앞에는 "본문으로 바로가기"가 있다(`src/components/AppFrame.tsx` 의 `MAIN_ID`). 본문은 레이아웃의 `<main>` 하나다.
-- 확인 버튼으로 바뀌거나 항목이 사라질 때 포커스를 잃지 않게 한다. 목록 줄의 삭제는 `src/components/ConfirmActions.tsx`, 폼과 목록을 오가는 거래 탭은 `src/screens/txns/tabs/useFormFocus.ts` 를 쓴다.
+- 확인 버튼으로 바뀌거나 항목이 사라질 때 포커스를 잃지 않게 한다. 목록 줄의 삭제는 `src/components/ConfirmActions.tsx`(모바일 거래는 이를 감싼 `src/screens/mobile/tabs/ledger/DeleteActions.tsx`), 폼과 목록을 오가는 거래 탭은 `src/screens/txns/tabs/useFormFocus.ts` 를 쓴다.
 - 아이콘은 항상 `aria-hidden` 이다. 버튼 이름은 글자나 `aria-label` 로 준다.
 - 색만으로 뜻을 전하지 않는다. `Amount` 는 수입·지출에 부호를 붙인다.
 - 저장 중 상태는 화면에 안 보여도 `role="status"` 로 알린다(`ModalEditActions` 의 `visuallyHidden` 영역, `src/components/ui/visuallyHidden.module.css`).

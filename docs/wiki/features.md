@@ -28,10 +28,10 @@ flowchart LR
 
 | 기능 | 화면 경로 | 핵심 코드 | 테스트 |
 | --- | --- | --- | --- |
-| [거래 내역·분석](#거래-내역분석) | `/dashboard/txns` | `src/screens/txns/TxnsPage.tsx`, `src/screens/txns/txnTabs.ts`, `src/screens/txns/summary.ts` | `tests/txn-summary.test.ts`, `tests/txns-calculations.test.ts`, `tests/txns-screen.test.ts`, `e2e/desktop.spec.ts` |
+| [거래 내역·분석](#거래-내역분석) | `/dashboard/txns` | `src/screens/txns/TxnsPage.tsx`, `src/screens/txns/txnTabs.ts`, `src/screens/txns/summary.ts` | `tests/txn-summary.test.ts`, `tests/txns-calculations.test.ts`, `tests/txns-screen.test.ts`, `tests/mobile-ledger-views.test.ts`, `e2e/desktop.spec.ts` |
 | [거래 가져오기](#거래-가져오기) | 거래 화면 "거래 가져오기" | `src/lib/woori-import.ts`, `src/lib/transaction-import.ts` | `tests/woori-import.test.ts`, `tests/transaction-import-preview.test.ts`, `tests/import-preview-view.test.ts`, `e2e/transaction-import.spec.ts` |
 | [빠른 기록](#빠른-기록자연어-파싱) | 거래·일정 모달, 홈 상단 입력 | `src/lib/txn-parse.ts`, `src/lib/quick-txn-date.ts`, `src/lib/event-parse.ts` | `tests/transactions.test.ts`, `tests/event-parse.test.ts`, `tests/txn-modal.test.ts`, `tests/quick-event.test.ts`, `e2e/mobile-flows.spec.ts` |
-| [반복 거래·분류별 예산](#반복-거래분류별-예산연간-분석) | `/dashboard/txns?tab=budget`, `?tab=auto` | `src/lib/ledger-rules.ts`, `src/lib/budget-status.ts`, `src/data/LedgerProvider.tsx` | `tests/ledger-rules.test.ts`, `tests/txns-tabs.test.ts`, `e2e/ledger-rules.spec.ts` |
+| [반복 거래·분류별 예산](#반복-거래분류별-예산연간-분석) | `/dashboard/txns?tab=budget`, `?tab=auto` | `src/lib/ledger-rules.ts`, `src/lib/budget-status.ts`, `src/data/LedgerProvider.tsx` | `tests/ledger-rules.test.ts`, `tests/txns-tabs.test.ts`, `tests/mobile-ledger-panels.test.ts`, `e2e/ledger-rules.spec.ts` |
 | [자동 분류·정기결제 추천](#자동-분류정기결제-추천) | `/dashboard/txns?tab=auto` | `src/lib/ledger-automation.ts`, `src/data/useCategoryRules.ts`, `src/screens/txns/tabs/AutoTab.tsx` | `tests/ledger-automation.test.ts`, `e2e/ledger-automation.spec.ts` |
 | [저축 목표](#저축-목표) | `/dashboard/txns?tab=goals` | `src/lib/savings.ts`, `src/data/useSavingsGoals.ts`, `src/screens/txns/tabs/GoalsTab.tsx` | `tests/financial-goals.test.ts`, `e2e/financial-goals.spec.ts` |
 | [월간 소비 리포트](#월간-소비-리포트) | `/dashboard/txns?tab=analysis` | `src/lib/monthly-report.ts`, `src/screens/txns/reportText.ts` | `tests/monthly-report.test.ts`, `e2e/monthly-report.spec.ts` |
@@ -61,7 +61,7 @@ flowchart LR
 
 ## 거래 내역·분석
 
-PC 거래 화면은 탭 다섯 개다. 탭마다 주소가 있어 링크로 바로 열고 뒤로가기로 돌아온다.
+거래 화면은 탭 다섯 개다. PC 와 모바일이 같은 주소를 써서 링크로 바로 연다. 표는 PC 기준이다.
 
 | 탭 | 주소 | 내용 |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ PC 거래 화면은 탭 다섯 개다. 탭마다 주소가 있어 링크로 바�
 | 저축 목표 | `?tab=goals` | 목표 목록과 추가·수정 폼 |
 | 반복 · 자동 분류 | `?tab=auto` | 반복 거래, 정기결제 후보, 자동 분류 규칙 |
 
-모바일 거래 탭은 이 주소로 나뉘지 않고 한 화면에 요약·내역·거래 관리가 있다.
+모바일은 맨 위 칩으로 같은 다섯 보기를 나눈다. 내역은 날짜별로 묶어 더 보기로 늘리고, 요약과 분석은 이번 달만 보여 준다. 정기결제 후보 알림은 분석에 있다. PC 탭은 옮길 때마다 뒤로가기로 돌아오지만, 모바일 칩은 방문 기록을 쌓지 않는다. "예산 보기"·"확인하기" 링크만 쌓는다.
 
 ```mermaid
 flowchart TD
@@ -79,7 +79,7 @@ flowchart TD
   H --> PC["PC: summary.ts 집계"]
   H --> MO["모바일: monthlyTotals · ledgerSummary 집계"]
   PC --> P1["내역 탭 · 분석 탭"]
-  MO --> M1["거래 탭 · 상세 시트"]
+  MO --> M1["내역 · 분석 보기<br/>상세 시트"]
   P1 --> F["useTxnForm<br/>입력 검증 (공용)"]
   M1 --> F
   F -- "upsert" --> H
@@ -91,7 +91,7 @@ flowchart TD
 <summary>코드 위치와 규칙</summary>
 
 - 탭: 이름과 주소는 `src/screens/txns/txnTabs.ts` 의 `TXN_TABS` 하나에 있다. 모르는 `tab` 값은 내역으로 본다. 다른 화면에서 이을 때는 `txnTabHref()` 를 쓴다. 정기결제 후보로 바로 가려면 `#payment-suggestions`(`CANDIDATES_ID`)를 붙인다.
-- 화면: `src/screens/txns/TxnsPage.tsx`(조립), `src/screens/txns/useTxnsPage.ts`(달·필터·쪽·고른 거래와 저장. 탭을 옮겨도 남는다), 내역 `src/screens/txns/TxnList.tsx`·`src/screens/txns/TxnFilters.tsx`·`src/screens/txns/TxnDetail.tsx`, 분석 `src/screens/txns/TxnsAnalysis.tsx`, 나머지 `src/screens/txns/tabs/`. 알림 줄은 `src/screens/txns/LedgerNotices.tsx`. 입력 모달 `src/screens/ledger/TxnModal.tsx`(`TxnModalQuick`·`TxnModalForm`)는 `app/dashboard/layout.tsx` 의 `TransactionDialog` 가 띄운다. 모바일은 `src/screens/mobile/tabs/Ledger.tsx`, `src/screens/mobile/sheets/txn/TxnForm.tsx`, `src/screens/mobile/sheets/TxnDetailSheet.tsx`.
+- 화면: `src/screens/txns/TxnsPage.tsx`(조립), `src/screens/txns/useTxnsPage.ts`(달·필터·쪽·고른 거래와 저장. 탭을 옮겨도 남는다), 내역 `src/screens/txns/TxnList.tsx`·`src/screens/txns/TxnFilters.tsx`·`src/screens/txns/TxnDetail.tsx`, 분석 `src/screens/txns/TxnsAnalysis.tsx`, 나머지 `src/screens/txns/tabs/`. 알림 줄은 `src/screens/txns/LedgerNotices.tsx`. 입력 모달 `src/screens/ledger/TxnModal.tsx`(`TxnModalQuick`·`TxnModalForm`)는 `app/dashboard/layout.tsx` 의 `TransactionDialog` 가 띄운다. 모바일은 `src/screens/mobile/tabs/Ledger.tsx`(조립)와 `src/screens/mobile/tabs/ledger/`(`HistoryView`·`AnalysisView`·`BudgetView`·`GoalsView`·`AutoView`, 보기 주소 `useLedgerView`, 내역의 필터와 달 `useLedgerHistory`), `src/screens/mobile/sheets/txn/TxnForm.tsx`, `src/screens/mobile/sheets/TxnDetailSheet.tsx`.
 - 로직: `src/screens/txns/summary.ts` 의 `createTransactionIndex` (월 버킷·필터·추이를 캐시한다), 쪽 나누기와 표의 줄 `src/screens/txns/txnRows.ts`(`PAGE_SIZE` 12), 폼 검증 `src/hooks/useTxnForm.ts` (PC·모바일 공용).
 - 데이터: `useTransactions()` (`src/data/transactions.ts`) → `transactions` 테이블, 매퍼 `src/data/source/mappers/transactions.ts`.
 - 규칙: 도메인 `amount` 는 지출이 음수이고, DB `amount` 는 항상 양수에 `kind` 로 방향을 나눈다. 결제수단(`pay`)은 `accounts(name)` 조인으로 읽히지만 저장할 길이 없어 표·필터·상세·모바일 목록 어디에도 보이지 않는다. `/dashboard/ledger` 는 `/dashboard/txns` 로 redirect 한다.
@@ -124,7 +124,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/txns/TransactionImport.tsx` (단계 전환: `ImportPaste` → `ImportPreview` → `ImportResult`). 미리보기는 확인이 필요한 거래(`ImportReviewList`: 중복·이체·자동이체·현금 묶음, 한 종류가 8건 이상이면 앞 5건만 펼침)와 그대로 가져올 거래(`ImportRegularList`: 달마다 접는 목록)로 나뉜다. 묶음 계산은 `src/screens/txns/importPreviewRows.ts`, 접고 거르는 상태는 `src/screens/txns/useImportPreview.ts`. `src/screens/txns/LazyTransactionImport.tsx` 로 지연 로딩하며, 모바일 거래 탭도 같은 컴포넌트를 쓴다.
+- 화면: `src/screens/txns/TransactionImport.tsx` (단계 전환: `ImportPaste` → `ImportPreview` → `ImportResult`). 미리보기는 확인이 필요한 거래(`ImportReviewList`: 중복·이체·자동이체·현금 묶음, 한 종류가 8건 이상이면 앞 5건만 펼침)와 그대로 가져올 거래(`ImportRegularList`: 달마다 접는 목록)로 나뉜다. 묶음 계산은 `src/screens/txns/importPreviewRows.ts`, 접고 거르는 상태는 `src/screens/txns/useImportPreview.ts`. `src/screens/txns/LazyTransactionImport.tsx` 로 지연 로딩하며, 모바일 내역 보기도 같은 컴포넌트를 쓴다.
 - 흐름: `src/hooks/useTransactionImport.ts` → `readStatement` (UTF-8 → EUC-KR 순으로 시도, BOM 이면 UTF-16) → `reviewStatement` → `importSummary` → `repo.importMany` / `repo.undoImport`.
 - 파서: `src/lib/woori-import.ts` 의 `parseWoori`. 구분자는 `|`·탭·쉼표이고, 열 이름 동의어는 `headerColumns` 에 있다. 출금·입금 두 열 또는 부호 있는 금액 한 열을 읽는다. 잔액·취급기관 열은 읽지 않는다.
 - 저장: `src/data/source/transaction-import.ts` (UUID 검증, 500건 제한, 스토어 병합), `src/data/source/supabase.ts` 의 `importMany` (insert 한 번)와 `undoImport` (100개씩 delete). 되돌리기에 쓰려고 **가져오기만 예외로 클라이언트가 UUID 를 만들어 보낸다**.
@@ -178,7 +178,7 @@ flowchart TD
 
 ## 반복 거래·분류별 예산·연간 분석
 
-PC 는 예산 탭, 반복 · 자동 분류 탭, 분석 탭에 나뉘어 있고, 모바일은 거래 탭의 "거래 관리" 영역에 모여 있다. 반복 거래는 매월 지정일에 거래를 자동 기록한다. 분류별 예산은 이번 달 지출이 예산을 넘으면 초과액을 알린다. PC 예산 탭은 85%부터 "거의 다 썼어요" 배지도 붙인다. 연간 분석은 월별 수입·지출을 보여 준다(Pro).
+예산 탭, 반복 · 자동 분류 탭, 분석 탭에 나뉘어 있다. 반복 거래는 매월 지정일에 거래를 자동 기록한다. 분류별 예산은 이번 달 지출이 예산을 넘으면 초과액을 알리고, 85%부터 "거의 다 썼어요" 배지를 붙인다. 연간 분석은 월별 수입·지출을 보여 준다(Pro).
 
 ```mermaid
 flowchart TD
@@ -198,7 +198,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: PC 는 `src/screens/txns/tabs/BudgetTab.tsx`(`BudgetList`·`BudgetForm`), `src/screens/txns/tabs/AutoTab.tsx`(`RepeatCard`·`RepeatForm`), `src/screens/txns/AnnualReport.tsx`. 모바일은 `src/screens/txns/LedgerTools.tsx`. 계산과 저장은 `src/screens/txns/useBudgetRows.ts`·`useRuleForm.ts`·`useAnnualReport.ts` 를 함께 쓴다.
+- 화면: PC 는 `src/screens/txns/tabs/BudgetTab.tsx`(`BudgetList`·`BudgetForm`), `src/screens/txns/tabs/AutoTab.tsx`(`RepeatCard`·`RepeatForm`), `src/screens/txns/AnnualReport.tsx`. 모바일은 `src/screens/mobile/tabs/ledger/` 의 `BudgetView`·`AutoView`·`DeepAnalysis` 이고 폼은 `InlineForms`, 여닫기와 포커스는 `useInlineForm`. 계산과 저장은 `src/screens/txns/useBudgetRows.ts`·`useRuleForm.ts`·`useAnnualReport.ts` 를 함께 쓴다.
 - 실행: `src/data/LedgerProvider.tsx` 의 `useLedgerRules()`. `app/dashboard/layout.tsx` 가 PC·모바일 모두를 감싸므로, **대시보드 어느 화면에 들어와도** 마운트될 때, 날짜가 바뀔 때, 플랜이 바뀔 때, 규칙을 바꾼 뒤에 밀린 거래를 처리한다(라이브는 RPC, 데모는 `postDemoRules`).
 - 로직: `src/lib/ledger-rules.ts` (`dueDate` 말일 보정, `firstMonth`, 데모용 `postDemoRules`, `spendingByCategory`, `budgetRows`, `overBudgets`, `repeatRows`, `annualTotals`). 예산 상태는 `src/lib/budget-status.ts` 의 `budgetUsage`. 예산에 딱 맞게 쓴 것은 초과로 알리지 않는다.
 - DB: `supabase/migrations/0016_ledger_rules.sql` — `ledger_rules` 테이블, `check_ledger_quota` 트리거. RPC `post_due_ledger_rules()` 는 `supabase/migrations/0021_ledger_rules_limit.sql` 이 최신이다. 자세한 내용은 [database.md](database.md#post_due_ledger_rules).
@@ -243,7 +243,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: PC 는 반복 · 자동 분류 탭의 `src/screens/txns/tabs/CategoryRulesCard.tsx`(규칙)와 `src/screens/txns/tabs/CandidateCard.tsx`(정기결제 후보). 후보가 있으면 내역 탭에 "확인하기" 알림이 뜬다. 모바일은 `src/screens/txns/LedgerAutomation.tsx` 의 `CategoryPanel` 과 `PaymentSuggestions`(거래 관리 영역 아래에 항상 표시). 상태와 저장은 `src/screens/txns/useCategoryForm.ts`·`usePaymentCandidates.ts` 를 함께 쓴다. 가져오기 미리보기(`src/screens/txns/ImportPreview.tsx`)에서 분류를 바꾸면 "… · 다음부터 …로 분류" 버튼으로 바로 규칙을 저장한다.
+- 화면: PC 는 반복 · 자동 분류 탭의 `src/screens/txns/tabs/CategoryRulesCard.tsx`(규칙)와 `src/screens/txns/tabs/CandidateCard.tsx`(정기결제 후보). 후보가 있으면 PC 는 내역 탭, 모바일은 분석 보기에 "확인하기" 알림이 뜬다. 모바일은 `src/screens/mobile/tabs/ledger/AutoView.tsx`(`CategoryRuleList`·`CandidateList`). 상태와 저장은 `src/screens/txns/useCategoryForm.ts`·`usePaymentCandidates.ts` 를 함께 쓴다. 가져오기 미리보기(`src/screens/txns/ImportPreview.tsx`)에서 분류를 바꾸면 "… · 다음부터 …로 분류" 버튼으로 바로 규칙을 저장한다.
 - 데이터: `src/data/useCategoryRules.ts` 가 `category_rules`(0017)를 Supabase 로 직접 읽고 쓴다(데모는 메모리). `LedgerProvider` 가 이 훅을 불러 `useLedgerRules().categories` 로 내준다.
 - 로직: `src/lib/ledger-automation.ts` — `partyName`(소문자·공백 정리, 마스킹 문자나 "이체"·"카드" 같은 일반어는 빈 값), `categoryKey`(`방향:이름`), `detectPayments`.
 - 적용: `src/lib/transaction-import.ts` 의 `reviewStatement` 가 상대방을 먼저 보고, 상대방이 없으면 일반 거래와 요금 자동이체만 거래명을 쓴다. 이름이 정확히 같아야 적용한다. 규칙은 다음 가져오기부터 반영되고, 가져오기를 되돌려도 저장한 규칙은 남는다.
@@ -268,7 +268,7 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: PC 는 `src/screens/txns/tabs/GoalsTab.tsx`(`GoalList`·`GoalForm`), 모바일은 `src/screens/txns/SavingsPanel.tsx`. 상태와 저장은 `src/screens/txns/useGoalForm.ts` 를 함께 쓴다. 데이터: `src/data/useSavingsGoals.ts` 가 `savings_goals`(0018)를 Supabase 로 직접 읽고 쓴다(데모는 메모리).
+- 화면: PC 는 `src/screens/txns/tabs/GoalsTab.tsx`(`GoalList`·`GoalForm`), 모바일은 `src/screens/mobile/tabs/ledger/GoalsView.tsx`(`GoalList`). 상태와 저장은 `src/screens/txns/useGoalForm.ts` 를 함께 쓴다. 데이터: `src/data/useSavingsGoals.ts` 가 `savings_goals`(0018)를 Supabase 로 직접 읽고 쓴다(데모는 메모리).
 - 로직: `src/lib/savings.ts` 의 `savingsProgress` — 매월 필요액은 남은 금액을 이번 달부터 목표 달까지의 개월 수로 나눠 올림한다. 목표일이 지났으면 개월 수 0, 필요액 `null`. 목록의 상태(진행 중·달성·기한 지남·보관)는 `goalRows`.
 - 무료 한도: 목표 1개. 클라는 `FREE_GOALS`(`src/lib/savings.ts`)로, DB 는 `check_savings_limit` 트리거로 막는다. 무료로 바뀌면 첫 목표만 고칠 수 있고 나머지는 목록에 남는다.
 
@@ -297,10 +297,10 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: PC 는 분석 탭(`src/screens/txns/TxnsAnalysis.tsx`)의 `ReportCard` 가 고른 달을, 모바일 거래 탭은 `src/screens/txns/MonthlyReport.tsx` 가 이번 달만 보여 준다(`month` 를 넘기지 않음). 문장은 `src/screens/txns/reportText.ts` 를 함께 쓴다.
+- 화면: PC 는 분석 탭(`src/screens/txns/TxnsAnalysis.tsx`)의 `ReportCard` 가 고른 달을, 모바일은 분석 보기(`src/screens/mobile/tabs/ledger/AnalysisView.tsx`)의 `ReportCard` 가 이번 달만 보여 준다. 문장은 `src/screens/txns/reportText.ts` 를 함께 쓴다.
 - 로직: `src/lib/monthly-report.ts` 의 `monthlyReport(rows, month, today)`. 미래 달이거나 그 달 기록이 없으면 `null` 을 돌려주고 카드를 숨긴다.
 - 규칙: 이번 달이면 오늘 이후 일자의 거래를 두 달 모두에서 뺀다. 구독 비중은 분류 이름이 정확히 `구독` 인 지출만 센다(구독 화면 데이터와 무관). 예상 수지는 현재 수입에서 일평균 지출 × 그 달 일수를 뺀 값이다.
-- Pro: 분류별 전월·당월 지출과 증감 표(`comparison`)와 절약 가능액(`potential`)을 보여 준다. 절약 가능액은 전월에도 지출이 있던 카페·쇼핑·여가·외식 분류의 증가분 합이다(가정치). PC 는 `SpendingComparison`, 무료는 연간 분석까지 묶은 안내 카드 `DeepAnalysisCard` 를 본다. 플랜을 확인하는 중이거나 확인하지 못했으면 둘 다 그리지 않는다(`src/screens/txns/useDeepAnalysis.ts`).
+- Pro: 분류별 전월·당월 지출과 증감 표(`comparison`)와 절약 가능액(`potential`)을 보여 준다. 절약 가능액은 전월에도 지출이 있던 카페·쇼핑·여가·외식 분류의 증가분 합이다(가정치). PC 는 `SpendingComparison`, 모바일은 `DeepAnalysis` 가 보여 준다. 무료는 연간 분석까지 묶은 안내(PC `DeepAnalysisCard`, 모바일 `ProTeaser`)를 본다. 플랜을 확인하는 중이거나 확인하지 못했으면 둘 다 그리지 않는다(`src/screens/txns/useDeepAnalysis.ts` 를 함께 쓴다).
 
 </details>
 
@@ -623,7 +623,7 @@ flowchart LR
 - 연봉 실수령: `/dashboard/salary` → `src/screens/salary/SalaryCalcPage.tsx`(입력 `SalaryInputs`, 결과 `Payslip`), 계산은 `src/screens/salary/salary.ts` 의 `calcSalary`. 4대보험 요율 `RATES`, 국민연금 상한 `NATIONAL_PENSION_MAX` 가 파일 상단 상수이고, 퇴직금 포함이면 연봉의 12/13 을 기준으로 삼는다.
 - 대출 이자: `/dashboard/loan` → `src/screens/loan/LoanSearch.tsx` (`LoanCalcPage`: `LoanConditions`·`LoanSummary`·`LoanSchedule`), 계산은 `src/screens/loan/calculator.ts` 의 `calcLoan` (원리금 균등·원금 균등·만기일시, 거치 기간).
 - `/dashboard/cash` 는 별도 계산기가 아니라 대출 계산기의 옛 경로다. 같은 `LoanCalcPage` 를 그리고, `src/lib/nav.ts` 의 `PATH_ALIASES` 가 사이드바를 `loan` 으로 표시한다.
-- 둘 다 클라이언트 전용이고 저장하지 않는다. 모바일은 메뉴에서 같은 PC 화면을 연다. 화면 아래 제휴 링크는 `src/components/PartnerLinks.tsx` + `src/data/partners.ts` (계약 전에는 공식 페이지 + UTM).
+- 둘 다 클라이언트 전용이고 저장하지 않는다. 모바일도 메뉴에서 같은 화면을 열고, 머리줄만 뒤로 버튼이 있는 것으로 바뀐다(`onBack`). 화면 아래 제휴 링크는 `src/components/PartnerLinks.tsx` + `src/data/partners.ts` (계약 전에는 공식 페이지 + UTM).
 
 </details>
 
