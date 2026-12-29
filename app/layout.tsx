@@ -7,6 +7,7 @@ import fonts from "./fonts.module.css";
 // (Phase 4b 분할 — 글로벌 번들 축소 + 라우트 단위 leak 격리).
 import { Providers } from "@/lib/providers";
 import { appEnvTitlePrefix, isProductionAppEnv } from "@/lib/app-env";
+import { AUTH_DARK_SCRIPT } from "@/lib/auth/dark-script";
 import { documentTitle } from "@/lib/page-title";
 import { getSiteUrl } from "@/lib/site-url";
 
@@ -98,7 +99,10 @@ export default function RootLayout({
       lang="ko"
       className={`${fonts.sans} ${fontHand.variable} ${fontMono.variable}`}
     >
-      <body>
+      {/* 아래 스크립트가 hydration 전에 body.dark 를 붙일 수 있다. */}
+      <body suppressHydrationWarning>
+        {/* eslint-disable-next-line react/no-danger */}
+        <script dangerouslySetInnerHTML={{ __html: AUTH_DARK_SCRIPT }} />
         <Providers>{children}</Providers>
       </body>
     </html>
