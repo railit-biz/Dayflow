@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement as h, type ComponentProps } from "react";
 import { computeHomeBudget } from "@/lib/home-budget";
+import { budgetHeadline } from "@/screens/mobile/shared/budget";
 import { BudgetCard } from "@/screens/mobile/tabs/home/BudgetCard";
 import { RecentCard } from "@/screens/mobile/tabs/home/RecentCard";
 import { StickyLine } from "@/screens/mobile/tabs/home/StickyLine";
@@ -126,4 +127,9 @@ test("할 일은 체크박스로 보이고 끝낸 일은 접혀 있다", () => {
   const empty = tasks({ pending: [], completed: [] });
   empty.field("새 할 일");
   assert.equal(empty.all("button", /완료/).length, 0);
+});
+
+test("예산에 딱 맞게 쓴 날의 제목은 넘었다고 하지 않는다", () => {
+  assert.equal(budgetHeadline({ tone: "over", remaining: 0 }), "이번 달 예산을 다 썼어요");
+  assert.equal(budgetHeadline({ tone: "over", remaining: -1 }), "이번 달 예산을 넘었어요");
 });

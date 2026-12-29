@@ -12,7 +12,7 @@ export const LEDGER_SOON: readonly ComingSoonGroup[] = [
     items: [
       { label: "가계부 주기 시작일", sub: "한 달 통계의 시작점", value: "매월 1일" },
       { label: "주말일 때 처리", sub: "월급일이 주말/공휴일이면", value: "앞당겨서 입금" },
-      { label: "월 예산 알림", sub: "예산의 80% 도달 시 알림", value: OFF },
+      { label: "월 예산 알림", sub: "예산의 85% 도달 시 알림", value: OFF },
       { label: "기본 통화", sub: "지금은 원(₩)만 지원해요", value: "원 (₩)" },
       { label: "천 단위 표기", sub: "₩1,000,000 vs 1백만", value: "콤마 (1,000,000)" },
       { label: "자동 카테고리 인식", sub: "가맹점명으로 카테고리 자동 분류", value: OFF },
