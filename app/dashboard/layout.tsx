@@ -142,6 +142,7 @@ export default function AppLayout({
 
     let cancelled = false;
     setSourceState({ key: sourceKey, status: "loading" });
+    // 실패는 저장소 쪽에서 시도마다 한 번 보고한다(src/data/source). 여기서는 화면만 바꾼다.
     retryDataSource().then(
       () => {
         if (!cancelled) setSourceState({ key: sourceKey, status: "ready" });
