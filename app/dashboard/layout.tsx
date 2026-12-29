@@ -7,6 +7,7 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   AppFrame,
   LoadingScreen,
+  MAIN_ID,
   PageSkeleton,
   Sidebar,
 } from "@/components/Shell";
@@ -275,7 +276,7 @@ export default function AppLayout({
       </Suspense>
       <UpgradeReturnWatcher />
       <AppFrame sidebar={<Sidebar active={active} />} top={<DemoBanner />}>
-        <main className={styles.main} data-screen-label={active ?? undefined}>
+        <main id={MAIN_ID} className={styles.main} data-screen-label={active ?? undefined}>
           <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
         </main>
       </AppFrame>

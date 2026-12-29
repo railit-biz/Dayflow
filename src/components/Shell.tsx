@@ -1,7 +1,7 @@
 "use client";
 // PC 셸 — 사이드바 · 상단 줄 · 로딩 화면 (docs/redesign-2026-12.md §5.1, §5.2-1).
 import Link from "next/link";
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { EnvBadge } from "@/components/EnvBadge";
 import { Icon } from "@/components/Icon";
 import { Button, Field, IconButton } from "@/components/ui";
@@ -22,13 +22,30 @@ interface AppFrameProps {
   sidebar: ReactNode;
   /** 본문 칸 맨 위 띠 (데모 배너 등). 사이드바 높이를 밀어내지 않도록 본문 칸 안에 둔다. */
   top?: ReactNode;
-  /** 본문 (<main>) */
+  /** 본문 (<main id={MAIN_ID}>) */
   children: ReactNode;
+}
+
+/** 본문 <main> 의 id. 본문 바로가기가 이 요소로 포커스를 옮긴다. */
+const MAIN_ID = "main-content";
+
+// 주소에 #main-content 를 남기지 않고 포커스만 옮긴다. tabindex 는 포커스를 받는 동안만 둔다.
+// 계속 두면 본문의 빈 곳을 눌렀을 때도 main 이 포커스를 가져간다.
+function skipToMain(event: MouseEvent<HTMLAnchorElement>) {
+  const main = document.getElementById(MAIN_ID);
+  if (!main) return;
+  event.preventDefault();
+  main.tabIndex = -1;
+  main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+  main.focus();
 }
 
 function AppFrame({ sidebar, top, children }: AppFrameProps) {
   return (
     <div className={s.frame}>
+      <a href={`#${MAIN_ID}`} className={s.skipLink} onClick={skipToMain}>
+        본문으로 바로가기
+      </a>
       {sidebar}
       <div className={s.column}>
         {top}
@@ -361,5 +378,5 @@ function PageSkeleton() {
   );
 }
 
-export { AppFrame, Sidebar, Topbar, LoadingScreen, PageSkeleton };
+export { AppFrame, MAIN_ID, Sidebar, Topbar, LoadingScreen, PageSkeleton };
 export type { AppFrameProps, SidebarProps, TopbarProps };
