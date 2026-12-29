@@ -10,7 +10,7 @@ import {
  * 모바일 바텀시트 공용 동작 훅. 모든 시트가 sheets/Sheet.tsx 의 같은 구조
  * (scrim + dialog + grip + head + body + foot)를 쓰고, 열림/닫힘 부수동작은 여기서 처리한다.
  *
- * - ESC 키로 닫기
+ * - ESC 키로 닫기 (뒤로가기는 useOverlayHistory 가 requestSheetClose 로 부른다)
  * - 포커스 가두기 · 닫힐 때 트리거로 포커스 반환
  * - 열린 동안 배경(시트의 형제 요소) inert
  * - grip/head 를 끌어내리면 닫기 (swipe-down)
@@ -25,6 +25,16 @@ interface UseSheetOptions {
 const CLOSE_DRAG_PX = 110;
 // 짧게 끌어도 이 속도(px/ms)를 넘기면 플릭으로 간주해 닫기.
 const CLOSE_VELOCITY = 0.6;
+
+// 열린 시트의 닫기 함수. 뒤로가기가 맨 위 시트의 닫기 확인을 그대로 거치게 한다.
+const openSheets: Array<() => void> = [];
+
+/** 맨 위 시트에 닫기를 요청한다. 아직 다 열리지 않아 받을 시트가 없으면 false. */
+export function requestSheetClose(): boolean {
+  const close = openSheets.at(-1);
+  close?.();
+  return close != null;
+}
 
 export function useSheet({ open, onClose }: UseSheetOptions) {
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -56,6 +66,15 @@ export function useSheet({ open, onClose }: UseSheetOptions) {
       if (open) node.removeAttribute("inert");
       else node.setAttribute("inert", "");
     });
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = () => onCloseRef.current();
+    openSheets.push(close);
+    return () => {
+      openSheets.splice(openSheets.indexOf(close), 1);
+    };
   }, [open]);
 
   // 포커스와 배경 inert를 함께 정리해야 닫힌 뒤 트리거가 다시 포커스를 받을 수 있다.

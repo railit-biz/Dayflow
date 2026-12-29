@@ -5,7 +5,7 @@ import { Field } from "@/components/ui";
 import { STICKY_COLORS, useStickyNotes } from "@/data/sticky-notes";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
-import { SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
+import { SAVE_FAILED, useChanged, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { StickyColor, StickyNote } from "@/types";
 import f from "./forms.module.css";
 import styles from "./StickySheet.module.css";
@@ -22,8 +22,6 @@ export interface StickySheetProps {
 
 export function StickySheet({ open, onClose, editing }: StickySheetProps) {
   const { upsert, remove } = useStickyNotes();
-  const action = useSheetAction(onClose);
-  const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
 
@@ -31,6 +29,9 @@ export function StickySheet({ open, onClose, editing }: StickySheetProps) {
   const [title, setTitle] = useState(editing?.title ?? "");
   const [text, setText] = useState(editing?.text ?? "");
   const [textError, setTextError] = useState("");
+  const changed = useChanged([color, title, text]);
+  const action = useSheetAction(onClose, changed && "저장하지 않은 스티커 내용을 지울까요?");
+  const { error, run, runDelete, close } = action;
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

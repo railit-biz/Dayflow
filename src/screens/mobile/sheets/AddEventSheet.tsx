@@ -8,7 +8,7 @@ import { CAT_COLOR, eventTimeError, eventFormTimes, fmtDate, fmtTime, parseEvent
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { moveEventEnd } from "@/lib/event-time";
-import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
+import { DELETE_FAILED, SAVE_FAILED, useChanged, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { CalendarEvent, EventRepeat } from "@/types";
 import f from "./forms.module.css";
 
@@ -41,8 +41,6 @@ export function AddEventSheet({
   open, onClose, editing, initialDate, onSavedDate,
 }: AddEventSheetProps) {
   const { upsert, remove } = useEvents();
-  const action = useSheetAction(onClose);
-  const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
 
@@ -56,6 +54,9 @@ export function AddEventSheet({
   const [repeat, setRepeat] = useState<EventRepeat>(editing?.repeat ?? "none");
   const [place, setPlace] = useState(editing?.place ?? "");
   const [memo, setMemo] = useState(editing?.memo ?? "");
+  const changed = useChanged([quick.trim(), title, date, allDay, start, end, cat, repeat, place, memo]);
+  const action = useSheetAction(onClose, changed && "저장하지 않은 일정 내용을 지울까요?");
+  const { error, run, runDelete, close } = action;
 
   const [titleError, setTitleError] = useState("");
   const [dateError, setDateError] = useState("");

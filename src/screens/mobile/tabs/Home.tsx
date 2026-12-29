@@ -22,6 +22,7 @@ import {
 } from "@/components/ui";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showSaveError, showToast } from "@/screens/mobile/shared/Toast";
+import { txnName } from "@/screens/mobile/shared/txnName";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
 import type {
   CalendarEvent,
@@ -318,6 +319,7 @@ export const MobileHome = ({
               {recentTxns.map((t) => (
                 <SwipeRow
                   key={t.id}
+                  name={txnName(t)}
                   actions={[
                     {
                       label: "수정",
@@ -329,6 +331,7 @@ export const MobileHome = ({
                       label: "삭제",
                       color: "delete",
                       icon: "trash",
+                      confirm: `이 거래를 삭제할까요?\n${txnName(t)}`,
                       onClick: () => deleteTxn(t),
                     },
                   ]}
@@ -381,7 +384,19 @@ export const MobileHome = ({
         >
           <div className={styles.list}>
             {[...pending, ...completed].map((t) => (
-              <SwipeRow key={t.id} onDelete={() => removeTodo(t.id)}>
+              <SwipeRow
+                key={t.id}
+                name={t.text}
+                actions={[
+                  {
+                    label: "삭제",
+                    color: "delete",
+                    icon: "trash",
+                    confirm: `이 할 일을 삭제할까요?\n${t.text}`,
+                    onClick: () => removeTodo(t.id),
+                  },
+                ]}
+              >
                 <button
                   type="button"
                   className={styles.todo}

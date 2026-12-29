@@ -32,7 +32,8 @@ export function groupLedgerHistory(txns: readonly Txn[], scope: LedgerScope): Le
   });
   return Array.from(groupByDay(scoped), ([date, items]) => ({
     date,
-    items,
+    // 최근 시각이 위로. 시각이 없는 기록은 맨 아래에 두고 같은 시각은 원래 순서를 지킨다.
+    items: items.sort((a, b) => (b.time ?? "").localeCompare(a.time ?? "")),
     total: items.reduce((sum, txn) => sum + txn.amount, 0),
   }));
 }

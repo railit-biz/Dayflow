@@ -28,6 +28,7 @@ import { ProfileScreen } from "@/screens/mobile/screens/Profile";
 import { ThemeScreen } from "@/screens/mobile/screens/Theme";
 import { MemoDetailScreen } from "@/screens/mobile/screens/MemoDetail";
 import { MobileSheets, useMobileSheets } from "@/screens/mobile/sheets/MobileSheets";
+import { requestSheetClose } from "@/screens/mobile/sheets/useSheet";
 import type { SearchPick } from "@/screens/mobile/sheets/SearchSheet";
 
 // 계산기는 메뉴에서 들어갈 때만 내려받는다.
@@ -61,9 +62,14 @@ const todayLabel = () =>
   });
 
 const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
-  const { tab, stackTop, memoId, memoDetailsOpen, navigate, popStack, openMemo, closeMemo, openNewMemo } =
-    useMobileNavigation(initialTab);
   const sheets = useMobileSheets();
+  const { tab, stackTop, memoId, memoDetailsOpen, navigate, popStack, openMemo, closeMemo, closeMemoScreen, openNewMemo } =
+    useMobileNavigation(initialTab, {
+      open: sheets.anyOpen,
+      requestClose: () => {
+        if (!requestSheetClose()) sheets.hideAll();
+      },
+    });
   const { user } = useAuth();
   const userName = user?.displayName || user?.email?.split("@")[0] || "";
   const avatarChar = (userName[0] ?? "나").toUpperCase();
@@ -79,7 +85,9 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
       ? { label: "일정 추가", run: () => sheets.openEvent(undefined, calDate) }
       : stackTop === "subs"
         ? { label: "구독 추가", run: () => sheets.subscription.show(undefined) }
-        : { label: "거래 기록하기", run: () => sheets.addTxn.show("out") };
+        : !stackTop && tab === "memo"
+          ? { label: "메모 추가", run: openNewMemo }
+          : { label: "거래 기록하기", run: () => sheets.addTxn.show("out") };
 
   // 검색 결과 → 그 항목의 편집 시트/화면으로.
   const onSearchPick = (pick: SearchPick) => {
@@ -265,6 +273,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         <MemoDetailScreen
           key={memoId ? `memo-${memoId}` : "new"}
           memoId={memoId}
+          closeRef={closeMemoScreen}
           onClose={closeMemo}
         />
       )}

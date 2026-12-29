@@ -1,4 +1,4 @@
-import { test, expect } from "playwright/test";
+import { test, expect, type Page } from "playwright/test";
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -126,4 +126,64 @@ test("키보드가 뜬 채 화면만 밀리면 위쪽을 보던 메모가 커서
   await resize(430, 60);
   await resize(430, 0);
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+/** 시트가 넣은 방문 기록이 남아 있는지. 남으면 뒤로가기가 한 번 헛돈다. */
+const onOverlayEntry = (page: Page) =>
+  page.evaluate(() => window.history.state?.dayflowMobileOverlay === true);
+
+test("적던 거래 시트에서 뒤로가기를 누르면 먼저 묻고 시트만 닫는다", async ({ page }) => {
+  await page.goto("/dashboard");
+  const tabs = page.getByRole("navigation", { name: "탭", exact: true });
+  await tabs.getByRole("button", { name: "거래 기록하기", exact: true }).tap();
+  const sheet = page.getByRole("dialog", { name: "빠른 기록", exact: true });
+  const input = sheet.getByLabel("한 줄 기록", { exact: true });
+  await input.fill("적던 커피 4800");
+
+  // 두 번째 뒤로가기도 화면을 떠나지 않고 시트가 받아야 한다.
+  for (const accept of [false, false, true]) {
+    const asked = page.waitForEvent("dialog");
+    const back = page.goBack();
+    const dialog = await asked;
+    expect(dialog.message()).toBe("저장하지 않은 거래 기록을 지울까요?");
+    await (accept ? dialog.accept() : dialog.dismiss());
+    await back;
+    if (!accept) await expect(input).toHaveValue("적던 커피 4800");
+  }
+
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(tabs.getByRole("button", { name: "홈", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => onOverlayEntry(page)).toBe(false);
+});
+
+test("메모 탭의 메모 추가로 연 새 메모는 뒤로가기로 저장하고 목록에 돌아온다", async ({ page }) => {
+  await page.goto("/dashboard/memo");
+  await page.getByRole("navigation", { name: "탭", exact: true })
+    .getByRole("button", { name: "메모 추가", exact: true }).tap();
+  const memo = page.getByRole("dialog", { name: "메모 편집", exact: true });
+  await memo.getByLabel("메모 본문").fill("뒤로가기 직전에 적은 본문이에요.");
+  await memo.getByRole("textbox", { name: "메모 제목" }).fill("뒤로가기로 닫은 메모");
+
+  await page.goBack();
+  await expect(memo).toBeHidden();
+  await expect(page).toHaveURL(/\/dashboard\/memo$/);
+  await expect.poll(() => onOverlayEntry(page)).toBe(false);
+
+  await page.getByRole("button", { name: /뒤로가기로 닫은 메모/ }).tap();
+  await expect(memo.getByRole("textbox", { name: "메모 제목" })).toHaveValue("뒤로가기로 닫은 메모");
+  await expect(memo.getByLabel("메모 본문")).toHaveText("뒤로가기 직전에 적은 본문이에요.");
+});
+
+test("시트를 연 채 화면이 넓어져 PC 화면으로 바뀌면 시트의 방문 기록을 남기지 않는다", async ({ page }) => {
+  await page.goto("/dashboard/txns");
+  await page.getByRole("navigation", { name: "탭", exact: true })
+    .getByRole("button", { name: "거래 기록하기", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "빠른 기록", exact: true })).toBeVisible();
+  await expect.poll(() => onOverlayEntry(page)).toBe(true);
+
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(page.getByRole("navigation", { name: "탭", exact: true })).toBeHidden();
+  await expect.poll(() => onOverlayEntry(page)).toBe(false);
+  await expect(page).toHaveURL(/\/dashboard\/txns$/);
 });

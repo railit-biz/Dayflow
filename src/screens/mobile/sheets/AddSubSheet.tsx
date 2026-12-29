@@ -10,7 +10,7 @@ import { useSubscriptionBilling } from "@/hooks/useSubscriptionBilling";
 import { useSubscriptionPrice } from "@/hooks/useSubscriptionPrice";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
-import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
+import { DELETE_FAILED, SAVE_FAILED, useChanged, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { SubStatus, Subscription } from "@/types";
 import f from "./forms.module.css";
 
@@ -47,8 +47,6 @@ export interface AddSubSheetProps {
 
 export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
   const { upsert, remove } = useSubscriptions();
-  const action = useSheetAction(onClose);
-  const { error, run, runDelete, close } = action;
   const formId = useId();
   const isEdit = editing != null;
 
@@ -58,6 +56,9 @@ export function AddSubSheet({ open, onClose, editing }: AddSubSheetProps) {
     useSubscriptionBilling(editing);
   const [cat, setCat] = useState(editing?.cat ?? SUB_CATEGORY_OPTIONS[0].id);
   const [status, setStatus] = useState<SubStatus>(editing?.status ?? "active");
+  const changed = useChanged([name, formatted, cycle, day, next, cat, status]);
+  const action = useSheetAction(onClose, changed && "저장하지 않은 구독 내용을 지울까요?");
+  const { error, run, runDelete, close } = action;
 
   const [nameError, setNameError] = useState("");
   const [priceError, setPriceError] = useState("");
