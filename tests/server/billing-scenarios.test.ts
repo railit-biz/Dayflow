@@ -18,11 +18,10 @@ const account = { userId: USER, email: "local@example.invalid", tier: "free" as 
 
 type Payment = { status: string; code?: string };
 
-/** 쓰는 메서드만 구현한다. BillingStore 에 메서드가 늘어도 여기서 부르지 않으면 고칠 것이 없다. */
 function memoryStore() {
   const rows = new Map<string, BillingSubscription>();
   const payments = new Map<string, Payment>();
-  const store = {
+  const store: BillingStore = {
     async get(userId) {
       const row = rows.get(userId);
       return row ? { ...row } : null;
@@ -55,7 +54,7 @@ function memoryStore() {
         .map((row) => ({ ...row }));
     },
     async logPayment({ orderId }) {
-      payments.set(orderId, { status: "pending" });
+      if (!payments.has(orderId)) payments.set(orderId, { status: "pending" });
     },
     async finishPayment(orderId, result) {
       payments.set(orderId, result.status === "failed" ? { status: "failed", code: result.code } : { status: "done" });
@@ -63,8 +62,18 @@ function memoryStore() {
     async email() {
       return undefined;
     },
-  } satisfies Partial<BillingStore>;
-  return { store: store as BillingStore, rows, payments };
+    // 환불은 billing-refund.test.ts 에서 따로 확인한다.
+    async payment() {
+      return null;
+    },
+    async recordRefunds() {
+      throw new Error("not used");
+    },
+    async markRefundApplied() {
+      throw new Error("not used");
+    },
+  };
+  return { store, rows, payments };
 }
 
 type Reply = { status: number; body: unknown };
@@ -77,9 +86,11 @@ const STOPPED_CARD = reject(400, "INVALID_STOPPED_CARD");
 /**
  * 가짜 토스 서버. 같은 멱등키로 다시 요청하면 처음 응답을 그대로 돌려주고,
  * 승인된 주문은 approved 에 한 번씩만 쌓인다(실제로 돈이 빠져나간 횟수).
+ * 승인된 결제는 결제 키와 주문번호로 조회된다.
  */
 function fakeToss() {
   const approved: string[] = [];
+  const payments: Array<{ paymentKey: string; orderId: string; status: string; totalAmount: number; approvedAt: string }> = [];
   const chargeKeys: string[] = [];
   const deleted: string[] = [];
   const replayed = new Map<string, Reply>();
@@ -88,11 +99,16 @@ function fakeToss() {
   let issued = 0;
 
   const approve: Handler = ({ orderId, amount }) => {
+    const payment = { paymentKey: `pay_${orderId}`, orderId, status: "DONE", totalAmount: amount, approvedAt: "2026-12-26T12:00:00+09:00" };
     approved.push(orderId);
-    return {
-      status: 200,
-      body: { paymentKey: `pay_${orderId}`, orderId, status: "DONE", totalAmount: amount, approvedAt: "2026-12-26T12:00:00+09:00" },
-    };
+    payments.push(payment);
+    return { status: 200, body: payment };
+  };
+  const lookup = (pathname: string): Reply => {
+    const id = decodeURIComponent(pathname.split("/").at(-1)!);
+    const field = pathname.startsWith("/v1/payments/orders/") ? "orderId" : "paymentKey";
+    const payment = payments.find((entry) => entry[field] === id);
+    return payment ? { status: 200, body: payment } : reject(404, "NOT_FOUND_PAYMENT");
   };
   const send = ({ status, body }: Reply) => Response.json(body, { status });
 
@@ -100,7 +116,7 @@ function fakeToss() {
     const { pathname } = new URL(String(input));
     // 키 검사는 멱등키보다 먼저다. 요청이 처리되지 않으므로 멱등키에도 남지 않는다.
     if (state.authFailure) return send(state.authFailure);
-    if (init?.method === "GET") return state.lookup ? state.lookup() : send(reject(404, "NOT_FOUND_PAYMENT"));
+    if (init?.method === "GET") return state.lookup ? state.lookup() : send(lookup(pathname));
     if (init?.method === "DELETE") {
       deleted.push(decodeURIComponent(pathname.split("/").at(-1)!));
       return state.remove ? state.remove() : new Response(null, { status: 200 });
