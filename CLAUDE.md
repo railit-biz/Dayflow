@@ -2,9 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Stack snapshot (2026-12-15)
+## Stack snapshot (2026-12-29)
 
-**Next.js 16 (App Router, Turbopack 기본) + React 19 + TypeScript + Supabase (`@supabase/ssr`) + TanStack Query + Zustand + CSS Modules.** 메모 에디터는 TipTap(+tiptap-markdown), tools 페이지는 react-easy-crop / pdf-lib. 결제는 LemonSqueezy(Toss 는 webhook 수신 stub 만). 배포는 같은 저장소에 연결한 Vercel 프로젝트 두 개 (`vercel.json`, region icn1) — `main` 푸시가 운영 배포(`https://www.dayflow.cloud`), `develop` 푸시가 개발 서버 배포(`https://dev.dayflow.cloud`), 그 외 브랜치는 Preview. Supabase 도 운영·개발 프로젝트가 따로다. 설정·흐름은 **`docs/dev-environment.md`**.
+**Next.js 16 (App Router, Turbopack 기본) + React 19 + TypeScript + Supabase (`@supabase/ssr`) + TanStack Query + Zustand + CSS Modules.** 메모 에디터는 TipTap(+tiptap-markdown), tools 페이지는 react-easy-crop / pdf-lib. 결제는 토스페이먼츠 자동결제 하나만 쓴다. 배포는 같은 저장소에 연결한 Vercel 프로젝트 두 개 (`vercel.json`, region icn1) — `main` 푸시가 운영 배포(`https://www.dayflow.cloud`), `develop` 푸시가 개발 서버 배포(`https://dev.dayflow.cloud`), 그 외 브랜치는 Preview. Supabase 도 운영·개발 프로젝트가 따로다. 설정·흐름은 **`docs/dev-environment.md`**.
 
 UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌트·화면별 규칙은 **`docs/redesign-2026-12.md` 가 단일 스펙**이다.
 
@@ -20,7 +20,8 @@ UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌�
 - `pnpm typecheck` — `tsc --noEmit`.
 - `pnpm lint` — `eslint . --ext .js,.jsx,.ts,.tsx --max-warnings 0`.
 - `pnpm verify` — typecheck + lint + test + build 일괄 실행. **커밋 전 게이트로 이걸 돌릴 것.** (스크립트가 `pnpm` 을 직접 부르므로 `corepack enable` 로 pnpm 이 PATH 에 있어야 한다.)
-- `pnpm verify:pricing` — 표시가 ↔ LemonSqueezy 실청구액 대조 (수동 실행).
+- `pnpm test:db` — 임시 Postgres 에 마이그레이션 전부 적용 + `tests/db/*.test.sql`. Postgres 서버(`initdb`·`postgres`)와 `psql` 필요. 원격 DB 에 붙지 않는다.
+- `pnpm billing:refund` — Pro 환불. 기본은 미리 보기, `--execute` 를 적어야 실제로 취소한다. 사용자가 시킬 때만 실행한다.
 
 - `pnpm test` — Node 내장 테스트 러너와 tsx로 회귀 테스트를 실행한다.
 - `pnpm dev:demo` — 로컬 설정 파일을 유지하면서 Supabase 연결 없이 데모 데이터로 개발 서버를 띄운다.
@@ -32,12 +33,12 @@ Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
 `.env` (`.env.example` 참고):
 
 - 필수: `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`. (`VITE_SUPABASE_*` 는 `src/lib/supabase/index.ts` 만 읽는 레거시 fallback. 새 코드에서 쓰지 않는다.)
-- 결제: `LEMONSQUEEZY_API_KEY` / `_STORE_ID` / `_VARIANT_ID` / `_VARIANT_ID_YEARLY` / `_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (webhook 이 plan 갱신에 사용, 클라 노출 금지). 비우면 `/api/checkout` 은 501.
-- 선택: `NEXT_PUBLIC_SITE_URL` (비우면 운영 Production 배포는 `https://www.dayflow.cloud`, 개발 환경은 Vercel 배포 URL → `http://localhost:3000`. `src/lib/site-url.ts`), `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `TOSS_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_VERSION`.
+- 결제: `NEXT_PUBLIC_TOSS_CLIENT_KEY` / `TOSS_SECRET_KEY` / `TOSS_WEBHOOK_SECRET` / `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (클라 노출 금지). 비우면 `/api/billing/*` 은 501, 웹훅은 503.
+- 선택: `NEXT_PUBLIC_SITE_URL` (비우면 운영 Production 배포는 `https://www.dayflow.cloud`, 개발 환경은 Vercel 배포 URL → `http://localhost:3000`. `src/lib/site-url.ts`), `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `NEXT_PUBLIC_APP_VERSION`.
 - `NEXT_PUBLIC_APP_ENV` — `production | development`. 개발 Vercel 프로젝트(Production·Preview)에만 `development`, 운영 프로젝트와 로컬은 비운다(로컬 `next dev` 는 자동 `development`). 개발 서버도 `develop` 이 그 프로젝트의 Production 브랜치라 **`VERCEL_ENV` 가 `production` 이다 — 운영·개발 분기에 `VERCEL_ENV` 를 쓰지 말고 `src/lib/app-env.ts` 의 `isProductionAppEnv()` 를 쓴다.** development 면 robots·sitemap 차단 + noindex, 탭 제목 `[개발] `, Sentry environment `development`. 빌드 시 고정되므로 바꾸면 재배포.
 - `NEXT_PUBLIC_SHOW_TWEAKS=1` — production 빌드에서도 Tweaks 패널(데모 데이터 전환)을 띄운다. QA·미리보기 빌드용.
 
-로컬 `.env` 는 **개발** Supabase 프로젝트 값을 쓴다(개발 프로젝트를 만들기 전까지는 운영 값이 들어 있으니 쓰기 작업에 주의). dev 서버는 3000 포트로만 — 다른 포트는 Redirect URLs 에 없어 로그인 후 Site URL 로 튕긴다.
+로컬에서는 **개발** Supabase 프로젝트 값과 토스 테스트 키만 쓴다. `.env` 에 운영 값이 남아 있을 수 있으니, 스크립트를 돌리기 전에 `.env.local`(우선 적용)이 개발 값인지 확인한다. dev 서버는 3000 포트로만 — 다른 포트는 Redirect URLs 에 없어 로그인 후 Site URL 로 튕긴다.
 
 브랜치 흐름: `feature/…` → `develop`(dev.dayflow.cloud 확인) → `main`(운영). 핫픽스는 `main` 에서 `hotfix/sangheon/<이름>` → `main` → `main` 을 `develop` 에 병합.
 
@@ -57,9 +58,11 @@ app/
 ├ auth/callback/route.ts — Supabase 콜백. code(PKCE)·token_hash 교환 → 내부 경로 next 로 redirect.
 │                          실패하면 사유 코드를 붙여 /forgot 또는 /login 으로.
 ├ api/
-│  ├ checkout/route.ts            — LemonSqueezy 체크아웃 시작
-│  └ webhooks/{lemonsqueezy,toss} — 결제 webhook (서명 검증 → profiles.plan 갱신)
+│  ├ billing/          — 구독 상태·가입(prepare→confirm)·카드 변경(card/)·해지(cancel)·결제 내역(payments)
+│  ├ cron/billing/     — 매일 청구·만료 (Vercel Cron, CRON_SECRET)
+│  └ webhooks/toss/    — 취소 반영 (서명 검증 + 토스 재조회)
 ├ tools/ crop/ pdf/     — 로그인 없이 쓰는 무료 도구
+├ terms/ privacy/       — 약관·개인정보처리방침 (값은 src/lib/legal.ts)
 ├ dashboard/
 │  ├ layout.tsx        — 인증 확인 → PC 셸(AppFrame+Sidebar) 또는 MobileApp. 모달·검색·Tweaks 마운트
 │  ├ page.tsx          — 홈의 HomeClient 진입점
@@ -117,9 +120,11 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ### 플랜 · 결제
 
-- `profiles.plan` (`free | pro`) 은 결제 webhook(service_role)만 바꾼다. `0013_protect_profile_plan.sql` 트리거가 일반 사용자 요청의 변경을 막는다.
+- `profiles.plan` (`free | pro`) 은 결제 서버(service_role, `src/lib/payments/plan-sync.ts`)만 바꾼다. `0013_protect_profile_plan.sql` 트리거가 일반 사용자 요청의 변경을 막는다.
 - Pro 한도는 클라 상수와 DB 트리거 **두 곳**에 있다. 스티커(무료 3·Pro 12, 0015), 반복 거래·예산(종류별 무료 3, 0016), 자동 분류(무료 5, 0017), 저축 목표(무료 1, 0018). 연간 분석·분류별 지출 비교·홈 위젯 편집 등은 클라에서만 Pro 로 연다. 전체 표는 `docs/wiki/architecture.md` "플랜으로 막힌 기능". 한도를 바꿀 때는 상수와 새 마이그레이션을 함께 낸다.
 - 판매 문구에 없는 기능을 적지 않는다.
+- `src/lib/payments/pricing.ts` 는 표시 가격이자 실제 청구 금액이다. 바꾸면 기존 구독자의 다음 청구에 바로 적용된다.
+- 결제 흐름은 `src/lib/billing/` (상태 `cycle.ts`, 청구 `service.ts`, 환불 반영 `reconcile.ts`). 결과를 모르는 청구를 새 주문으로 다시 보내지 않는다. 고치면 `tests/server/billing-*.test.ts` 를 돌린다. 설명은 `docs/wiki/billing.md`.
 
 ### Tweaks / 데모
 
@@ -153,11 +158,11 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## 도메인 ↔ DB 스키마
 
-- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0018). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
+- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0023). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
 - `supabase/bootstrap/` — 빈 Supabase 프로젝트(개발 환경 등)용. `0000_base.sql`(0003 이전 객체 재구성) → migrations 전부 순서대로. 운영에는 실행하지 않는다. 절차는 `supabase/bootstrap/README.md`.
-- `src/data/source/db.types.ts` 는 0018 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
+- `src/data/source/db.types.ts` 는 0023 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
-- `docs/wiki/database.md` — 테이블 지도·마이그레이션 목록·트리거·RPC·RLS 규칙. (`docs/supabase-plan.md` 는 2026-12-14 시점 기록이라 0013 이후가 빠져 있다.)
-- `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 검증 체크리스트.
+- `docs/wiki/database.md` — 테이블 지도·마이그레이션 목록·트리거·RPC·RLS 규칙. 권한 구조·결제 상태·설계 결정은 `docs/supabase-plan.md`.
+- `docs/supabase-e2e-checklist.md` — Supabase·결제 수동 점검표.
 - `docs/redesign-2026-12.md` — UI 스펙(토큰·공용 컴포넌트·화면별 규칙·진행 상황).
-- `docs/monetization-plan.md` — 수익화 기획(LemonSqueezy 시절 기준. 토스 자동결제 전환과 함께 고친다).
+- `docs/monetization-plan.md` — 가격·무료와 Pro 의 경계·남은 일.
