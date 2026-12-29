@@ -1,0 +1,143 @@
+/* 메모 본문(TipTap). .body 는 editorProps 로 .ProseMirror 에 직접 붙는다.
+   글자·체크 줄 크기(--body-size, --check-size)는 MemoEditor.module.css 의 편집기 루트가 정한다. */
+.body {
+  flex: 1;
+  width: 100%;
+  min-height: 240px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: var(--body-size);
+  font-weight: var(--weight-regular);
+  line-height: 1.7;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.body :global(p),
+.body :global(ul),
+.body :global(ol),
+.body :global(blockquote) {
+  margin: 0;
+}
+.body :global(h1),
+.body :global(h2),
+.body :global(h3) {
+  margin: var(--space-5) 0 6px;
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  color: var(--ink);
+}
+.body > :global(:first-child) {
+  margin-top: 0;
+}
+.body :global(h1) {
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-xl);
+}
+.body :global(h2) {
+  font-size: var(--text-lg);
+}
+.body :global(h3) {
+  font-size: var(--body-size);
+}
+.body :global(ul),
+.body :global(ol) {
+  padding-left: var(--space-6);
+}
+.body :global(blockquote) {
+  margin: var(--space-3) 0;
+  padding: 10px var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--ink-2);
+}
+.body :global(code) {
+  font-family: var(--code);
+  font-size: 0.9em;
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+}
+.body :global(pre) {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  font-family: var(--code);
+  line-height: var(--leading-normal);
+  overflow-x: auto;
+}
+.body :global(pre code) {
+  padding: 0;
+  background: transparent;
+}
+/* 인용 안에서는 바탕이 같아 묻히므로 한 단계 밝힌다. */
+.body :global(blockquote :is(code, pre)) {
+  background: var(--surface);
+}
+.body :global(a) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 2px;
+}
+.body :global(img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: var(--space-2) 0;
+  border-radius: var(--radius-sm);
+}
+.body :global(img.ProseMirror-selectednode) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* 체크리스트 — 네모는 16px 그대로 두고 감싼 label 이 줄 높이만큼 눌린다. */
+.body :global(ul[data-type="taskList"]) {
+  list-style: none;
+  padding-left: 0;
+}
+.body :global(ul[data-type="taskList"] li) {
+  display: flex;
+  align-items: flex-start;
+  min-height: var(--check-size);
+}
+.body :global(ul[data-type="taskList"] li > label) {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--check-size);
+  height: var(--check-size);
+  margin: 0 0 0 calc((16px - var(--check-size)) / 2);
+  cursor: pointer;
+}
+.body :global(ul[data-type="taskList"] li > label > input[type="checkbox"]) {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.body :global(ul[data-type="taskList"] li > div) {
+  flex: 1;
+  min-width: 0;
+  padding-top: calc((var(--check-size) - 1.7em) / 2);
+}
+.body :global(ul[data-type="taskList"] li[data-checked="true"] > div) {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+/* 빈 첫 노드에 자리표시 문구 */
+.body :global(.is-editor-empty:first-child::before) {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--ink-3);
+  pointer-events: none;
+}

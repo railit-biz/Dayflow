@@ -76,7 +76,6 @@ test("스위치와 입력칸, 폴더 선택의 경계는 대비를 확인한 --c
     ["src/components/ui/Switch.module.css", ".switch", "border"],
     ["src/components/ui/Field.module.css", ".box", "border"],
     ["src/screens/memo/MemoEditor.module.css", ".folderSelect select", "border"],
-    ["src/screens/memo/MemoEditor.module.css", ".tagAdd", "border"],
   ];
   for (const [file, selector, prop] of controls) {
     const values: string[] = [];

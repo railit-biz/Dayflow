@@ -1,44 +1,41 @@
-/* ===== MEMO PAGE — 목록 보기(폴더 · 목록 · 에디터) + 빠른 검색 =====
-   에디터 스타일은 MemoEditor.module.css. */
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
+/* PC 메모 — 왼쪽 폴더·태그, 오른쪽 카드 하나에 목록과 편집기. 편집기 안쪽은 MemoEditor.module.css. */
 
 .page {
   container: memo-page / inline-size;
 }
-
+.kbd {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+.error {
+  margin-top: var(--space-4);
+}
 .layout {
   display: grid;
-  grid-template-columns: 232px 320px minmax(0, 1fr);
-  gap: var(--space-5);
+  grid-template-columns: 184px minmax(0, 1fr);
   align-items: start;
+  gap: var(--space-5);
   margin-top: var(--space-5);
 }
 
-/* ---------- 1열 — 폴더 · 태그 ---------- */
+/* ---------- 폴더 · 태그 ---------- */
 .folders {
-  position: sticky;
-  top: var(--space-6);
+  min-width: 0;
 }
-.sideH {
+.sideHeading {
   margin: 0;
-  padding: 0 var(--space-2) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink-3);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
-  color: var(--ink-3);
 }
-.sideHGap {
-  margin-top: var(--space-5);
+.tagHeading {
+  padding-top: var(--space-6);
 }
 .folderList {
   display: flex;
@@ -51,353 +48,259 @@
 .folderItem {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   margin: 0;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--ink-2);
+  color: var(--ink);
   font: inherit;
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   text-align: left;
   cursor: pointer;
-  transition:
-    background-color 0.12s,
-    color 0.12s;
+  transition: background-color 0.12s;
 }
-.folderItem:hover {
+.folderItem > svg {
+  flex: none;
+}
+.folderItem:hover,
+.folderItem.on {
   background: var(--sunken);
-  color: var(--ink);
+}
+.folderItem.on {
+  font-weight: var(--weight-semibold);
 }
 .folderItem:focus-visible {
   outline: 2px solid var(--ink);
-  outline-offset: 1px;
-}
-.folderItem.on {
-  background: var(--sunken);
-  color: var(--ink);
-  font-weight: var(--weight-semibold);
-  box-shadow: inset 3px 0 0 var(--ink);
-}
-.folderIco {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--ink-3);
+  outline-offset: -2px;
 }
 .folderLabel {
   flex: 1;
   min-width: 0;
 }
 .folderCount {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
   color: var(--ink-3);
+  font-size: var(--text-sm);
 }
-
+.on .folderCount {
+  color: inherit;
+}
 .tagCloud {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
-  padding: 0 var(--space-1);
+  gap: 6px;
 }
-.tagPill {
+/* 긴 태그는 줄을 바꾼다. */
+.tagCloud .tagChip {
   max-width: 100%;
-  min-height: 28px;
+  height: auto;
+  min-height: 36px;
+  padding: 0 10px;
   overflow-wrap: anywhere;
-  margin: 0;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-  transition:
-    background-color 0.12s,
-    border-color 0.12s,
-    color 0.12s;
-}
-.tagPill:hover {
-  border-color: var(--line-strong);
-  color: var(--ink);
-}
-.tagPill:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
-}
-.tagPill.on {
-  background: var(--highlight);
-  border-color: var(--ink);
-  color: var(--on-highlight);
-  font-weight: var(--weight-semibold);
+  white-space: normal;
 }
 .tagEmpty {
-  padding: 0 var(--space-1);
-  font-size: var(--text-sm);
+  margin: 0;
+  padding: 0 var(--space-3);
   color: var(--ink-3);
+  font-size: var(--text-sm);
 }
 
-/* ---------- 2열 — 메모 목록 ---------- */
+/* ---------- 카드: 목록 | 편집기 ---------- */
+.board {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 290px minmax(0, 1fr);
+  height: calc(100vh - 196px);
+  min-height: 520px;
+  overflow: clip;
+}
 .listCol {
-  position: sticky;
-  top: var(--space-6);
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 196px);
-  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--line);
 }
 .listHead {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-4) var(--space-3);
+  gap: 10px;
+  padding: var(--space-4);
   border-bottom: 1px solid var(--line);
 }
-.search {
-  width: 100%;
+.listTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  flex: 1;
+  min-height: 0;
   margin: 0;
-  padding: var(--space-3);
-  list-style: none;
+  padding: 0;
   overflow-y: auto;
+  list-style: none;
 }
-
-.memoCard {
-  position: relative;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  transition:
-    background-color 0.12s,
-    border-color 0.12s;
-}
-.memoCard:hover {
-  border-color: var(--line-strong);
-}
-.memoCard.on {
-  background: var(--sunken);
-  border-color: var(--ink);
-}
-.memoMain {
-  overflow-wrap: anywhere;
+.row {
   display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-right: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.12s;
+}
+@media (hover: hover) {
+  .row:hover {
+    background: var(--paper);
+  }
+}
+.row.on {
+  background: var(--sunken);
+}
+.rowMain {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-1);
-  width: 100%;
+  min-width: 0;
   margin: 0;
-  /* 오른쪽 위 별표·삭제 버튼 자리 */
-  padding: var(--space-3) 80px var(--space-3) var(--space-3);
+  padding: 14px 0 14px var(--space-4);
   border: none;
-  border-radius: inherit;
   background: transparent;
   color: var(--ink);
   font: inherit;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.memoMain:focus-visible {
+.rowMain:focus-visible {
   outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
-.memoTitle {
+.rowTitle,
+.rowExcerpt {
   display: -webkit-box;
   overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+.rowTitle {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
-  line-height: var(--leading-snug);
+  line-height: 1.4;
 }
 .pinMark {
   display: inline-flex;
-  vertical-align: -2px;
   margin-right: var(--space-1);
-  color: var(--ink-2);
+  vertical-align: -2px;
 }
-.memoExcerpt {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.rowExcerpt {
+  color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
-  color: var(--ink-2);
 }
-.memoMeta {
+.rowMeta {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: var(--ink-3);
   font-size: var(--text-xs);
-  font-weight: var(--weight-regular);
-  color: var(--ink-3);
 }
-.memoTagRow {
-  display: flex;
-  gap: var(--space-1);
-  margin-left: auto;
-  min-width: 0;
-  overflow: hidden;
-}
-.memoMiniTag {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--sunken);
+.on .rowMeta {
   color: var(--ink-2);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
 }
-.memoCard.on .memoMiniTag {
-  background: var(--surface);
+.rowActions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding: 6px 0;
 }
-
-.memoStar,
-.memoTrash {
-  position: absolute;
-  top: var(--space-1);
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
+/* 켠 별은 채운 그림으로 알린다. 고른 줄은 바탕이 눌림색과 같아 올렸을 때 한 단계 진하게 한다. */
+.rowActions button[aria-pressed="true"] {
   background: transparent;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition:
-    background-color 0.12s,
-    color 0.12s,
-    opacity 0.12s;
 }
-.memoStar {
-  right: 40px;
-}
-.memoTrash {
-  right: var(--space-1);
-  opacity: 0;
-}
-.memoCard:hover .memoTrash,
-.memoCard:focus-within .memoTrash {
-  opacity: 1;
-}
-.memoStar:hover,
-.memoTrash:hover {
-  background: var(--surface);
-  color: var(--ink);
-}
-.memoCard.on .memoStar:hover,
-.memoCard.on .memoTrash:hover {
+.row .rowActions button:hover:not(:disabled) {
   background: var(--line);
 }
-.memoTrash:hover {
-  color: var(--alert);
+/* 휴지통은 고른 줄에 늘 보이고, 다른 줄은 올리거나 포커스가 오면 보인다. 터치 기기는 모두 보인다. */
+.trash {
+  opacity: 0;
 }
-.memoStar:focus-visible,
-.memoTrash:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
+.on .trash,
+.row:hover .trash,
+.row:focus-within .trash {
   opacity: 1;
 }
-.memoStar.starred {
-  color: var(--ink);
+.row .rowActions .trash:hover:not(:disabled) {
+  color: var(--alert);
 }
-.memoStar.starred svg {
-  fill: currentColor;
+@media (hover: none) {
+  .trash {
+    opacity: 1;
+  }
 }
 
-/* ---------- 3열 — 에디터 ---------- */
 .editorCol {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 196px);
-  min-height: 520px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  min-width: 0;
+  min-height: 0;
 }
 .editorEmpty {
   margin: auto;
 }
 
-@media (hover: none) {
-  .memoTrash {
-    opacity: 1;
-  }
-}
-
 /* 태블릿: 누르는 자리 44px */
 @media (pointer: coarse) {
-  .folderItem,
-  .tagPill {
+  .tagCloud .tagChip {
     min-height: 44px;
   }
-  .tagPill {
-    padding: 0 var(--space-3);
-  }
-  .memoStar,
-  .memoTrash {
+  .rowActions button {
     width: 44px;
     height: 44px;
-  }
-  .memoStar {
-    right: 48px;
-  }
-  .memoMain {
-    padding-right: 96px;
   }
 }
 
 /* 사이드바와 본문 여백을 뺀 뒤에도 편집기에 440px 이상 남긴다. */
-@container memo-page (width < 1040px) {
-  .layout {
-    grid-template-columns: 200px 280px minmax(0, 1fr);
-  }
-}
 @container memo-page (width < 960px) {
   .layout {
-    grid-template-columns: 260px minmax(0, 1fr);
-  }
-  .folders {
-    position: static;
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
   }
   .folderList {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
   }
-  .sideHGap {
-    margin-top: var(--space-2);
+  .tagHeading {
+    padding-top: var(--space-2);
+  }
+  .board {
+    grid-template-columns: 260px minmax(0, 1fr);
   }
 }
 @container memo-page (width < 720px) {
-  .layout {
+  .board {
+    grid-template-rows: auto auto;
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
   }
   .listCol {
-    position: static;
-    max-height: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
   .list {
     max-height: 420px;
   }
   .editorCol {
-    height: auto;
     min-height: 560px;
   }
 }
