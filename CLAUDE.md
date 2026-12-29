@@ -43,8 +43,6 @@ Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
 
 시드 데이터로 화면을 확인할 때는 `pnpm dev:demo`를 쓴다. 일반 `pnpm dev`에서 Supabase 키가 비어 있으면 모의 로그인 후 빈 임시 저장소를 사용한다. 실 연동 중 초기화가 실패하면 재시도 화면을 표시한다.
 
-`WLD (4)/` 디렉토리는 시안 모음 — `tsconfig` exclude + `.eslintrc.cjs` ignorePatterns. **읽거나 grep 하지 말 것.**
-
 ## Architecture
 
 ### 라우트 (Next App Router)

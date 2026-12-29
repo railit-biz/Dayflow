@@ -24,7 +24,7 @@
 
 ## 2. 측정 범위와 명령
 
-범위: `src/` `app/` `scripts/` + 레포 루트 `*.ts`(proxy.ts, next.config.ts, instrumentation*.ts, sentry.*.config.ts, tailwind.config.ts, next-env.d.ts). 제외: `node_modules`, `.next`, `WLD (4)/`. `supabase/functions/` 는 따로 grep 해서 0건.
+범위: `src/` `app/` `scripts/` + 레포 루트 `*.ts`(proxy.ts, next.config.ts, instrumentation*.ts, sentry.*.config.ts, tailwind.config.ts, next-env.d.ts). 제외: `node_modules`, `.next`. `supabase/functions/` 는 따로 grep 해서 0건.
 
 ```sh
 # 레포 루트에서
@@ -65,7 +65,7 @@ node_modules/.bin/tsc --noEmit --incremental false --noImplicitAny -p tsconfig.j
 | `@typescript-eslint/no-explicit-any` | `off` | recommended 의 `error` 를 끈다. 위 주석: "시안 기반 코드 — 점진 정리 중. TS 도입 후 단계적 강화." |
 | disable 주석 통제 | 없음 | `noInlineConfig`·`reportUnusedDisableDirectives` 미설정, lint 스크립트에 `--report-unused-disable-directives` 없음, eslint-comments 류 플러그인 미설치 |
 | `--max-warnings 0` | `pnpm lint` | `warn` 규칙(`react-hooks/exhaustive-deps`, jsx-a11y 3종, `@typescript-eslint/no-unused-vars`)도 실패 → disable 주석은 주로 이 경고들을 끄는 데 쓰인다 (§4.2) |
-| `ignorePatterns` | `dist`, `node_modules`, `WLD (4)`, `archive`, `.next`, `*.cjs`, `supabase/functions` | 이 경로는 검사 밖. `dist`·`archive` 디렉토리는 현재 없음 |
+| `ignorePatterns` | `dist`, `node_modules`, `archive`, `.next`, `*.cjs`, `supabase/functions` | 이 경로는 검사 밖. `dist`·`archive` 디렉토리는 현재 없음 |
 | `--ext .js,.jsx,.ts,.tsx` | `pnpm lint` | `.mjs`(`postcss.config.mjs`) 는 검사 밖 |
 
 **빈틈 — disable 주석으로 `ban-ts-comment` 자체를 끌 수 있다.** stdin 으로 확인한 결과(파일 생성 없음):
@@ -89,7 +89,7 @@ node_modules/.bin/tsc --noEmit --incremental false --noImplicitAny -p tsconfig.j
 | `noUncheckedIndexedAccess` | `false` | 인덱스 접근 결과에 `undefined` 를 넣지 않음 |
 | `skipLibCheck` | `true` | `.d.ts` 검사 생략 |
 | `allowJs` / `checkJs` | `true` / `false` | `include` 가 `**/*.ts`·`**/*.tsx` 뿐이고 src·app·scripts 에 JS 파일이 없어 현재 영향 없음 |
-| `exclude` | `node_modules`, `dist`, `.next`, `WLD (4)`, `archive`, `supabase/functions` | `supabase/functions/`(Deno Edge Function)는 tsc·ESLint 둘 다 밖. 현재 우회 패턴 0건 |
+| `exclude` | `node_modules`, `dist`, `.next`, `archive`, `supabase/functions` | `supabase/functions/`(Deno Edge Function)는 tsc·ESLint 둘 다 밖. 현재 우회 패턴 0건 |
 
 ### 3.3 언제 검사되나
 
