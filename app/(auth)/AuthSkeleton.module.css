@@ -1,0 +1,81 @@
+/* 인증 화면 뼈대. 배치는 src/screens/auth/PcAuth.module.css 와 모바일 화면을 따른다. */
+.screen {
+  display: flex;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+.brand {
+  display: contents;
+}
+.recovery {
+  flex: 0 0 clamp(280px, 43vw, 440px);
+  min-width: 0;
+  padding: clamp(var(--space-5), 4vw, 44px);
+  background: var(--ink);
+}
+.formPanel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(var(--space-4), 4vw, 48px);
+}
+.form {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.logo {
+  display: none;
+}
+
+.bone {
+  display: block;
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+}
+.title {
+  width: 60%;
+  height: 32px;
+}
+.field {
+  height: 44px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* src/lib/useMediaQuery.ts 의 MOBILE_QUERY 와 같은 조건 */
+@media (max-width: 768px), (orientation: landscape) and (pointer: coarse) and (max-device-width: 500px), (orientation: landscape) and (pointer: coarse) and (max-device-height: 500px) {
+  .brand {
+    display: none;
+  }
+  .formPanel {
+    align-items: flex-start;
+    padding: 48px var(--space-6) var(--space-7);
+  }
+  .form {
+    max-width: none;
+  }
+  .logo {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--space-3);
+  }
+  .title {
+    align-self: center;
+  }
+}

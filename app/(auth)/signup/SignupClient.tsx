@@ -6,8 +6,9 @@ import { SignupScreen } from "@/screens/auth/MobileSignup";
 import { useAuthScreen } from "@/screens/auth/authRoute";
 import { useAuth } from "@/data/auth";
 import { authNextFromSearch, DEFAULT_AFTER_AUTH } from "@/lib/auth/flow";
+import { AuthSkeleton } from "../AuthSkeleton";
 
-export default function SignupPage() {
+export default function SignupClient() {
   const { router, hydrated, isMobile, dark, onSwitch } = useAuthScreen();
   const auth = useAuth();
 
@@ -18,7 +19,7 @@ export default function SignupPage() {
     }
   }, [auth.status, router]);
 
-  if (!hydrated) return null;
+  if (!hydrated) return <AuthSkeleton />;
   if (isMobile) {
     return <SignupScreen lang="ko" dark={dark} onSwitch={onSwitch} />;
   }

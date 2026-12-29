@@ -7,11 +7,12 @@ import { LoginScreen } from "@/screens/auth/MobileLogin";
 import { useAuthScreen } from "@/screens/auth/authRoute";
 import { useAuth } from "@/data/auth";
 import { safeNextPath } from "@/lib/auth/flow";
+import { AuthSkeleton } from "../AuthSkeleton";
 
-export default function LoginPage() {
+export default function LoginClient() {
   // useSearchParams 가 prerender 시 CSR bailout 을 트리거하므로 Suspense 로 감쌈.
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<AuthSkeleton />}>
       <LoginInner />
     </Suspense>
   );
@@ -29,7 +30,7 @@ function LoginInner() {
     if (auth.status === "authed") router.replace(next ?? safeNextPath(null));
   }, [auth.status, router, next]);
 
-  if (!hydrated) return null;
+  if (!hydrated) return <AuthSkeleton />;
   if (isMobile) {
     return <LoginScreen lang="ko" dark={dark} onSwitch={onSwitch} next={next} />;
   }
