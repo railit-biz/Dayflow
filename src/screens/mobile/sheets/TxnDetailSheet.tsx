@@ -5,7 +5,7 @@ import { formatDateWithDow } from "@/lib/date";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
-import { TxnForm } from "@/screens/mobile/sheets/TxnForm";
+import { TxnForm } from "./txn/TxnForm";
 import type { Txn, TxnDraft } from "@/types";
 
 // 거래를 누르면 열리는 수정 시트. 저장 → useTransactions().upsert({ ...txn, ...변경 }),
@@ -49,7 +49,7 @@ export function TxnDetailSheet({ open, txn, onClose }: TxnDetailSheetProps) {
         <SheetFormActions
           formId={formId}
           action={action}
-          submitLabel="저장"
+          submitLabel="저장하기"
           deleteAction={{ message: "이 거래를 삭제할까요?", onConfirm: () => void del() }}
         />
       }

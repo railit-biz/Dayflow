@@ -64,7 +64,7 @@ export function EditProfileSheet({ open, onClose }: EditProfileSheetProps) {
           className={f.grow}
           disabled={busy}
         >
-          {busy ? "저장 중…" : "저장"}
+          {busy ? "저장 중…" : "저장하기"}
         </Button>
       }
     >

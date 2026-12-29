@@ -1,0 +1,52 @@
+/* 입력 시트들이 함께 쓰는 배치. 공용 부품의 클래스와 겹치는 규칙은 부모를 붙여 우선순위를 높인다. */
+
+/* 라벨을 안에 둔 칸끼리는 가깝게 묶는다 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* 금액 칸: 앞의 "₩" 와 숫자를 붙인다 */
+.money input {
+  margin-left: calc(-1 * var(--space-2));
+  letter-spacing: var(--tracking-xl);
+}
+
+/* 날짜·시간 두 칸 (forms.pair 와 함께). 좁은 칸에서 날짜가 잘리지 않게 라벨은 글자 폭만 쓴다. */
+div.dates {
+  align-items: start;
+  gap: var(--space-2);
+}
+.dates label {
+  min-width: 2em;
+}
+.dates input::-webkit-date-and-time-value {
+  text-align: left;
+}
+/* 터치 기기는 칸을 누르면 고르는 창이 열려 아이콘 자리가 필요 없다 */
+@media (pointer: coarse) {
+  .dates input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+
+/* 이름 길이대로 줄을 바꾸는 칩 */
+.wrapChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) 6px;
+}
+.wrapChips > button {
+  max-width: 100%;
+  padding: 0 var(--space-3);
+}
+
+.ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
