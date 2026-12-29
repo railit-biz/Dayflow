@@ -58,6 +58,9 @@ async function prepareEmbed(
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("canvas context unavailable");
+    // JPEG 에는 투명이 없어 그대로 바꾸면 투명한 부분이 검게 나온다.
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0);
     const blob: Blob = await new Promise((resolve, reject) =>
       canvas.toBlob(

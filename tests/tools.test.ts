@@ -116,3 +116,35 @@ test("극소 금리와 거치기간에서도 균등 납입액이 유한하고 �
     assert.equal(result.schedule.at(-1)?.balance, 0);
   }
 });
+
+test("투명한 WebP 는 흰 바탕 위에 그려 JPEG 로 바꾼다", async (t) => {
+  const steps: unknown[] = [];
+  const context = {
+    fillStyle: "",
+    fillRect(...area: number[]) { steps.push([this.fillStyle, ...area]); },
+    drawImage() { steps.push("그림"); },
+  };
+  const canvas = {
+    width: 0, height: 0, getContext: () => context,
+    toBlob: (done: (blob: Blob) => void) => done(new Blob([jpeg() as BlobPart])),
+  };
+  class FakeImage {
+    naturalWidth = 40;
+    naturalHeight = 20;
+    onload?: () => void;
+    set src(_url: string) { queueMicrotask(() => this.onload?.()); }
+  }
+  const globals = { Image: FakeImage, document: { createElement: () => canvas } };
+  const before = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  t.after(() => {
+    for (const [key, value] of before) {
+      if (value) Object.defineProperty(globalThis, key, value);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  });
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true });
+
+  const file = new File(["webp"], "logo.webp", { type: "image/webp" });
+  await buildPdf([{ id: "1", file, url: "", w: 40, h: 20 }], "or", "portrait");
+  assert.deepEqual(steps, [["white", 0, 0, 40, 20], "그림"]);
+});
