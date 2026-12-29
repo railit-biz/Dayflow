@@ -18,6 +18,7 @@ import { Checklist } from "./Checklist";
 import { DeskBoard } from "./StickyNotes";
 import { MiniCalendar } from "./MiniCalendar";
 import { FocusTimer } from "./FocusTimer";
+import { monthProgress } from "./monthProgress";
 import styles from "./HomePage.module.css";
 
 // 홈 카드 배치는 docs/redesign-2026-12.md §5.2 참고.
@@ -70,7 +71,7 @@ export function HomePage({
       <div className={styles.page}>
         <BillingReminders />
         <HomeWidgets cards={{
-          budget: <BudgetHero budget={budget} onAdd={onAddTxn} />,
+          budget: <BudgetHero budget={budget} monthPct={monthProgress(today)} onAdd={onAddTxn} />,
           upcoming: <Upcoming
             nextPayday={budget.paydayKnown ? budget.nextPayday : null}
             payAmount={budget.lastPayAmount}

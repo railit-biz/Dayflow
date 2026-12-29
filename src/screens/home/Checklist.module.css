@@ -86,17 +86,12 @@
   text-decoration: line-through;
 }
 
-/* 삭제 버튼은 행에 올리거나 포커스가 있을 때만 보인다. */
-.taskDel {
+/* 삭제 버튼은 늘 보이되 평소에는 옅게 둔다(키보드·터치에서도 찾을 수 있게). */
+.task .taskDel {
   flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 0.12s;
+  color: var(--ink-3);
 }
-.task:hover .taskDel,
-.task:focus-within .taskDel {
-  opacity: 1;
-}
-.taskDel:hover {
+.task .taskDel:hover:not(:disabled) {
   color: var(--alert);
 }
 
@@ -108,10 +103,14 @@
   border-bottom: 1px solid var(--line);
 }
 
-@media (pointer: coarse) {
-  .taskDel {
-    opacity: 1;
-  }
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .error {
   margin: var(--space-2) 0;
