@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, EmptyState, Field, Segmented } from "@/components/ui";
 import { memoExcerpt, memoUpdatedLabel } from "@/data/memos";
@@ -37,6 +37,18 @@ export function MemoListPane({
   onDelete,
 }: MemoListPaneProps) {
   const searchInput = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // 삭제를 누른 줄. 줄이 사라져 포커스를 잃으면 그 자리에 온 메모로 옮긴다.
+  const deleting = useRef<{ id: MemoDoc["id"]; index: number } | null>(null);
+  useEffect(() => {
+    const target = deleting.current;
+    if (!target || filtered.some(({ id }) => id === target.id)) return;
+    deleting.current = null;
+    // 그사이 사용자가 다른 곳으로 옮겼으면 건드리지 않는다.
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const row = list.current?.children[Math.min(target.index, filtered.length - 1)];
+    (row?.querySelector("button") ?? searchInput.current)?.focus();
+  }, [filtered]);
   const searching = Boolean(search.trim());
   return (
     <Card as="section" padding="none" className={styles.listCol} aria-label="메모 목록">
@@ -81,8 +93,8 @@ export function MemoListPane({
           ) : undefined}
         />
       ) : (
-        <ul className={styles.list}>
-          {filtered.map((m) => {
+        <ul ref={list} className={styles.list}>
+          {filtered.map((m, index) => {
             const on = selectedId === m.id;
             return (
               <li
@@ -124,8 +136,8 @@ export function MemoListPane({
                   aria-pressed={m.starred}
                   aria-label={`${m.title} 즐겨찾기`}
                   title={m.starred ? "즐겨찾기 해제" : "즐겨찾기"}
-                  onClick={() => onToggleStar(m)}
-                  disabled={busy}
+                  onClick={() => { if (!busy) onToggleStar(m); }}
+                  aria-disabled={busy}
                 >
                   <Icon name={m.starred ? "starFilled" : "star"} size={16} />
                 </button>
@@ -134,8 +146,12 @@ export function MemoListPane({
                   className={styles.memoTrash}
                   aria-label={`${m.title} 메모 삭제`}
                   title="삭제"
-                  onClick={() => onDelete(m)}
-                  disabled={busy}
+                  onClick={() => {
+                    if (busy) return;
+                    deleting.current = { id: m.id, index };
+                    onDelete(m);
+                  }}
+                  aria-disabled={busy}
                 >
                   <Icon name="trash" size={16} />
                 </button>
