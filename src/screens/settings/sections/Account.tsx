@@ -9,6 +9,7 @@ import { checkoutTerms } from "@/lib/billing/messages";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import { BillingStatus } from "@/components/billing/BillingStatus";
+import { PaymentHistory } from "@/components/billing/PaymentHistory";
 import { PlanPicker } from "@/components/billing/PlanPicker";
 import { Button } from "@/components/ui";
 
@@ -79,6 +80,7 @@ export const AccountSection = () => {
           {notice}
         </div>
       )}
+      <PaymentHistory {...plan} />
       <p className={styles.planDesc}>
         <a href={TERMS_PATH} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>이용약관</a>
         {" · "}
