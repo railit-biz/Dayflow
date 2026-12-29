@@ -1,10 +1,17 @@
 # 새 Supabase 프로젝트 스키마 만들기 (bootstrap)
 
-> 작성: 2026-12-23 · 기준: 저장소 파일
+빈 Supabase 프로젝트에 운영과 같은 DB 스키마를 만드는 절차다. 지금의 개발 프로젝트를 이 절차로 만들었다. `supabase/migrations` 는 `0003` 부터 시작하고, 그 이전 객체(`profiles` 테이블, `set_updated_at()`, 첫 `handle_new_user()` 와 가입 트리거)는 저장소 밖에서 만들어졌다. `0000_base.sql` 이 이 객체들을 재구성한다.
 
-빈 Supabase 프로젝트(예: 개발 환경용 프로젝트)에 운영과 같은 DB 스키마를 만드는 절차다. `supabase/migrations` 는 `0003` 부터 시작하고, 그 이전 객체(`profiles` 테이블, `set_updated_at()`, 첫 `handle_new_user()` 와 가입 트리거)는 저장소 밖에서 만들어졌다(`docs/supabase-plan.md` §2.1). `0000_base.sql` 이 이 객체들을 재구성한다.
+```mermaid
+flowchart LR
+  A["verify-base.sql<br/>운영에서 대조"] --> B["0000_base.sql"]
+  B --> C["migrations 전부<br/>파일명 순서대로"]
+  C --> D["release.sql 점검"]
+  D --> E["delete-account 배포"]
+  E --> F["앱 연결 · 가입 확인"]
+```
 
-Auth(이메일·Google·리다이렉트 URL)와 Vercel 설정은 이 문서에서 다루지 않는다. 별도 런북을 따른다.
+Auth(이메일·Google·리다이렉트 URL)와 Vercel 설정은 [운영 · 개발 환경](../../docs/dev-environment.md)을 따른다.
 
 ## 1. 언제 쓰나
 
@@ -24,7 +31,7 @@ Auth(이메일·Google·리다이렉트 URL)와 Vercel 설정은 이 문서에�
 | 객체 | 내용 | 근거 |
 | --- | --- | --- |
 | `public.set_updated_at()` | `new.updated_at = now()` 트리거 함수, `search_path = public` | 0003 의 트리거 3개가 참조. 정의는 재구성 |
-| `public.profiles` | `id` uuid PK → `auth.users(id)` `on delete cascade` · `display_name` text · `avatar_url` text · `timezone` text not null default `'Asia/Seoul'` · `theme` text not null default `'light'` check (`light`, `dark`) · `created_at`·`updated_at` timestamptz not null default `now()` | 컬럼·null 허용은 `src/data/source/db.types.ts`. 기본값·FK·check 는 2026-05-06 판 `docs/supabase-plan.md`(1c1a31b) 의 제안 DDL |
+| `public.profiles` | `id` uuid PK → `auth.users(id)` `on delete cascade` · `display_name` text · `avatar_url` text · `timezone` text not null default `'Asia/Seoul'` · `theme` text not null default `'light'` check (`light`, `dark`) · `created_at`·`updated_at` timestamptz not null default `now()` | 컬럼·null 허용은 `src/data/source/db.types.ts`. 기본값·FK·check 는 2026-05-06 판 설계 문서(커밋 1c1a31b 의 `docs/supabase-plan.md`)의 제안 DDL |
 | profiles RLS | `enable row level security` | 저장소에 없던 문 |
 | `profiles_select_own` · `_insert_own` · `_update_own` · `_delete_own` | `auth.uid() = id`. 0006 이 같은 이름으로 `(select auth.uid()) = id` 형태로 다시 만든다 | 0006 주석 "정책 이름은 기존과 동일하게 유지" |
 | `trg_profiles_updated` | `profiles` before update → `set_updated_at()` | 제안 DDL. 운영에 있는지 확인 불가 |
@@ -69,13 +76,13 @@ Auth(이메일·Google·리다이렉트 URL)와 Vercel 설정은 이 문서에�
 2. `supabase/migrations/` 의 **모든** `.sql` 파일을 **파일명 순서대로**. 목록을 따로 적지 않는다. 적용하는 시점에 폴더에 있는 파일 전부가 대상이다.
 
 - 한 파일이 실패하면 거기서 멈추고 다음 파일로 넘어가지 않는다.
-- 0003·0004·0005·0016·0017·0018 처럼 `if not exists` 없이 테이블·컬럼·정책·함수를 만드는 파일이 있어, 성공한 파일을 다시 실행하면 실패한다. 실패한 파일만 원인을 고쳐 다시 실행한다. 상태가 꼬이면 프로젝트를 새로 만드는 편이 빠르다.
+- 0003·0004·0005·0016·0017·0018 은 `if not exists` 없이 테이블·컬럼·정책·함수를 만들어서, 성공한 뒤 다시 실행하면 실패한다. 실패한 파일만 원인을 고쳐 다시 실행한다. 상태가 꼬이면 프로젝트를 새로 만드는 편이 빠르다.
 
 ### 5.1 SQL Editor
 
 1. 대시보드에서 대상 프로젝트(새 프로젝트)가 열려 있는지 이름과 ref 로 확인한다.
 2. 파일 하나의 전체 내용을 새 쿼리에 붙여넣고 실행한다. 성공을 확인한 뒤 다음 파일로 넘어간다.
-3. 파괴적 작업 경고가 뜨면 내용을 확인하고 실행한다. 작성 시점 파일에서 지우는 것은 `drop ... if exists` 뒤 바로 다시 만드는 트리거·정책뿐이다(0000, 0006, 0013, 0015).
+3. 파괴적 작업 경고가 뜨면 내용을 확인하고 실행한다. `0023` 까지의 파일에서 지우는 것은 `drop ... if exists` 뒤 바로 다시 만드는 트리거·정책·제약뿐이다(0000, 0006, 0013, 0015, 0019, 0020, 0023).
 
 ### 5.2 psql
 
@@ -83,7 +90,7 @@ Auth(이메일·Google·리다이렉트 URL)와 Vercel 설정은 이 문서에�
 
 ```sh
 # 저장소 루트에서 실행
-read -rsp 'DB password: ' PGPASSWORD && export PGPASSWORD && echo
+printf 'DB password: '; read -rs PGPASSWORD; export PGPASSWORD; echo   # bash·zsh 공통
 DB_URL='postgresql://<user>@<host>:<port>/postgres'   # Connect 화면 값, 비밀번호 제외
 
 for f in supabase/bootstrap/0000_base.sql supabase/migrations/*.sql; do
@@ -101,29 +108,29 @@ unset PGPASSWORD
 
 ### 6.1 `supabase/checks/release.sql`
 
-새 프로젝트에서 실행한다. 절차와 결과 해석은 `supabase/checks/README.md` 를 따른다.
+새 프로젝트에서 실행한다. 절차와 결과 해석은 [checks/README.md](../checks/README.md)를 따른다.
 
 ```sh
 psql "$DB_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --file=supabase/checks/release.sql
 ```
 
-- 기대 결과: 행 수가 `supabase/checks/README.md` 에 적힌 값(테이블마다 한 행)과 같고, 모든 행의 `structural_check` 가 `expected structure` 다.
+- 기대 결과: 행 수가 checks/README.md 에 적힌 값(테이블마다 한 행)과 같고, 모든 행의 `structural_check` 가 `expected structure` 다.
 - 새 프로젝트에서 `check signup trigger` 가 나오면 `0000_base.sql` 의 마지막 단계(`on_auth_user_created`)가 적용되지 않았거나, `handle_new_user()` 를 부르는 트리거가 둘 이상이다(이때는 가입이 모두 실패한다).
 - `details` 열의 정책 식이 `(select auth.uid())` 형태인지도 본다(0006).
 
 ### 6.2 가입 확인 (앱 연결 후)
 
-테스트 계정으로 한 번 가입한 뒤 새 프로젝트 SQL Editor 에서 확인한다. 쿼리는 `docs/supabase-e2e-checklist.md` §2.2 에 있다.
+테스트 계정으로 한 번 가입한 뒤 새 프로젝트 SQL Editor 에서 확인한다. 쿼리는 [수동 점검표](../../docs/supabase-e2e-checklist.md)의 가입 절에 있다.
 
 - `profiles` 1행, `plan = 'free'`, `display_name` 은 가입 폼의 이름(없으면 이메일 `@` 앞부분).
 - `categories` 21행: income 3 · expense 10 · subscription 8 (0004 의 `handle_new_user` v2).
 
 ## 7. Edge Function `delete-account` 배포
 
-회원 탈퇴는 `delete-account` 함수를 부른다(`src/data/auth.ts`). 새 프로젝트에도 배포해야 하고, 저장소에는 배포 스크립트·CI·`supabase/config.toml` 이 없다. 자세한 동작과 이전 배포 기록은 `supabase/functions/delete-account/README.md` 를 본다.
+회원 탈퇴는 `delete-account` 함수를 부른다(`src/data/auth.ts`). 새 프로젝트에도 배포해야 하고, 저장소에는 배포 스크립트·CI·`supabase/config.toml` 이 없다. 자세한 동작은 [delete-account/README.md](../functions/delete-account/README.md)를 본다.
 
 - 함수가 읽는 값은 `SUPABASE_URL`·`SUPABASE_ANON_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 세 개다. 하나라도 없으면 토큰이 있는 요청이 모두 500 `server not configured` 다.
-- 함수 README 의 기존 기록(2026-06-12)은 앞의 둘은 플랫폼이 주입하고 service role 만 `supabase secrets set` 으로 넣었다고 적는다. 새 프로젝트에서 세 값이 모두 잡히는지 목록으로 확인하고, 없으면 그 README 5절 절차로 넣는다. 값은 반드시 **새 프로젝트의** 키다.
+- 새 프로젝트에서 세 값이 모두 잡히는지 목록으로 확인하고, 없으면 `supabase secrets set` 으로 넣는다. 값은 반드시 **새 프로젝트의** 키다.
 - `supabase link` 는 CLI 가 연결한 프로젝트를 바꾼다(`supabase/.temp/`). 운영 배포와 헷갈리지 않도록 명령마다 `--project-ref` 로 대상을 적는다.
 
 ```sh
@@ -137,13 +144,13 @@ supabase functions deploy delete-account --project-ref <new-project-ref>
 
 | 항목 | 상태 | 근거 |
 | --- | --- | --- |
-| 확장 | 추가로 설치할 것 없음. `gen_random_uuid()` 는 PostgreSQL 13 이상의 기본 함수이고, 그 밖에 확장을 쓰는 문이 없다 | 작성 시점 마이그레이션(0003 ~ 0018) |
+| 확장 | 추가로 설치할 것 없음. `gen_random_uuid()` 는 PostgreSQL 13 이상의 기본 함수이고, 그 밖에 확장을 쓰는 문이 없다 | 마이그레이션 0003 ~ 0023 |
 | Storage 버킷 | 필요 없음. 앱 코드에 `storage.from` 사용이 없다 | `src/`, `app/` |
 | Realtime | 필요 없음. 구독 코드가 없다 | `src/data/store.ts` 주석뿐 |
-| RPC | `post_due_ledger_rules()` 하나. 0016 이 만든다 | `src/data/LedgerProvider.tsx` |
-| 예약 작업 | 필요 없음. `webhook_events` 90일 정리 쿼리는 운영에도 스케줄이 없다 | 0012 주석 |
-| 역할·함수 | `anon`·`authenticated`·`service_role` 역할과 `auth.uid()` 는 Supabase 가 만든다. 0013·0016 이 역할 이름을 직접 쓴다 | 0013, 0016 |
-| 기본 권한 | public 스키마에 새로 만든 테이블·함수에 세 역할 권한을 주는 Supabase 기본 권한에 기댄다. 0016~0018 은 `ledger_rules`·`category_rules`·`savings_goals` 권한을 직접 revoke/grant 한다. 프로젝트를 만들 때 Data API 를 켜고 public 스키마를 노출하는 기본 설정을 유지한다. 기본 권한이 없으면 API 요청이 `permission denied` 로 실패한다 | 작성 시점 마이그레이션 중 0016~0018 외에는 grant 문이 없다 |
+| RPC | 둘. `post_due_ledger_rules()`(0016, 0021)는 로그인 사용자가, `billing_record_refunds()`(0020)는 결제 서버(service_role)만 부른다. 모두 마이그레이션이 만든다 | `src/data/LedgerProvider.tsx`, `src/lib/billing/store.ts` |
+| DB 예약 작업 | 필요 없음. 자동결제 청구는 DB 가 아니라 Vercel Cron 이 부른다 | `vercel.json`, `app/api/cron/billing/route.ts` |
+| 역할·함수 | `anon`·`authenticated`·`service_role` 역할과 `auth.uid()` 는 Supabase 가 만든다. 마이그레이션이 역할 이름을 직접 쓴다 | 0013, 0016 ~ 0021 |
+| 기본 권한 | public 스키마에 새로 만든 테이블·함수에 세 역할 권한을 주는 Supabase 기본 권한에 기댄다. 0016~0018 은 규칙·목표 테이블의 권한을 직접 revoke/grant 하고, 0019·0020 은 결제 테이블에서 `anon`·`authenticated` 권한을 회수한다(`service_role` 은 기본 권한 그대로). 프로젝트를 만들 때 Data API 를 켜고 public 스키마를 노출하는 기본 설정을 유지한다. 기본 권한이 없으면 API 요청이 `permission denied` 로 실패한다 | 그 밖의 파일에는 테이블 grant 문이 없다 |
 
 ## 9. 이후 마이그레이션
 
