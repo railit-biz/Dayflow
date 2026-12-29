@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getPlanAccess, requirePlanRow } from "@/data/plan/types";
+import { confirmedBilling, getPlanAccess, requirePlanRow } from "@/data/plan/types";
 
 const confirmedFree = {
   liveAccount: true,
@@ -34,4 +34,14 @@ test("프로필이나 플랜 값이 없으면 결제용 플랜 조회에 실패�
   }
   assert.equal(requirePlanRow({ plan: "free" }).tier, "free");
   assert.equal(requirePlanRow({ plan: "pro" }).tier, "pro");
+});
+
+test("무료 계정의 결제 정보는 마지막 조회가 성공했을 때만 믿는다", () => {
+  const data = { trialAvailable: true };
+  assert.equal(confirmedBilling("free", { data, isError: false }), data);
+  assert.equal(confirmedBilling("free", { data: undefined, isError: false }), null);
+  assert.equal(confirmedBilling("free", { data, isError: true }), null);
+  assert.equal(confirmedBilling("checking", { data, isError: false }), null);
+  // Pro 이용자는 새 조회가 실패해도 알고 있던 구독 상태와 해지 버튼을 계속 본다.
+  assert.equal(confirmedBilling("pro", { data, isError: true }), data);
 });

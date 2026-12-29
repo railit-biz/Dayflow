@@ -68,6 +68,11 @@ export function checkoutTerms(billing: CheckoutBilling, trial: boolean): { butto
       };
 }
 
+/** 업그레이드 안내 한 줄. 이 계정이 체험을 쓸 수 있다고 확인됐을 때만 무료 체험을 약속한다. */
+export function proOffer(price: string, summary: BillingSummary | null): string {
+  return TRIAL_DAYS > 0 && summary?.trialAvailable === true ? `${TRIAL_DAYS}일 무료 체험 · ${price}` : price;
+}
+
 export const isCardWindowCanceled = (code: string) => code === "USER_CANCEL" || code === "PAY_PROCESS_CANCELED";
 
 /** 카드 등록·결제 실패 안내. 주소에 붙어 온 message 는 누구나 바꿀 수 있어 화면에 쓰지 않는다. */
