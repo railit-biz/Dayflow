@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import styles from "./timers.module.css";
 
-const R = 70;
+const R = 92;
 const C = 2 * Math.PI * R;
 
 interface TimerDialProps {
@@ -19,13 +19,13 @@ interface TimerDialProps {
 export function TimerDial({ progress, time, caption, compact }: TimerDialProps) {
   return (
     <div className={styles.dial}>
-      <svg className={styles.ring} width="160" height="160" viewBox="0 0 160 160" aria-hidden="true">
-        <circle className={styles.track} cx="80" cy="80" r={R} />
+      <svg className={styles.ring} width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
+        <circle className={styles.track} cx="100" cy="100" r={R} />
         {progress != null && (
           <circle
             className={styles.progress}
-            cx="80"
-            cy="80"
+            cx="100"
+            cy="100"
             r={R}
             strokeDasharray={C}
             strokeDashoffset={C - C * Math.max(0, Math.min(1, progress))}
