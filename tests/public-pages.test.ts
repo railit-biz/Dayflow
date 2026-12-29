@@ -74,6 +74,23 @@ test("랜딩의 보조 글자색은 모든 종이 바탕에서 대비 4.5 를 �
   }
 });
 
+test("체험 영역과 메뉴 버튼의 누르는 영역은 테두리를 빼고도 44px 이상이다", () => {
+  const root = postcss.parse(readFileSync("src/styles/landing.css", "utf8"));
+  const px = (selector: string, prop: string) => {
+    let value = "0";
+    root.walkRules((rule) => {
+      const names = rule.selectors.map((name) => name.replace(".landing-root ", ""));
+      if (names.includes(selector)) rule.walkDecls(prop, (decl) => { value = decl.value; });
+    });
+    return parseFloat(value) || 0;
+  };
+  for (const button of [".qa-check", ".qa-del", ".nav-burger"]) {
+    // ::after 의 inset 은 테두리 안쪽을 기준으로 한다.
+    const size = px(button, "width") - 2 * px(button, "border") - 2 * px(`${button}::after`, "inset");
+    assert.ok(size >= 44, `${button} ${size}px`);
+  }
+});
+
 test("필수 동의를 빠뜨리면 오류 문구가 체크박스에 연결되고 이름에는 섞이지 않는다", () => {
   const props = { checked: false, onChange: () => {}, children: "약관 동의" };
   const html = render(agree.AgreeCheck, { ...props, error: AUTH_TEXT.ko.agreeRequired });
