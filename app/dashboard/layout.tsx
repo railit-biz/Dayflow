@@ -50,9 +50,8 @@ const SearchOverlay = lazy(() =>
     default: m.SearchOverlay,
   })),
 );
-const MobileApp = lazy(() =>
-  import("@/screens/mobile/MobileApp").then((m) => ({ default: m.MobileApp })),
-);
+const loadMobileApp = () => import("@/screens/mobile/MobileApp");
+const MobileApp = lazy(() => loadMobileApp().then((m) => ({ default: m.MobileApp })));
 
 
 export default function AppLayout({
@@ -101,6 +100,11 @@ export default function AppLayout({
 
   const isMobileScreen = useIsMobileScreen();
   const isMobile = tweaks.forceMobile || isMobileScreen;
+
+  // 모바일 화면 코드를 데이터 조회와 함께 받기 시작한다. 실패는 화면을 그릴 때 lazy 가 처리한다.
+  useEffect(() => {
+    if (isMobile) loadMobileApp().catch(() => {});
+  }, [isMobile]);
 
   // TweaksPanel 은 디자인/프로토타입용 개발 도구. 데이터모드·모바일강제 같은
   // 개발 전용 토글이 들어 있고, 사용자용 항목(다크/액센트/달력)은 Settings 로
