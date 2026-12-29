@@ -16,8 +16,8 @@ flowchart LR
   A --> E["설정"]
   A --> K["계산기"]
   H --> H1["오늘의 예산 · 다가오는 일<br/>스티커 · 체크리스트 · 기록"]
-  T --> T1["내역 · 분석 · 가져오기"]
-  T --> T2["거래 관리: 반복 거래 · 예산<br/>자동 분류 · 저축 목표 · 연간 분석"]
+  T --> T1["내역 · 분석(연간 분석)<br/>가져오기"]
+  T --> T2["예산 · 저축 목표<br/>반복 거래 · 자동 분류"]
   E --> E1["월급일 · 테마 · 내보내기<br/>계정 · Pro 구독"]
   P["로그인 없이"] --> P1["랜딩 · 이미지 도구<br/>약관 · 처리방침"]
 ```
@@ -28,31 +28,32 @@ flowchart LR
 
 | 기능 | 화면 경로 | 핵심 코드 | 테스트 |
 | --- | --- | --- | --- |
-| [거래 내역·분석](#거래-내역분석) | `/dashboard/txns` | `src/screens/txns/TxnsPage.tsx`, `src/screens/txns/summary.ts` | `tests/txn-summary.test.ts`, `e2e/desktop.spec.ts` |
-| [거래 가져오기](#거래-가져오기) | 거래 화면 "거래 가져오기" | `src/lib/woori-import.ts`, `src/lib/transaction-import.ts` | `tests/woori-import.test.ts`, `tests/transaction-import-preview.test.ts`, `e2e/transaction-import.spec.ts` |
-| [빠른 기록](#빠른-기록자연어-파싱) | 거래·일정 모달, 홈 상단 입력 | `src/lib/txn-parse.ts`, `src/lib/quick-txn-date.ts`, `src/lib/event-parse.ts` | `tests/transactions.test.ts`, `tests/event-parse.test.ts`, `e2e/mobile-flows.spec.ts` |
-| [반복 거래·분류별 예산](#반복-거래분류별-예산연간-분석) | 거래 화면 "거래 관리" | `src/lib/ledger-rules.ts`, `src/data/LedgerProvider.tsx` | `tests/ledger-rules.test.ts`, `e2e/ledger-rules.spec.ts` |
-| [자동 분류·정기결제 추천](#자동-분류정기결제-추천) | 거래 화면 "거래 관리" → 자동 분류, 정기결제 후보 | `src/lib/ledger-automation.ts`, `src/data/useCategoryRules.ts`, `src/screens/txns/LedgerAutomation.tsx` | `tests/ledger-automation.test.ts`, `e2e/ledger-automation.spec.ts` |
-| [저축 목표](#저축-목표) | 거래 화면 "거래 관리" → 저축 목표 | `src/lib/savings.ts`, `src/data/useSavingsGoals.ts`, `src/screens/txns/SavingsPanel.tsx` | `tests/financial-goals.test.ts`, `e2e/financial-goals.spec.ts` |
-| [월간 소비 리포트](#월간-소비-리포트) | 거래 → 분석 | `src/lib/monthly-report.ts` | `tests/monthly-report.test.ts`, `e2e/monthly-report.spec.ts` |
-| [홈 예산](#홈-예산-오늘의-예산) | `/dashboard` | `src/lib/home-budget.ts` | `tests/home-budget.test.ts`, `e2e/daily-budget.spec.ts` |
+| [거래 내역·분석](#거래-내역분석) | `/dashboard/txns` | `src/screens/txns/TxnsPage.tsx`, `src/screens/txns/txnTabs.ts`, `src/screens/txns/summary.ts` | `tests/txn-summary.test.ts`, `tests/txns-calculations.test.ts`, `tests/txns-screen.test.ts`, `e2e/desktop.spec.ts` |
+| [거래 가져오기](#거래-가져오기) | 거래 화면 "거래 가져오기" | `src/lib/woori-import.ts`, `src/lib/transaction-import.ts` | `tests/woori-import.test.ts`, `tests/transaction-import-preview.test.ts`, `tests/import-preview-view.test.ts`, `e2e/transaction-import.spec.ts` |
+| [빠른 기록](#빠른-기록자연어-파싱) | 거래·일정 모달, 홈 상단 입력 | `src/lib/txn-parse.ts`, `src/lib/quick-txn-date.ts`, `src/lib/event-parse.ts` | `tests/transactions.test.ts`, `tests/event-parse.test.ts`, `tests/txn-modal.test.ts`, `tests/quick-event.test.ts`, `e2e/mobile-flows.spec.ts` |
+| [반복 거래·분류별 예산](#반복-거래분류별-예산연간-분석) | `/dashboard/txns?tab=budget`, `?tab=auto` | `src/lib/ledger-rules.ts`, `src/lib/budget-status.ts`, `src/data/LedgerProvider.tsx` | `tests/ledger-rules.test.ts`, `tests/txns-tabs.test.ts`, `e2e/ledger-rules.spec.ts` |
+| [자동 분류·정기결제 추천](#자동-분류정기결제-추천) | `/dashboard/txns?tab=auto` | `src/lib/ledger-automation.ts`, `src/data/useCategoryRules.ts`, `src/screens/txns/tabs/AutoTab.tsx` | `tests/ledger-automation.test.ts`, `e2e/ledger-automation.spec.ts` |
+| [저축 목표](#저축-목표) | `/dashboard/txns?tab=goals` | `src/lib/savings.ts`, `src/data/useSavingsGoals.ts`, `src/screens/txns/tabs/GoalsTab.tsx` | `tests/financial-goals.test.ts`, `e2e/financial-goals.spec.ts` |
+| [월간 소비 리포트](#월간-소비-리포트) | `/dashboard/txns?tab=analysis` | `src/lib/monthly-report.ts`, `src/screens/txns/reportText.ts` | `tests/monthly-report.test.ts`, `e2e/monthly-report.spec.ts` |
+| [홈 예산](#홈-예산-오늘의-예산) | `/dashboard` | `src/lib/home-budget.ts`, `src/lib/budget-status.ts` | `tests/home-budget.test.ts`, `tests/budget-status.test.ts`, `tests/home-cards.test.ts`, `e2e/daily-budget.spec.ts` |
 | [월급일](#월급일) | 설정 → 가계부 설정 | `src/lib/payday.ts`, `inferPayday` | `tests/home-budget.test.ts` |
-| [구독](#구독) | `/dashboard/subs` | `src/lib/subscription-billing.ts`, `src/data/subscriptions.ts` | `tests/subscriptions.test.ts`, `e2e/mobile-subscriptions.spec.ts` |
-| [캘린더·반복 일정](#캘린더반복-일정) | `/dashboard/calendar` | `src/lib/event-occurrences.ts`, `src/lib/event-time.ts` | `tests/events.test.ts`, `tests/event-time.test.ts`, `tests/month-boundaries.test.ts` |
-| [메모](#메모) | `/dashboard/memo?id=` | `src/screens/memo/RichTextEditor.tsx`, `src/screens/memo/memoEdits.ts` | `tests/memo-edits.test.ts`, `tests/desktop-memo.test.ts` |
-| [홈 위젯 편집](#홈-위젯-편집) | `/dashboard` "홈 위젯 편집" | `src/lib/home-widgets.ts`, `src/screens/home/HomeWidgets.tsx` | `tests/financial-goals.test.ts` |
-| [홈 보드](#홈-보드-스티커체크리스트데일리-로그고정-정보) | `/dashboard` | `src/screens/home/StickyNotes.tsx`, `src/data/plan/sticky-limit.ts` | `tests/sticky-limit.test.ts`, `e2e/sticky-resize.spec.ts` |
-| [통합 검색](#통합-검색) | ⌘K · 모바일 검색 시트 | `src/data/recordSearch.ts`, `src/hooks/useRecordSearch.ts` | `tests/record-search.test.ts`, `e2e/desktop.spec.ts` |
+| [구독](#구독) | `/dashboard/subs` | `src/lib/subscription-billing.ts`, `src/data/subscriptions.ts` | `tests/subscriptions.test.ts`, `tests/subs-model.test.ts`, `tests/subs-screen.test.ts`, `e2e/mobile-subscriptions.spec.ts` |
+| [캘린더·반복 일정](#캘린더반복-일정) | `/dashboard/calendar` | `src/lib/event-occurrences.ts`, `src/lib/event-time.ts` | `tests/events.test.ts`, `tests/event-time.test.ts`, `tests/month-boundaries.test.ts`, `tests/calendar-month.test.ts`, `tests/calendar-screen.test.ts` |
+| [메모](#메모) | `/dashboard/memo?id=` | `src/screens/memo/RichTextEditor.tsx`, `src/screens/memo/memoEdits.ts` | `tests/memo-edits.test.ts`, `tests/desktop-memo.test.ts`, `tests/memo-view.test.ts` |
+| [홈 위젯 편집](#홈-위젯-편집) | `/dashboard` "위젯 편집" | `src/lib/home-widgets.ts`, `src/screens/home/WidgetEditor.tsx`, `src/screens/home/homeCells.ts` | `tests/financial-goals.test.ts`, `tests/home-screen.test.ts` |
+| [홈 보드](#홈-보드-스티커체크리스트데일리-로그고정-정보) | `/dashboard` | `src/screens/home/StickyNotes.tsx`, `src/data/plan/sticky-limit.ts` | `tests/sticky-limit.test.ts`, `tests/home-cards.test.ts`, `e2e/sticky-resize.spec.ts` |
+| [통합 검색](#통합-검색) | ⌘K · 모바일 검색 시트 | `src/data/recordSearch.ts`, `src/hooks/useRecordSearch.ts` | `tests/record-search.test.ts`, `tests/search-overlay.test.ts`, `e2e/desktop.spec.ts` |
 | [데이터 내보내기](#데이터-내보내기) | 설정 → 데이터, 거래 화면 | `src/lib/exportData.ts` | `tests/settings-export.test.ts` |
 | [Pro 구독](#pro-구독) | 설정 → 계정·결제, 모바일 프로필 | `src/lib/billing/`, `src/components/billing/` | [결제 테스트](testing.md#결제-테스트) |
-| [설정](#설정) | `/dashboard/settings?tab=` | `src/screens/settings/SettingsPage.tsx` | `tests/preferences.test.ts`, `tests/plan-access.test.ts` |
-| [계산기](#계산기) | `/dashboard/salary`, `/dashboard/loan` | `src/screens/salary/SalaryCalcPage.tsx`, `src/screens/loan/calculator.ts` | `tests/tools.test.ts`, `e2e/tools.spec.ts` |
-| [무료 도구](#무료-도구-이미지-자르기이미지--pdf) | `/tools/crop`, `/tools/pdf` | `src/screens/tools/ImageTools.tsx`, `src/screens/tools/pdf.ts` | `tests/tools.test.ts`, `e2e/tools.spec.ts` |
-| [랜딩·데모](#랜딩데모) | `/` | `src/screens/landing/LandingPage.tsx`, `src/store/dataMode.ts` | `tests/production/entry.spec.ts` |
+| [설정](#설정) | `/dashboard/settings?tab=` | `src/screens/settings/SettingsPage.tsx`, `src/screens/settings/settingsSections.ts` | `tests/settings-screen.test.ts`, `tests/preferences.test.ts`, `tests/plan-access.test.ts` |
+| [계산기](#계산기) | `/dashboard/salary`, `/dashboard/loan` | `src/screens/salary/salary.ts`, `src/screens/loan/calculator.ts` | `tests/calculators.test.ts`, `tests/tools.test.ts`, `e2e/tools.spec.ts` |
+| [무료 도구](#무료-도구-이미지-자르기이미지--pdf) | `/tools/crop`, `/tools/pdf` | `src/screens/tools/ImageTools.tsx`, `src/screens/tools/pdf.ts` | `tests/image-tools.test.ts`, `tests/tools.test.ts`, `e2e/tools.spec.ts` |
+| [랜딩·데모](#랜딩데모) | `/` | `src/screens/landing/LandingPage.tsx`, `src/store/dataMode.ts` | `tests/landing.test.ts`, `tests/production/entry.spec.ts` |
 
 ## 모든 기능에 공통인 것
 
 - 화면 폭이 768px 이하이거나 가로로 돌린 터치 폰이면(또는 Tweaks 의 `forceMobile`) `app/dashboard/layout.tsx` 가 라우트 내용 대신 `MobileApp` 하나를 그린다. 경로 → 모바일 탭 대응은 `src/screens/mobile/navigation.ts` 에 있다. 그래서 기능 대부분에 PC 화면과 모바일 화면이 따로 있고, 공용 로직은 `src/lib/`·`src/hooks/` 에 둔다.
+- 화면은 계산(순수 함수)·상태와 저장(`use*.ts`)·그리기(props 만 받는 컴포넌트)로 나뉜다. 방법은 [프론트 규칙](frontend.md#화면을-나누는-방법).
 - 화면은 `src/data/*.ts` 의 도메인 훅(`useTransactions` 등)으로만 읽고 `upsert`/`remove` 로만 쓴다. 저장소 구조는 [architecture.md](architecture.md).
 - 화면 테스트는 두 가지다. 로그인·저장·결제는 가짜 서버에 붙은 `e2e/live/`, 나머지는 데모 저장소를 쓰는 `e2e/` 다. 데모 e2e 는 `playwright.config.ts` 에서 `NEXT_PUBLIC_DAYFLOW_DEMO=1` + Supabase 키 없이 데모 저장소로 돈다. RPC·트리거·RLS 경로는 둘 다 확인하지 않는다. 반복 거래 RPC, 결제 테이블, 글자 크기 제한은 `pnpm test:db` 가, 나머지는 [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) 로 사람이 확인한다.
 - 화면의 "오늘"은 기기 현지 날짜다(`src/hooks/useToday.ts`, 자정과 화면 복귀 때 갱신). DB 함수 `post_due_ledger_rules` 만 `Asia/Seoul` 날짜를 쓴다.
@@ -60,14 +61,24 @@ flowchart LR
 
 ## 거래 내역·분석
 
-달별 거래 표(25건씩), 수입·지출·남은 돈 합계, 유형·분류·검색 필터, 오른쪽 상세(메모 수정·삭제)가 보인다. "분석" 탭에는 월간 리포트, 12개월 추이, 분류별 지출이 있다.
+PC 거래 화면은 탭 다섯 개다. 탭마다 주소가 있어 링크로 바로 열고 뒤로가기로 돌아온다.
+
+| 탭 | 주소 | 내용 |
+| --- | --- | --- |
+| 내역 | `/dashboard/txns` | 합계, 필터(유형·분류·검색), 표(12건씩), 고른 거래의 상세(메모·수정·복제·삭제). 위에 예산 초과와 정기결제 후보 알림 |
+| 분석 | `?tab=analysis` | 합계, 월간 소비 리포트, 월별 추이, 분류별 지출, Pro 의 분류 비교와 연간 분석 |
+| 예산 | `?tab=budget` | 이번 달 분류별 예산과 추가·수정 폼 |
+| 저축 목표 | `?tab=goals` | 목표 목록과 추가·수정 폼 |
+| 반복 · 자동 분류 | `?tab=auto` | 반복 거래, 정기결제 후보, 자동 분류 규칙 |
+
+모바일 거래 탭은 이 주소로 나뉘지 않고 한 화면에 요약·내역·거래 관리가 있다.
 
 ```mermaid
 flowchart TD
   DB[("transactions<br/>금액은 항상 양수 + kind")] <--> H["useTransactions<br/>지출은 음수로 변환"]
   H --> PC["PC: summary.ts 집계"]
   H --> MO["모바일: monthlyTotals · ledgerSummary 집계"]
-  PC --> P1["표 · 필터 · 상세 · 분석 탭"]
+  PC --> P1["내역 탭 · 분석 탭"]
   MO --> M1["거래 탭 · 상세 시트"]
   P1 --> F["useTxnForm<br/>입력 검증 (공용)"]
   M1 --> F
@@ -79,8 +90,9 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/txns/TxnsPage.tsx`, `src/screens/txns/TxnDetail.tsx`, `src/screens/txns/TxnsAnalysis.tsx`. 입력 모달 `src/screens/ledger/TxnModal.tsx` 는 `app/dashboard/layout.tsx` 의 `TransactionDialog` 가 띄운다. 모바일은 `src/screens/mobile/tabs/Ledger.tsx`, `src/screens/mobile/sheets/TxnForm.tsx`, `src/screens/mobile/sheets/TxnDetailSheet.tsx`.
-- 로직: `src/screens/txns/summary.ts` 의 `createTransactionIndex` (월 버킷·필터·추이를 캐시한다), 폼 검증 `src/hooks/useTxnForm.ts` (PC·모바일 공용).
+- 탭: 이름과 주소는 `src/screens/txns/txnTabs.ts` 의 `TXN_TABS` 하나에 있다. 모르는 `tab` 값은 내역으로 본다. 다른 화면에서 이을 때는 `txnTabHref()` 를 쓴다. 정기결제 후보로 바로 가려면 `#payment-suggestions`(`CANDIDATES_ID`)를 붙인다.
+- 화면: `src/screens/txns/TxnsPage.tsx`(조립), `src/screens/txns/useTxnsPage.ts`(달·필터·쪽·고른 거래와 저장. 탭을 옮겨도 남는다), 내역 `src/screens/txns/TxnList.tsx`·`src/screens/txns/TxnFilters.tsx`·`src/screens/txns/TxnDetail.tsx`, 분석 `src/screens/txns/TxnsAnalysis.tsx`, 나머지 `src/screens/txns/tabs/`. 알림 줄은 `src/screens/txns/LedgerNotices.tsx`. 입력 모달 `src/screens/ledger/TxnModal.tsx`(`TxnModalQuick`·`TxnModalForm`)는 `app/dashboard/layout.tsx` 의 `TransactionDialog` 가 띄운다. 모바일은 `src/screens/mobile/tabs/Ledger.tsx`, `src/screens/mobile/sheets/txn/TxnForm.tsx`, `src/screens/mobile/sheets/TxnDetailSheet.tsx`.
+- 로직: `src/screens/txns/summary.ts` 의 `createTransactionIndex` (월 버킷·필터·추이를 캐시한다), 쪽 나누기와 표의 줄 `src/screens/txns/txnRows.ts`(`PAGE_SIZE` 12), 폼 검증 `src/hooks/useTxnForm.ts` (PC·모바일 공용).
 - 데이터: `useTransactions()` (`src/data/transactions.ts`) → `transactions` 테이블, 매퍼 `src/data/source/mappers/transactions.ts`.
 - 규칙: 도메인 `amount` 는 지출이 음수이고, DB `amount` 는 항상 양수에 `kind` 로 방향을 나눈다. 결제수단(`pay`)은 `accounts(name)` 조인으로 읽히지만 저장할 길이 없어 표·필터·상세·모바일 목록 어디에도 보이지 않는다. `/dashboard/ledger` 는 `/dashboard/txns` 로 redirect 한다.
 
@@ -112,7 +124,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/txns/TransactionImport.tsx` (입력 → 미리보기 → 결과), `src/screens/txns/ImportPreview.tsx` (달 → 날 묶음, 행 안에서 거래명 고치기, 종류별 일괄 포함/제외, 한 종류가 8건 이상이면 앞 5건만 펼침). `src/screens/txns/LazyTransactionImport.tsx` 로 지연 로딩하며, 모바일 거래 탭도 같은 컴포넌트를 쓴다.
+- 화면: `src/screens/txns/TransactionImport.tsx` (단계 전환: `ImportPaste` → `ImportPreview` → `ImportResult`). 미리보기는 확인이 필요한 거래(`ImportReviewList`: 중복·이체·자동이체·현금 묶음, 한 종류가 8건 이상이면 앞 5건만 펼침)와 그대로 가져올 거래(`ImportRegularList`: 달마다 접는 목록)로 나뉜다. 묶음 계산은 `src/screens/txns/importPreviewRows.ts`, 접고 거르는 상태는 `src/screens/txns/useImportPreview.ts`. `src/screens/txns/LazyTransactionImport.tsx` 로 지연 로딩하며, 모바일 거래 탭도 같은 컴포넌트를 쓴다.
 - 흐름: `src/hooks/useTransactionImport.ts` → `readStatement` (UTF-8 → EUC-KR 순으로 시도, BOM 이면 UTF-16) → `reviewStatement` → `importSummary` → `repo.importMany` / `repo.undoImport`.
 - 파서: `src/lib/woori-import.ts` 의 `parseWoori`. 구분자는 `|`·탭·쉼표이고, 열 이름 동의어는 `headerColumns` 에 있다. 출금·입금 두 열 또는 부호 있는 금액 한 열을 읽는다. 잔액·취급기관 열은 읽지 않는다.
 - 저장: `src/data/source/transaction-import.ts` (UUID 검증, 500건 제한, 스토어 병합), `src/data/source/supabase.ts` 의 `importMany` (insert 한 번)와 `undoImport` (100개씩 delete). 되돌리기에 쓰려고 **가져오기만 예외로 클라이언트가 UUID 를 만들어 보낸다**.
@@ -158,7 +170,7 @@ flowchart TD
 
 - 거래: `src/lib/txn-parse.ts` 의 `parseQuickTxn`. 금액은 `8천`·`4.5k`·`3만5천`·`12000원` 을 읽고, 숫자가 여럿이면 가장 큰 값을 쓴다. 영문 바로 뒤 숫자(`GS25`)는 상호로 본다. 날짜는 `src/lib/quick-txn-date.ts` (오늘·어제·그제·그저께·내일·모레, `3월 2일`, `3/2`, `2025-12-31`). 분류 학습은 `src/lib/category-history.ts` (같은 거래명에 쓴 분류가 하나뿐일 때만), 상태는 `src/hooks/useQuickTxn.ts`.
 - 일정: `src/lib/event-parse.ts` 의 `parseEvent`. 카테고리 → 반복(매일·매주·매월) → 날짜(내일·모레·`5/15`·`다음 주 금요일`·`금요일`) → 종일 → 시간 순으로 토큰을 지우고, 남은 글자를 제목으로 쓴다.
-- 화면: PC 는 `src/screens/ledger/TxnModal.tsx` (`TxnQuick`), `src/screens/calendar/EventModal.tsx`. 모바일은 `src/screens/mobile/sheets/AddTxnSheet.tsx`, `src/screens/mobile/sheets/AddEventSheet.tsx`. 홈 상단 입력(`Topbar` 의 `onQuickEntry`)은 거래 모달에 글을 넘긴다.
+- 화면: PC 는 `src/screens/ledger/TxnModalQuick.tsx`(상태 `useQuickEntry`, 저장할 수 있는지 `quickEntry.ts`), `src/screens/calendar/EventQuick.tsx`(계산 `quickEvent.ts`). 모바일은 `src/screens/mobile/sheets/AddTxnSheet.tsx`, `src/screens/mobile/sheets/AddEventSheet.tsx`. 홈 상단 입력(`Topbar` 의 `onQuickEntry`)은 거래 모달에 글을 넘긴다.
 - 분류 목록: `OUT_CATS`·`IN_CATS` 는 입력 폼, 가져오기, 반복 거래가 함께 쓴다. 단서가 없으면 지출은 `기타`, 수입은 `월급` 이다(`fallbackCat`). 상호에도 흔한 `카페`·`외식`·`식비` 는 자리를 가려 읽는다(`NAMED_CATS`). "야외식당"은 외식이 아니고 "외식비"는 식비가 아니라 외식이다. 이미 쓰는 분류는 `catsWith` 가 기본 목록 뒤에 붙인다.
 - 규칙: 금액이 0 이면 저장할 수 없다. 금액 상한은 `txnAmountError` (12자리, DB `numeric(14,2)`)에 있다. 날짜가 둘이거나 달력에 없는 날이면 `dateError` 다. 일정은 "3시"·"15:30" 같은 시·분 표기가 있어야 시간으로 읽고, 없으면 오후 2시가 기본이다. 13시 이상이나 `03:00` 처럼 0 을 붙인 시각은 24시간 표기로 본다. "3시간"은 걸리는 시간이라 시각이 아니다. 한 주는 월요일에 시작하고 "이번 주·다음 주·다다음 주"를 읽는다. 요일은 "요"가 붙어야 읽는다("월급"의 "월"을 요일로 오인하지 않게). 이미 지난 `M/D` 는 내년으로 넘긴다.
 
@@ -166,7 +178,7 @@ flowchart TD
 
 ## 반복 거래·분류별 예산·연간 분석
 
-거래 화면 "거래 관리" 영역에 패널이 다섯 개(반복 거래·분류별 예산·자동 분류·저축 목표·연간 분석) 있고, 그 아래에 정기결제 후보가 뜬다. 자동 분류·정기결제와 저축 목표는 아래 별도 절에 있다. 반복 거래는 매월 지정일에 거래를 자동 기록한다. 분류별 예산은 이번 달 지출이 예산을 넘으면 초과액을 알린다. 연간 분석은 월별 수입·지출을 보여 준다(Pro).
+PC 는 예산 탭, 반복 · 자동 분류 탭, 분석 탭에 나뉘어 있고, 모바일은 거래 탭의 "거래 관리" 영역에 모여 있다. 반복 거래는 매월 지정일에 거래를 자동 기록한다. 분류별 예산은 이번 달 지출이 예산을 넘으면 초과액을 알린다. PC 예산 탭은 85%부터 "거의 다 썼어요" 배지도 붙인다. 연간 분석은 월별 수입·지출을 보여 준다(Pro).
 
 ```mermaid
 flowchart TD
@@ -186,9 +198,9 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/txns/LedgerTools.tsx` (PC `TxnsPage` 와 모바일 `Ledger.tsx` 가 함께 쓴다).
+- 화면: PC 는 `src/screens/txns/tabs/BudgetTab.tsx`(`BudgetList`·`BudgetForm`), `src/screens/txns/tabs/AutoTab.tsx`(`RepeatCard`·`RepeatForm`), `src/screens/txns/AnnualReport.tsx`. 모바일은 `src/screens/txns/LedgerTools.tsx`. 계산과 저장은 `src/screens/txns/useBudgetRows.ts`·`useRuleForm.ts`·`useAnnualReport.ts` 를 함께 쓴다.
 - 실행: `src/data/LedgerProvider.tsx` 의 `useLedgerRules()`. `app/dashboard/layout.tsx` 가 PC·모바일 모두를 감싸므로, **대시보드 어느 화면에 들어와도** 마운트될 때, 날짜가 바뀔 때, 플랜이 바뀔 때, 규칙을 바꾼 뒤에 밀린 거래를 처리한다(라이브는 RPC, 데모는 `postDemoRules`).
-- 로직: `src/lib/ledger-rules.ts` (`dueDate` 말일 보정, `firstMonth`, 데모용 `postDemoRules`, `spendingByCategory`, `annualTotals`).
+- 로직: `src/lib/ledger-rules.ts` (`dueDate` 말일 보정, `firstMonth`, 데모용 `postDemoRules`, `spendingByCategory`, `budgetRows`, `overBudgets`, `repeatRows`, `annualTotals`). 예산 상태는 `src/lib/budget-status.ts` 의 `budgetUsage`. 예산에 딱 맞게 쓴 것은 초과로 알리지 않는다.
 - DB: `supabase/migrations/0016_ledger_rules.sql` — `ledger_rules` 테이블, `check_ledger_quota` 트리거. RPC `post_due_ledger_rules()` 는 `supabase/migrations/0021_ledger_rules_limit.sql` 이 최신이다. 자세한 내용은 [database.md](database.md#post_due_ledger_rules).
 - 규칙: 지정일이 없는 달은 말일에 기록한다. 같은 날·같은 방향·같은 금액·같은 거래명(대소문자·앞뒤 공백 무시)의 거래가 있으면 건너뛴다. 처리한 달은 `next_month` 로 넘기므로 사용자가 지운 자동 거래는 다시 생기지 않는다. 규칙을 지워도 이미 만든 거래는 남는다. 수정은 금액만 된다(컬럼 grant 도 `amount`·`next_month` 만 연다).
 - 무료 한도: 반복(수입+지출)과 예산이 각각 3개다. 클라이언트 `FREE_RULES`, 트리거의 `> 3`, RPC 의 `position_no<=3` 세 곳이 같은 값이어야 한다. 반복 거래는 만든 순서로 앞 3개만 기록한다. 넘은 규칙은 지우지 않고 멈춰 두며, 다시 Pro 가 되거나 앞 규칙을 지우면 밀린 달을 한꺼번에 기록한다.
@@ -231,7 +243,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/txns/LedgerAutomation.tsx` 의 `CategoryPanel`(자동 분류 패널)과 `PaymentSuggestions`(정기결제 후보, 거래 관리 영역 아래에 항상 표시). 가져오기 미리보기(`src/screens/txns/ImportPreview.tsx`)에서 분류를 바꾸면 "… · 다음부터 …로 분류" 버튼으로 바로 규칙을 저장한다.
+- 화면: PC 는 반복 · 자동 분류 탭의 `src/screens/txns/tabs/CategoryRulesCard.tsx`(규칙)와 `src/screens/txns/tabs/CandidateCard.tsx`(정기결제 후보). 후보가 있으면 내역 탭에 "확인하기" 알림이 뜬다. 모바일은 `src/screens/txns/LedgerAutomation.tsx` 의 `CategoryPanel` 과 `PaymentSuggestions`(거래 관리 영역 아래에 항상 표시). 상태와 저장은 `src/screens/txns/useCategoryForm.ts`·`usePaymentCandidates.ts` 를 함께 쓴다. 가져오기 미리보기(`src/screens/txns/ImportPreview.tsx`)에서 분류를 바꾸면 "… · 다음부터 …로 분류" 버튼으로 바로 규칙을 저장한다.
 - 데이터: `src/data/useCategoryRules.ts` 가 `category_rules`(0017)를 Supabase 로 직접 읽고 쓴다(데모는 메모리). `LedgerProvider` 가 이 훅을 불러 `useLedgerRules().categories` 로 내준다.
 - 로직: `src/lib/ledger-automation.ts` — `partyName`(소문자·공백 정리, 마스킹 문자나 "이체"·"카드" 같은 일반어는 빈 값), `categoryKey`(`방향:이름`), `detectPayments`.
 - 적용: `src/lib/transaction-import.ts` 의 `reviewStatement` 가 상대방을 먼저 보고, 상대방이 없으면 일반 거래와 요금 자동이체만 거래명을 쓴다. 이름이 정확히 같아야 적용한다. 규칙은 다음 가져오기부터 반영되고, 가져오기를 되돌려도 저장한 규칙은 남는다.
@@ -256,9 +268,9 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/txns/SavingsPanel.tsx`. 데이터: `src/data/useSavingsGoals.ts` 가 `savings_goals`(0018)를 Supabase 로 직접 읽고 쓴다(데모는 메모리).
-- 로직: `src/lib/savings.ts` 의 `savingsProgress` — 매월 필요액은 남은 금액을 이번 달부터 목표 달까지의 개월 수로 나눠 올림한다. 목표일이 지났으면 개월 수 0, 필요액 `null`.
-- 무료 한도: 목표 1개. 클라는 `goals.length > 0` 으로, DB 는 `check_savings_limit` 트리거로 막는다. 무료로 바뀌면 첫 목표만 고칠 수 있고 나머지는 목록에 남는다.
+- 화면: PC 는 `src/screens/txns/tabs/GoalsTab.tsx`(`GoalList`·`GoalForm`), 모바일은 `src/screens/txns/SavingsPanel.tsx`. 상태와 저장은 `src/screens/txns/useGoalForm.ts` 를 함께 쓴다. 데이터: `src/data/useSavingsGoals.ts` 가 `savings_goals`(0018)를 Supabase 로 직접 읽고 쓴다(데모는 메모리).
+- 로직: `src/lib/savings.ts` 의 `savingsProgress` — 매월 필요액은 남은 금액을 이번 달부터 목표 달까지의 개월 수로 나눠 올림한다. 목표일이 지났으면 개월 수 0, 필요액 `null`. 목록의 상태(진행 중·달성·기한 지남·보관)는 `goalRows`.
+- 무료 한도: 목표 1개. 클라는 `FREE_GOALS`(`src/lib/savings.ts`)로, DB 는 `check_savings_limit` 트리거로 막는다. 무료로 바뀌면 첫 목표만 고칠 수 있고 나머지는 목록에 남는다.
 
 </details>
 
@@ -285,10 +297,10 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/txns/MonthlyReport.tsx`. PC 는 분석 탭에서 고른 달, 모바일 거래 탭은 이번 달만 보여 준다(`month` 를 넘기지 않음).
+- 화면: PC 는 분석 탭(`src/screens/txns/TxnsAnalysis.tsx`)의 `ReportCard` 가 고른 달을, 모바일 거래 탭은 `src/screens/txns/MonthlyReport.tsx` 가 이번 달만 보여 준다(`month` 를 넘기지 않음). 문장은 `src/screens/txns/reportText.ts` 를 함께 쓴다.
 - 로직: `src/lib/monthly-report.ts` 의 `monthlyReport(rows, month, today)`. 미래 달이거나 그 달 기록이 없으면 `null` 을 돌려주고 카드를 숨긴다.
 - 규칙: 이번 달이면 오늘 이후 일자의 거래를 두 달 모두에서 뺀다. 구독 비중은 분류 이름이 정확히 `구독` 인 지출만 센다(구독 화면 데이터와 무관). 예상 수지는 현재 수입에서 일평균 지출 × 그 달 일수를 뺀 값이다.
-- Pro: 분류별 전월·당월 지출과 증감 표(`comparison`)와 절약 가능액(`potential`)을 보여 준다. 절약 가능액은 전월에도 지출이 있던 카페·쇼핑·여가·외식 분류의 증가분 합이다(가정치). 무료는 안내 문구만 나온다.
+- Pro: 분류별 전월·당월 지출과 증감 표(`comparison`)와 절약 가능액(`potential`)을 보여 준다. 절약 가능액은 전월에도 지출이 있던 카페·쇼핑·여가·외식 분류의 증가분 합이다(가정치). PC 는 `SpendingComparison`, 무료는 연간 분석까지 묶은 안내 카드 `DeepAnalysisCard` 를 본다. 플랜을 확인하는 중이거나 확인하지 못했으면 둘 다 그리지 않는다(`src/screens/txns/useDeepAnalysis.ts`).
 
 </details>
 
@@ -311,8 +323,8 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 로직: `src/lib/home-budget.ts` 의 `computeHomeBudget(txns, subs, now, paydaySetting)`.
-- 화면: `src/screens/home/HomePage.tsx`, `src/screens/home/BudgetHero.tsx`, `src/screens/home/Upcoming.tsx` (다가오는 일정·구독·월급일). 모바일은 `src/screens/mobile/shared/budget.ts` 의 `useMonthBudget`, `paydayBadge`.
-- 규칙: 예산은 이번 달 오늘까지의 급여 입금 합(`inferPayday`)이다. 급여 기록이 없으면 기본값을 꾸며 넣지 않고 `noIncome` 톤을 쓴다. 오늘의 예산은 (남은 돈 − 다음 급여일 전날까지 결제될 활성 구독료) ÷ 남은 일수이고, 음수면 0 이다. 이번 달 지출로 이미 기록한 결제(같은 날짜·이름·금액)는 예정액에서 한 건만 뺀다(`pendingBills`). 사용률 85% 이상이면 `tight`, 100% 이상이면 `over`.
+- 화면: `src/screens/home/HomePage.tsx`(값은 `useHomeData`), `src/screens/home/BudgetHero.tsx`, `src/screens/home/Upcoming.tsx` (다가오는 일정·구독·월급일, 계산 `upcomingItems.ts`). 모바일은 `src/screens/mobile/tabs/home/BudgetCard.tsx` 와 `src/screens/mobile/shared/budget.ts` 의 `useMonthBudget`, `paydayBadge`.
+- 규칙: 예산은 이번 달 오늘까지의 급여 입금 합(`inferPayday`)이다. 급여 기록이 없으면 기본값을 꾸며 넣지 않고 `noIncome` 톤을 쓴다. 오늘의 예산은 (남은 돈 − 다음 급여일 전날까지 결제될 활성 구독료) ÷ 남은 일수이고, 음수면 0 이다. 이번 달 지출로 이미 기록한 결제(같은 날짜·이름·금액)는 예정액에서 한 건만 뺀다(`pendingBills`). 상태는 거래의 분류별 예산과 같은 `budgetUsage`(`src/lib/budget-status.ts`)로 정한다. 85%부터 `tight`("예산이 얼마 안 남았어요"), 쓴 돈이 예산 이상이면 `over` 다. 돈이 조금이라도 남았으면 반올림해 100%로 보여도 `over` 가 아니다.
 
 </details>
 
@@ -331,12 +343,12 @@ flowchart TD
   D --> F
 ```
 
-- 고칠 때 주의: 입력 폼의 수입 분류는 `월급`, DB 기본 분류와 예전 데이터는 `급여` 다. 둘 다 인정해야 한다. 주말·공휴일 보정은 아직 없다(설정 항목이 `comingSoon`).
+- 고칠 때 주의: 입력 폼의 수입 분류는 `월급`, DB 기본 분류와 예전 데이터는 `급여` 다. 둘 다 인정해야 한다. 주말·공휴일 보정은 아직 없다(설정에는 "준비중"으로만 보인다).
 
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 값: `Tweaks.paydayType`, `Tweaks.payday` (`src/types.ts`). 화면은 `src/screens/settings/sections/Ledger.tsx`, 모바일은 `src/screens/mobile/tabs/Menu.tsx`. 환경설정은 `profiles.preferences` 로 기기 간 동기화된다(`src/data/preferences.ts`).
+- 값: `Tweaks.paydayType`, `Tweaks.payday` (`src/types.ts`). 화면은 `src/screens/settings/sections/PaydayCard.tsx`(상태 `usePaydayForm`), 모바일은 `src/screens/mobile/tabs/menu/MenuView.tsx`(값 변환 `payday.ts`). 환경설정은 `profiles.preferences` 로 기기 간 동기화된다(`src/data/preferences.ts`).
 - 로직: `src/lib/payday.ts` 의 `preferredPayday`. 말일은 31 을 돌려주고, 쓰는 쪽이 `dateInMonth` (`src/lib/home-budget.ts`)로 그 달 말일에 맞춘다.
 - 급여 판별: `inferPayday` (`src/data/transactions.ts`). `payday` 플래그가 있으면 그 값, 없으면 수입이면서 거래명에 `월급`·`급여` 가 있거나 분류가 `월급`·`급여` 인 거래다.
 - 추정: 설정이 없으면 가장 최근 급여 입금(미래 날짜 제외)의 "일"을 쓴다. 그것도 없으면 이번 달 말일까지로 계산하고 배지는 "월말까지"로 바뀐다.
@@ -345,7 +357,7 @@ flowchart TD
 
 ## 구독
 
-정기구독 목록, 월 환산 합계, 결제 임박 배지, 추가·수정 모달, 일시정지가 있다. 알림을 켜면 홈에 3일 안에 결제될 구독 카드가 뜬다.
+다음 결제와 앞으로 7일, 월 환산 합계, 구독 표(결제일·금액·이름순), 추가·수정 모달, 일시정지가 있다. 알림을 켜면 홈에 3일 안에 결제될 구독 카드가 뜬다.
 
 ```mermaid
 flowchart TD
@@ -372,7 +384,7 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/subs/SubsPage.tsx`, `src/screens/subs/SubFormModal.tsx`. 모바일은 `src/screens/mobile/screens/Subscriptions.tsx`, `src/screens/mobile/sheets/AddSubSheet.tsx`. 알림 카드는 `src/components/BillingReminders.tsx`.
+- 화면: `src/screens/subs/SubsPage.tsx` → `src/screens/subs/SubsView.tsx`(`SubsOverview`·`SubsTable`), 계산 `src/screens/subs/subsModel.ts`. 입력창은 `src/screens/subs/SubFormModal.tsx` → `SubFormDialog`(상태 `useSubForm`). 모바일은 `src/screens/mobile/screens/Subscriptions.tsx`(계산 `subscriptions/subsView.ts`), `src/screens/mobile/sheets/AddSubSheet.tsx`. 알림 카드는 `src/components/BillingReminders.tsx`.
 - 데이터: `useSubscriptions()` (`src/data/subscriptions.ts`) → `subscriptions` 테이블, 매퍼 `src/data/source/mappers/subscriptions.ts`.
 - 로직: `src/lib/subscription-billing.ts` — `billingRule`, `formatBillingRule` ("매월 7일" / "매년 3월 15일"), `billingAnchor`, `nextBillingDate`, `billingReminders`. 폼 상태는 `src/hooks/useSubscriptionBilling.ts`, 금액 입력은 `src/hooks/useSubscriptionPrice.ts`.
 - 규칙: `day` 는 1~31 이고, 연 결제의 월은 `next` ("MM.DD")에 담는다. DB `next_billing_at` 은 실제 다음 결제일이 아니라 **2000년 기준 날짜**다(`billingAnchor`, 월간은 `2000-01-DD`). 월·일만 의미가 있다. 상태는 `active | paused` 뿐이고(해지 = 삭제), 색은 카테고리를 따른다. DB `cycle` 의 `weekly` 는 도메인에 없어 `월` 로 읽힌다.
@@ -398,7 +410,8 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/calendar/CalendarPage.tsx`, `src/screens/calendar/EventModal.tsx`, `src/screens/calendar/MonthNavigation.tsx`. 홈은 `src/screens/home/MiniCalendar.tsx`, `src/screens/home/Upcoming.tsx`. 모바일은 `src/screens/mobile/tabs/Calendar.tsx`, `src/screens/mobile/sheets/AddEventSheet.tsx`.
+- 화면: `src/screens/calendar/CalendarPage.tsx` → `src/screens/calendar/CalendarView.tsx`(`MonthCard`·`DayCard`), 상태 `useCalendar.ts`, 달력 칸 계산 `calendarMonth.ts`. 모달은 `src/screens/calendar/EventModal.tsx`(`EventQuick`·`EventForm`). 홈은 `src/screens/home/MiniCalendar.tsx`, `src/screens/home/Upcoming.tsx`. 모바일은 `src/screens/mobile/tabs/Calendar.tsx`(`calendar/monthEvents.ts`), `src/screens/mobile/sheets/AddEventSheet.tsx`(`event/`).
+- 색: `eventColor(event)`(`src/lib/categories.ts`)로 고른다. 예전 행의 `color` 를 화면에서 직접 읽지 않는다.
 - 데이터: `useEvents()` (`src/data/events.ts`) → `calendar_events` 테이블, 매퍼 `src/data/source/mappers/events.ts`.
 - 로직: `src/lib/event-occurrences.ts` 의 `expandEvents(events, from, to)` 가 반복 일정을 보이는 범위에서만 펼친다. `src/lib/event-time.ts` 의 `moveEventEnd` 는 시작을 옮겨도 같은 날 안에서 길이를 유지한다. 시간 검증은 `eventTimeError` (`src/lib/event-parse.ts`).
 - 규칙: 반복 일정은 시작일 한 행(`recurrence_rule` = `매일`·`매주`·`매월`)으로 저장한다. 종료일·예외일이 없어 한 회차만 고치거나 지울 수 없다(수정·삭제는 전체에 적용). 매월 31일 일정은 31일이 없는 달을 건너뛴다. 시간 없는 일정은 `00:00` + 종료 없음으로 저장했다가 "시간 없음"으로 되살린다. 종일 일정은 `00:00` 고정이다.
@@ -423,7 +436,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/memo/MemoPage.tsx`, `src/screens/memo/MemoListPane.tsx`, `src/screens/memo/MemoQuickSearch.tsx`, `src/screens/memo/MemoEditor.tsx` (지연 로딩) → `src/screens/memo/RichTextEditor.tsx`. 모바일은 `src/screens/mobile/tabs/Memo.tsx`, `src/screens/mobile/screens/MemoDetail.tsx`.
+- 화면: `src/screens/memo/MemoPage.tsx`(선택·저장 `useMemoPage.ts`), `src/screens/memo/MemoFolders.tsx`, `src/screens/memo/MemoListPane.tsx`, `src/screens/memo/MemoQuickSearch.tsx`, `src/screens/memo/MemoEditor.tsx` (지연 로딩) → `src/screens/memo/RichTextEditor.tsx`(조립. 본문 `useMemoBody.ts`, 자동 저장 `useMemoEditing.ts`). 모바일은 `src/screens/mobile/tabs/Memo.tsx`(`MemoView.tsx`), `src/screens/mobile/screens/MemoDetail.tsx`.
 - 데이터: `useMemos()` (`src/data/memos.ts`) → `notes` 테이블, 매퍼 `src/data/source/mappers/memos.ts`.
 - 저장: `src/screens/memo/memoEdits.ts` 의 `createMemoEdits` + `src/lib/saveQueue.ts`. 본문은 입력이 멈추고 800ms 뒤, 제목은 blur·Enter 때 커밋한다. 화면을 떠나거나 탭이 숨겨지면 `flush` 로 남은 입력까지 저장한다.
 - 검색: `src/screens/memo/memoSearch.ts`. 목록 필터에서 `#태그` 는 태그와 정확히 일치해야 한다. 빠른 검색 점수는 제목 앞부분 30 · 제목 중간 20 · 태그 10 · 본문 5 다.
@@ -433,7 +446,7 @@ flowchart TD
 
 ## 홈 위젯 편집
 
-Pro 사용자는 홈의 "홈 위젯 편집"에서 위젯을 숨기거나 순서를 바꿔 저장한다. PC 와 모바일 배치는 따로 저장되고, 무료는 기본 배치를 본다.
+Pro 사용자는 위젯을 숨기거나 순서를 바꿔 저장한다. PC 는 홈 상단의 "위젯 편집" 버튼이 모달을 열고, 모바일은 홈 맨 아래 "홈 위젯 편집"을 누르면 그 자리에 펼쳐진다. PC 와 모바일 배치는 따로 저장되고, 무료는 기본 배치를 본다.
 
 ```mermaid
 flowchart LR
@@ -445,7 +458,8 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 코드: `src/lib/home-widgets.ts`(`widgetNames`, 플랫폼별 기본 순서, `homeLayout`, `moveWidget`), `src/screens/home/HomeWidgets.tsx`. PC 는 `src/screens/home/HomePage.tsx`, 모바일은 `src/screens/mobile/tabs/Home.tsx` 가 위젯 목록을 넘긴다.
+- 코드: `src/lib/home-widgets.ts`(`widgetNames`, 플랫폼별 기본 순서, `homeLayout`, `moveWidget`, `toggleWidget`), 저장한 배치 `src/screens/home/useHomeLayout.ts`, 편집 중인 배치 `src/screens/home/useWidgetDraft.ts`. PC 는 `src/screens/home/WidgetEditor.tsx`, 모바일은 `src/screens/home/HomeWidgets.tsx` 이고 목록 `WidgetList` 를 함께 쓴다.
+- PC 배치: `src/screens/home/homeCells.ts` 가 순서대로 읽으며 줄로 묶는다. 넓은 위젯(예산·내 보드·최근 거래)과 좁은 위젯이 이웃하면 2:1, 좁은 것끼리는 반반, 짝이 없으면 한 줄 전체다. 기본은 예산 + 다가오는 일, 내 보드 + 오늘 할 일, 최근 거래 + 미니 캘린더의 세 줄이다. `HomeGrid` 는 줄마다 감싸는 요소를 두지 않는다. 배치가 바뀌어도 적던 글과 포커스가 남게 하려는 것이다.
 - 저장: 환경설정(`usePreferences`)의 `desktopWidgets`·`mobileWidgets`. 환경설정은 `profiles.preferences` 로 동기화되므로 계정별로 남는다.
 - 규칙: `homeLayout` 은 저장된 값에서 모르는 위젯과 중복을 지우고 빠진 위젯을 뒤에 붙인다. 전부 숨기면 숨김을 무시한다. 새 위젯을 추가할 때는 `widgetNames` 와 기본 순서 배열에 넣으면 기존 사용자 배치 끝에 자동으로 붙는다.
 
@@ -473,17 +487,17 @@ flowchart LR
   T -- "끝낸 집중 횟수만" --> T2["localStorage<br/>오늘 · 계정별"]
 ```
 
-- 고칠 때 주의: 스티커 한도 숫자는 `STICKY_LIMIT` 과 `0015` 의 `then 12 else 3` 두 곳에 있다. 바꿀 때는 `STICKY_LIMIT` 과 새 마이그레이션을 함께 고친다. 플랜 문구(`src/screens/settings/sections/Account.tsx`, `src/screens/mobile/screens/Profile.tsx`)는 `STICKY_LIMIT` 을 읽으므로 따라 바뀐다.
+- 고칠 때 주의: 스티커 한도 숫자는 `STICKY_LIMIT` 과 `0015` 의 `then 12 else 3` 두 곳에 있다. 바꿀 때는 `STICKY_LIMIT` 과 새 마이그레이션을 함께 고친다. 플랜 문구(`src/screens/settings/sections/PlanCard.tsx`, `src/screens/mobile/screens/profile/PlanSection.tsx`, 비교표 `src/components/billing/planFeatures.ts`)는 `STICKY_LIMIT` 을 읽으므로 따라 바뀐다.
 
 <details>
 <summary>코드 위치와 규칙</summary>
 
 | 항목 | 화면 | 훅 → 테이블 | 메모 |
 | --- | --- | --- | --- |
-| 스티커 | `src/screens/home/StickyNotes.tsx` (`DeskBoard`), `src/components/ResizableSticky.tsx`, 모바일 `src/screens/mobile/sheets/StickySheet.tsx` | `useStickyNotes()` → `sticky_notes` | 무료 3·Pro 12장 |
+| 스티커 | `src/screens/home/StickyNotes.tsx` (`DeskBoard`, 저장 `useDeskBoard`), `src/screens/home/StickyCard.tsx`, `src/components/ResizableSticky.tsx`, 모바일 `src/screens/mobile/sheets/StickySheet.tsx` | `useStickyNotes()` → `sticky_notes` | 무료 3·Pro 12장 |
 | 데일리 로그 | `src/screens/home/DailyLogCard.tsx` (PC·모바일 공용) | `useDailyLog()` → `daily_logs` | 하루 한 행, 도메인 id = 날짜 |
 | 고정 정보 | `src/screens/home/PinnedInfoCard.tsx` (PC·모바일 공용) | `usePinnedInfo()` → `pinned_info` | |
-| 체크리스트 | `src/screens/home/Checklist.tsx` | `useChecklist()` → `checklist_items` | 낙관적 토글 |
+| 체크리스트 | `src/screens/home/Checklist.tsx`(상태 `useChecklistPanel`), 모바일 `src/screens/mobile/tabs/home/TasksCard.tsx` | `useChecklist()` → `checklist_items` | 낙관적 토글. 끝낸 일은 아래에 접어 두고, PC 는 검색에서 고르면 펼친다 |
 | 타이머 | `src/screens/home/FocusTimer.tsx`, `src/screens/home/timers/` | DB 에 저장하지 않음 | 끝나는 시각을 실제 시계와 비교해 탭을 가려도 늦어지지 않는다(`clock.ts`). 다른 화면에 다녀와도 이어지고(`useKeptState.ts`), 끝나면 화면 안내와 탭 제목으로 알린다. 소리와 푸시는 없다 |
 
 - 스티커 한도: 클라이언트(`useStickyNotes` 의 `upsert`)가 새 스티커만 막고, DB 트리거 `check_sticky_plan_limit` (`supabase/migrations/0015_sticky_plan_limits.sql`)이 insert 뒤 다시 센다. 무료로 내려가도 기존 스티커는 고칠 수 있다.
@@ -511,7 +525,7 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/components/SearchOverlay/SearchOverlay.tsx`. 단축키와 결과 이동은 `app/dashboard/layout.tsx` 의 `navigateFromSearch` 에 있다. 모바일은 `src/screens/mobile/sheets/SearchSheet.tsx`.
+- 화면: `src/components/SearchOverlay/SearchOverlay.tsx`(상태 `useSearchOverlay`), 결과 묶음과 메뉴 목록은 `src/components/SearchOverlay/searchEntries.ts`, 검색창 틀 `SearchFrame` 은 메모 빠른 검색과 함께 쓴다. 단축키와 결과 이동은 `app/dashboard/layout.tsx` 의 `navigateFromSearch` 에 있다. 모바일은 `src/screens/mobile/sheets/SearchSheet.tsx`(결과 묶음 `search/searchGroups.ts`).
 - 로직: `src/hooks/useRecordSearch.ts` (목록별 필터, PC·모바일 공용), `src/data/recordSearch.ts` (`matchesTransaction`, `matchesEvent`, `matchesMemo`, `searchGroup`).
 - 규칙: 검색어는 호출부에서 trim·소문자로 바꿔 넘긴다. 거래는 금액 숫자와 표시 금액 기호(`₩`, `,`, `+`, `−`)로도 찾고, 일정은 "날짜 시간" 조합으로도 찾는다. 결과를 고르면 거래·일정은 모달, 메모는 `?id=`, 구독·스티커·할 일은 `#sub-…`·`#sticky-…`·`#todo-…` 앵커로 이동한다.
 
@@ -536,7 +550,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: 설정 → 데이터(`src/screens/settings/sections/Data.tsx`)에서 거래 CSV(전체 기간)와 주요 기록 JSON 을 받는다. 거래 화면의 "CSV 내보내기"는 현재 달의 필터 결과만 담는다. 모바일 프로필(`src/screens/mobile/screens/Profile.tsx`)은 거래 CSV 만 있다.
+- 화면: 설정 → 데이터(`src/screens/settings/sections/Data.tsx`, 저장 `useDataExport.ts`)에서 거래 CSV(전체 기간)와 주요 기록 JSON 을 받는다. 거래 화면의 "CSV 내보내기"는 현재 달의 필터 결과만 담는다. 모바일 프로필(`src/screens/mobile/screens/Profile.tsx`)은 거래 CSV 만 있다.
 - 로직: `src/lib/exportData.ts` — `buildTransactionsCsv(txns, "settings" | "monthly")`, `buildFullExportJson`, `triggerDownload` (안에서 `src/lib/download.ts` 의 `downloadBlob` 을 부른다).
 - 규칙: CSV 는 BOM + CRLF 다. `=`·`+`·`-`·`@` 로 시작하는 텍스트는 앞에 `'` 를 붙여 스프레드시트 수식으로 실행되지 않게 한다. 두 레이아웃 모두 마지막 열이 "거래 상대"다.
 - JSON 범위: 거래·일정·메모·스티커·할 일·구독·고정 정보·데일리 로그는 화면의 목록을 쓴다. 반복 거래·예산, 자동 분류, 저축 목표는 누를 때 `loadLedgerSettings` 가 DB 에서 끝까지 새로 읽는다. 하나라도 읽지 못하면 파일을 만들지 않는다. 여덟 목록이 모두 로드돼야 버튼이 켜진다.
@@ -555,9 +569,9 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/settings/SettingsPage.tsx` (`SECTIONS` 가 탭과 검색 색인의 단일 소스), `src/screens/settings/sections/` 의 섹션 파일, 한 줄 `src/screens/settings/SettingRow.tsx`, 스위치 `src/screens/settings/ToggleSwitch.tsx`, 계정 삭제 `src/screens/settings/DeleteAccountModal.tsx`.
+- 화면: `src/screens/settings/SettingsPage.tsx` (조립), 섹션 목록과 검색어 `src/screens/settings/settingsSections.ts` 의 `SETTINGS_SECTIONS`, 메뉴 `src/screens/settings/SettingsNav.tsx`, `src/screens/settings/sections/` 의 섹션 파일, 한 줄 `src/screens/settings/SettingRow.tsx`, 스위치는 공용 `Switch`, 계정 삭제 `src/screens/settings/DeleteAccountModal.tsx`.
 - 실제로 동작하는 항목: 이름, 다크 모드, 포인트 컬러, 미니 달력 표시, 월급일, 구독 결제 알림, 비밀번호 변경(이메일 가입 계정), 내보내기, 계정 삭제, Pro 구독(카드 등록·변경, 해지, 결제 내역).
-- `comingSoon` 항목은 "준비중" 배지가 붙고 `<fieldset disabled>` 로 막힌다. 작성 시점 기준 가계부 8 · 알림 6 · 보안 5 · 도구 5 · 데이터 2 · 외관 1개다. 기능을 붙일 때는 `comingSoon` 을 지우고 저장까지 연결한다. 저장되지 않는 컨트롤을 켜 두지 않는다.
+- 아직 없는 항목은 `src/screens/settings/comingSoonItems.ts` 에 모아 두고, `ComingSoonCard` 가 섹션 맨 아래에 "준비중" 배지가 붙은 목록으로만 보여 준다(누를 것이 없다). 지금 가계부 8 · 알림 6 · 보안 5 · 도구 5 · 데이터 2 · 외관 1개다. 기능을 붙일 때는 여기서 빼고 `SettingRow` 로 옮겨 저장까지 연결한다. 저장되지 않는 컨트롤을 켜 두지 않는다.
 - 환경설정 값: `usePreferences()` (`src/data/preferences.ts`, `src/store/preferences.ts`). 로그인 계정은 바꾼 뒤 600ms 디바운스로 `profiles.preferences` 에 저장하는데, 다른 기기 값을 지우지 않도록 매번 서버 값을 읽어 합친다.
 - 비밀번호 변경: 현재 비밀번호를 확인하고 새 비밀번호는 8자 이상만 받는다(`MIN_PASSWORD_LENGTH`). Google 가입 계정은 비밀번호가 없어 폼을 잠근다. 모바일은 재설정 메일을 보낸다.
 - 계정·결제: 아래 [Pro 구독](#pro-구독).
@@ -583,7 +597,7 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/settings/sections/Account.tsx`(PC), `src/screens/mobile/screens/Profile.tsx` 와 `src/screens/mobile/sheets/UpgradeSheet.tsx`(모바일). 공용은 `src/components/billing/` 의 `BillingStatus`·`PaymentHistory`·`PlanPicker`.
+- 화면: `src/screens/settings/sections/Account.tsx` → `AccountView`·`PlanCard`(PC), `src/screens/mobile/screens/Profile.tsx` 의 `profile/PlanSection.tsx` 와 `src/screens/mobile/sheets/UpgradeSheet.tsx`(모바일). 공용은 `src/components/billing/` 의 `BillingStatus`·`PaymentHistory`·`PlanPicker`·`PlanComparison`. 비교표의 한도는 `planFeatures.ts` 가 실제로 막는 상수에서 읽는다(`tests/plan-comparison.test.ts`).
 - 훅: `usePlanCheckout()`(`src/data/plan/useUserPlan.ts`)이 플랜·구독 상태·카드 등록·변경·해지를 함께 준다. 문구는 `src/lib/billing/messages.ts` 에서만 만든다.
 - 규칙: 무료 체험은 이 계정이 쓸 수 있다고 서버가 확인했을 때만 약속한다(`proOffer`). 결제 조건을 알기 전에는 결제 버튼을 보여 주지 않는다. 주소에 붙어 온 토스의 `message` 는 화면에 쓰지 않는다.
 - 결제 키가 없는 환경(501)은 오류가 아니라 "결제 준비 중"으로 보여 준다.
@@ -601,13 +615,13 @@ flowchart LR
   C["/dashboard/cash<br/>(옛 경로)"] --> B1
 ```
 
-- 고칠 때 주의: 요율·상한은 해마다 바뀌는 상수다. 값을 올릴 때 주석의 기준 연도도 함께 고친다. 대출 계산 회귀는 `tests/tools.test.ts` 에 있다.
+- 고칠 때 주의: 요율·상한은 해마다 바뀌는 상수다. 값을 올릴 때 주석의 기준 연도도 함께 고친다. 계산 회귀는 `tests/calculators.test.ts`·`tests/tools.test.ts` 에 있다.
 
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 연봉 실수령: `/dashboard/salary` → `src/screens/salary/SalaryCalcPage.tsx` 의 `calcSalary`. 4대보험 요율 `RATES`, 국민연금 상한 `NATIONAL_PENSION_MAX` 가 파일 상단 상수이고, 퇴직금 포함이면 연봉의 12/13 을 기준으로 삼는다.
-- 대출 이자: `/dashboard/loan` → `src/screens/loan/LoanSearch.tsx` (`LoanCalcPage`), 계산은 `src/screens/loan/calculator.ts` 의 `calcLoan` (원리금 균등·원금 균등·만기일시, 거치 기간).
+- 연봉 실수령: `/dashboard/salary` → `src/screens/salary/SalaryCalcPage.tsx`(입력 `SalaryInputs`, 결과 `Payslip`), 계산은 `src/screens/salary/salary.ts` 의 `calcSalary`. 4대보험 요율 `RATES`, 국민연금 상한 `NATIONAL_PENSION_MAX` 가 파일 상단 상수이고, 퇴직금 포함이면 연봉의 12/13 을 기준으로 삼는다.
+- 대출 이자: `/dashboard/loan` → `src/screens/loan/LoanSearch.tsx` (`LoanCalcPage`: `LoanConditions`·`LoanSummary`·`LoanSchedule`), 계산은 `src/screens/loan/calculator.ts` 의 `calcLoan` (원리금 균등·원금 균등·만기일시, 거치 기간).
 - `/dashboard/cash` 는 별도 계산기가 아니라 대출 계산기의 옛 경로다. 같은 `LoanCalcPage` 를 그리고, `src/lib/nav.ts` 의 `PATH_ALIASES` 가 사이드바를 `loan` 으로 표시한다.
 - 둘 다 클라이언트 전용이고 저장하지 않는다. 모바일은 메뉴에서 같은 PC 화면을 연다. 화면 아래 제휴 링크는 `src/components/PartnerLinks.tsx` + `src/data/partners.ts` (계약 전에는 공식 페이지 + UTM).
 
@@ -632,8 +646,8 @@ flowchart LR
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 경로: `/tools/crop`, `/tools/pdf`. 로그인 없이 쓰는 공개 셸 `app/tools/layout.tsx` 아래에 있다. `proxy.ts` 의 matcher 는 `/` 와 `/dashboard/:path*` 뿐이라 인증을 거치지 않는다.
-- 화면: `src/screens/tools/ImageTools.tsx` (`CropCanvasPage`, `PdfCanvasPage`) → 지연 로딩 `src/screens/tools/CropEditor.tsx` (react-easy-crop), `src/screens/tools/PdfEditor.tsx`. PDF 생성은 `src/screens/tools/pdf.ts` 의 `buildPdf` (pdf-lib), `pageSizeFor`.
+- 경로: `/tools/crop`, `/tools/pdf`. 로그인 없이 쓰는 셸 `app/tools/layout.tsx` 아래에 있다. 비로그인이면 공개 머리줄(`app/tools/PublicBar.tsx`), 로그인했거나 데모면 PC 는 사이드바, 모바일은 뒤로 버튼을 보인다(`src/screens/tools/toolShell.ts`). 다크 모드와 포인트 컬러도 이때만 입힌다(`app/tools/MemberEffects.tsx`). `proxy.ts` 의 matcher 는 `/` 와 `/dashboard/:path*` 뿐이라 인증을 거치지 않는다.
+- 화면: `src/screens/tools/ImageTools.tsx` (`CropCanvasPage`, `PdfCanvasPage`) → 지연 로딩 `src/screens/tools/CropEditor.tsx` (react-easy-crop, 상태 `useCropEditor`), `src/screens/tools/PdfEditor.tsx`(상태 `usePdfEditor`). PDF 생성은 `src/screens/tools/pdf.ts` 의 `buildPdf` (pdf-lib), `pageSizeFor`.
 - 규칙: 모든 처리가 브라우저 안에서 끝나고 파일을 서버로 보내지 않는다. 검색엔진용 메타데이터와 JSON-LD 는 각 `page.tsx` 에 있다.
 - 노출 토글: `src/lib/feature-flags.ts` 의 `IMAGE_TOOLS_PUBLIC` 이 사이드바·검색·모바일 메뉴·랜딩·sitemap 노출을 한 번에 켜고 끈다. 라우트 자체는 늘 살아 있다.
 
@@ -656,9 +670,9 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- `/` 는 `app/page.tsx` 다. 서버 컴포넌트 `src/screens/landing/LandingPage.tsx` 와 클라이언트 `src/screens/landing/LandingRedirect.tsx` (로그인 상태이거나 데모 모드면 `/dashboard` 로 이동)를 함께 그린다. 쿠키가 있는 로그인 사용자의 서버 쪽 이동은 `proxy.ts` 가 맡는다. 랜딩 전용 CSS 는 `src/styles/landing.css`.
+- `/` 는 `app/page.tsx` 다. 서버 컴포넌트 `src/screens/landing/LandingPage.tsx` 와 클라이언트 `src/screens/landing/LandingRedirect.tsx` (로그인 상태이거나 데모 모드면 `/dashboard` 로 이동)를 함께 그린다. 쿠키가 있는 로그인 사용자의 서버 쪽 이동은 `proxy.ts` 가 맡는다. 구역마다 컴포넌트와 CSS 모듈이 있다(`Features`·`InteractiveDemo`·`Gallery`·`Faq`·`LandingFooter`). 메뉴 주소는 `src/screens/landing/links.ts`, 예시 화면의 금액은 `src/screens/landing/sample.ts` 에만 둔다. 근거 없는 약속과 예시 금액의 합은 `tests/landing.test.ts` 가 확인한다.
 - 약관(`/terms`)과 개인정보처리방침(`/privacy`)은 `app/terms/page.tsx`·`app/privacy/page.tsx` 다. 운영자 정보는 `src/lib/legal.ts` 한 곳에서 읽고, 빈 항목이 있으면 "초안" 안내가 뜨고 검색에서 빠진다(`tests/legal.test.ts`). 가격·체험·재시도 횟수는 코드 상수를 그대로 쓴다.
-- 랜딩의 "직접 눌러보세요" 영역 `src/screens/landing/InteractiveDemo.tsx` 는 컴포넌트 상태만 쓰는 맛보기라 아무것도 저장하지 않는다.
+- 랜딩의 "직접 눌러보세요" 영역 `src/screens/landing/InteractiveDemo.tsx` 는 컴포넌트 상태(`useLandingDemo`)만 쓰는 맛보기라 아무것도 저장하지 않는다.
 - 앱 데모 모드: `src/store/dataMode.ts` 의 `mode` 가 `mock` 이면 시드 저장소(`src/data/source/mock.ts`, 각 `src/data/*.ts` 의 `*_SEEDS`)를 쓴다. 개발 서버에 `NEXT_PUBLIC_DAYFLOW_DEMO=1` 을 주고 Supabase 키를 비웠을 때(`pnpm dev:demo`, e2e 서버)만 `mock` 으로 시작하고, 그 밖에는 Tweaks 패널(`app/dashboard/DashboardTweaks.tsx`)에서 바꾼다. 모드는 저장하지 않아 새로고침하면 처음 값으로 돌아간다.
 - `src/components/DemoBanner.tsx` 는 데모일 때 상단 배너를 띄우고, "시작하기"를 누르면 `live` 로 바꿔 로그인으로 보낸다.
 - 시드는 오늘 날짜를 기준으로 만든다(`src/data/seed-clock.ts`). 날짜에 민감한 e2e 는 `page.clock.setFixedTime` 으로 날짜를 고정한다(예: `e2e/ledger-rules.spec.ts`).

@@ -144,7 +144,7 @@ flowchart LR
 - **가입 트리거는 정확히 하나여야 한다.** `handle_new_user()` 를 부르는 트리거가 둘이면 `profiles` insert 가 두 번 돌아 PK 에 걸리고 모든 가입이 실패한다. 운영 트리거 이름은 확인할 수 없어 `supabase/checks/release.sql` 은 이름이 아니라 부르는 함수로 센다.
 - `handle_new_user()` 가 definer 라 `protect_profile_plan()` 을 통과한다. 새 프로필은 컬럼 기본값으로 `plan='free'` 다.
 - `plan`·`plan_updated_at` 은 결제 서버 코드만 바꾼다(`src/lib/payments/plan-sync.ts` 가 service role 로 update). 클라가 이 컬럼을 보내도 오류 없이 무시된다.
-- 수량 트리거는 **after insert** 라 `upsert` 로 기존 행을 고칠 때는 돌지 않는다. 한도를 바꾸면 클라 상수도 함께 고친다: 스티커 `src/data/plan/sticky-limit.ts` 의 `STICKY_LIMIT`, 거래 규칙 `src/lib/ledger-rules.ts` 의 `FREE_RULES`, 자동 분류 `src/lib/ledger-automation.ts` 의 `FREE_CATEGORIES`. 저축 목표 1개는 상수 없이 `src/screens/txns/SavingsPanel.tsx` 의 `goals.length > 0` 비교로 막는다.
+- 수량 트리거는 **after insert** 라 `upsert` 로 기존 행을 고칠 때는 돌지 않는다. 한도를 바꾸면 클라 상수도 함께 고친다: 스티커 `src/data/plan/sticky-limit.ts` 의 `STICKY_LIMIT`, 거래 규칙 `src/lib/ledger-rules.ts` 의 `FREE_RULES`, 자동 분류 `src/lib/ledger-automation.ts` 의 `FREE_CATEGORIES`, 저축 목표 `src/lib/savings.ts` 의 `FREE_GOALS`.
 
 ### `post_due_ledger_rules()`
 

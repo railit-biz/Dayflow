@@ -8,10 +8,10 @@
 | --- | --- | --- |
 | `@ts-nocheck`·`@ts-ignore` | 0 | ESLint `ban-ts-comment` 가 오류로 막는다 |
 | `@ts-expect-error` | 0 | 설명을 붙이면 허용 |
-| `any` (명시) | 1 | 없음. `no-explicit-any` 는 꺼져 있다 |
+| `any` (명시) | 0 | 없음. `no-explicit-any` 는 꺼져 있다 |
 | 암묵적 `any` | 0 | 없음. `tsconfig.json` 의 `noImplicitAny` 가 `false` 다 |
 | `as unknown as` | 1 | 없음 |
-| `eslint-disable` 주석 | 7 (그중 3개는 필요 없음) | 없음 |
+| `eslint-disable` 주석 | 5 (그중 3개는 필요 없음) | 없음 |
 
 범위는 `src/`·`app/`·`scripts/` 와 루트의 `*.ts` 다. `tests/` 에는 `as unknown as` 가 5건 있다(`home-screen.test.ts` 2, `dialog.test.ts`, `legal.test.ts`, `dashboard-title.test.ts`). `supabase/functions/` 에는 우회 코드가 없지만 `tsc` 와 ESLint 모두 이 폴더를 검사하지 않는다.
 
@@ -19,11 +19,8 @@
 
 | 위치 | 내용 | 이유 |
 | --- | --- | --- |
-| `src/screens/auth/BrandMark.tsx` | props 가 `any` | 정리할 것 |
 | `src/data/LedgerProvider.tsx` | RPC 결과를 `as unknown as Txn[]` | `post_due_ledger_rules()` 가 jsonb 를 돌려준다 |
-| `src/screens/tools/ImageTools.tsx` | jsx-a11y `no-static-element-interactions`, `click-events-have-key-events` | 끌어다 놓는 영역. 키보드는 안쪽 "파일 선택" 버튼을 쓴다 |
-| `src/components/SearchOverlay/SearchOverlay.tsx` | jsx-a11y `click-events-have-key-events`, `no-noninteractive-element-interactions` | 다이얼로그 안 클릭이 배경으로 번지지 않게만 한다 |
-| `src/screens/loan/LoanSearch.tsx` | jsx-a11y `no-noninteractive-tabindex` | 좁은 화면에서 상환표를 키보드로 가로 스크롤한다 |
+| `src/screens/loan/LoanSchedule.tsx` | jsx-a11y `no-noninteractive-tabindex` | 표가 넘칠 때 상환표를 키보드로 가로 스크롤한다 |
 | `src/screens/home/timers/Stopwatch.tsx` | jsx-a11y `no-noninteractive-tabindex` | 랩 기록이 길어지면 키보드로 스크롤한다 |
 | `app/layout.tsx`, `app/tools/pdf/page.tsx`, `app/tools/crop/page.tsx` | `react/no-danger` | 켜져 있지 않은 규칙이라 주석이 필요 없다. 지워도 된다 |
 
@@ -67,4 +64,4 @@ node_modules/.bin/tsc --noEmit --incremental false --noImplicitAny true -p tscon
 node_modules/.bin/eslint . --ext .ts,.tsx --report-unused-disable-directives
 ```
 
-명시적 `any` 1건을 고치면 `no-explicit-any` 와 `noImplicitAny` 를 켤 수 있다.
+명시적·암묵적 `any` 가 모두 0건이라 `no-explicit-any` 와 `noImplicitAny` 를 켤 수 있다. 아직 켜지 않았다.

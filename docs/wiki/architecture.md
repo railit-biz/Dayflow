@@ -12,7 +12,7 @@
 | 라우트 | `app/` | URL ↔ 화면 연결. 대부분 얇은 진입점 |
 | 대시보드 셸 | `app/dashboard/layout.tsx` | 인증 게이트, 데이터 저장소 초기화, PC 셸 또는 `MobileApp` 선택 |
 | 화면 | `src/screens/` | 실제 UI. PC 화면과 모바일 화면(`src/screens/mobile/`) |
-| 공용 UI | `src/components/` | `ui/`(Button 등), `Modal`, `Shell`, `Icon`, `SearchOverlay` |
+| 공용 UI | `src/components/` | `ui/`(Button 등), `Modal`, `Shell`, `Brand`, `Icon`, `SearchOverlay`, `billing/` |
 | 데이터 | `src/data/` | DataSource(mock·Supabase) → store → 도메인 훅 |
 | 전역 UI 상태 | `src/store/` | Zustand: 모달·검색·데이터 모드·환경설정 |
 | 서버 코드 | `app/api/`, `app/auth/callback/`, `src/lib/billing/`, `src/lib/payments/`, `src/lib/webhooks/`, `src/lib/auth/` | 자동결제, 청구 작업, 토스 웹훅, 인증 콜백, 비밀번호 재설정 |
@@ -87,16 +87,20 @@ app/
 │  ├ error.tsx             화면 오류 경계 (Sentry 보고)
 │  ├ page.tsx              홈 → HomeClient.tsx
 │  ├ txns/ calendar/ memo/ subs/ settings/   page.tsx 가 제목을 정하고 *Client.tsx 를 다시 내보낸다
+│  │                       txns 는 ?tab= 으로 탭을 나눈다(src/screens/txns/txnTabs.ts)
 │  ├ ledger/               /dashboard/txns 로 redirect
 │  ├ salary/ loan/         계산기. 위와 같은 구조
 │  ├ DashboardTitle.tsx    모바일 메뉴·테마처럼 쿼리로만 바뀌는 화면의 탭 제목
 │  ├ cash/                 loan 과 같은 LoanCalcPage (옛 경로, 사이드바는 loan 으로 표시)
 │  └ DashboardTweaks.tsx   개발용 Tweaks 패널
 ├ terms/ privacy/          이용약관·개인정보처리방침. 운영자 정보는 src/lib/legal.ts
-├ tools/                   로그인 없는 공개 도구. layout.tsx(헤더) + crop/ pdf/
+├ tools/                   로그인 없는 공개 도구. layout.tsx(틀 고르기) + PublicBar·MemberEffects + crop/ pdf/
+├ guide/[token]/           비밀 링크로 여는 서비스 문서. 원본은 docs/wiki/overview.md
 ├ manifest.ts robots.ts sitemap.ts
 └ icon.tsx apple-icon.tsx icons/*/route.tsx _brand-icon.tsx   아이콘 생성
 ```
+
+이미지 도구의 틀은 `toolShellState()`(`src/screens/tools/toolShell.ts`)가 고른다. 서버 HTML 과 비로그인 방문자는 공개 머리줄, 로그인했거나 데모면 PC 는 사이드바, 모바일은 뒤로 버튼이다. 틀이 바뀌어도 `AppFrame` 이 본문을 같은 자리에 두어 편집 중인 이미지가 남는다.
 
 경로 ↔ 사이드바 키 변환은 `src/lib/nav.ts` 의 `pathToNavKey`·`navKeyToHref` 한 곳에 있다. 옛 경로 별칭(`ledger` → `txns`, `cash` → `loan`)은 같은 파일의 `PATH_ALIASES` 이고 `pathToNavKey` 가 쓴다.
 
@@ -105,14 +109,15 @@ app/
 | 폴더 | 내용 |
 | --- | --- |
 | `legal/` | 약관·처리방침 공용 틀(`LegalPage`) |
+| `guide/` | 비밀 링크 문서(`GuidePage`) |
 | `landing/` | 랜딩(`LandingPage` 는 서버 컴포넌트), `InteractiveDemo`, `LandingRedirect` |
-| `auth/` | `PcLogin`/`MobileLogin` 처럼 PC·모바일 쌍 + 공용 `useAuthForms`·`authRoute`·`SignupForm` |
-| `home/` | PC 홈(`HomePage`) 카드들, 타이머(`timers/`) |
-| `txns/`, `ledger/` | 거래 내역·분석·가져오기(`TxnsPage`), 거래 모달(`TxnModal`), 반복 거래·예산(`LedgerTools`) |
-| `calendar/` | `CalendarPage`, `EventModal` |
+| `auth/` | `PcLogin`/`MobileLogin` 처럼 PC·모바일 틀 + 함께 쓰는 내용 `LoginForm`·`SignupForm`·`RecoveryRequest`·`RecoveryReset`, 훅 `useAuthForms`, `authRoute` |
+| `home/` | PC 홈(`HomePage`) 카드들과 배치(`HomeGrid`), 위젯 편집, 타이머(`timers/`) |
+| `txns/`, `ledger/` | PC 거래(`TxnsPage`)의 다섯 탭(`TxnList`·`TxnsAnalysis`·`tabs/`), 가져오기(`TransactionImport`), 거래 모달(`TxnModal`). `LedgerTools`·`MonthlyReport` 는 모바일 거래 탭만 쓴다 |
+| `calendar/` | `CalendarPage` → `CalendarView`, `EventModal` |
 | `memo/` | `MemoPage`, `MemoEditor`(TipTap) |
-| `subs/` | `SubsPage`, `SubFormModal` |
-| `settings/` | `SettingsPage` + `sections/*`(탭 8개) |
+| `subs/` | `SubsPage` → `SubsView`, `SubFormModal` |
+| `settings/` | `SettingsPage` + `sections/*`(섹션 8개) |
 | `salary/`, `loan/`, `tools/` | 계산기, 이미지 자르기·PDF |
 | `mobile/` | `MobileApp`, `tabs/`(홈·거래·캘린더·메모·메뉴), `sheets/`(바텀시트), `screens/`(구독·프로필·테마·메모 상세), `shared/` |
 
@@ -128,7 +133,7 @@ flowchart TD
   SHARED --> STORE["같은 저장소 스냅샷"]
 ```
 
-**PC 화면 연결**: `app/dashboard/<이름>/page.tsx` → `<이름>Client.tsx`("use client") → `src/screens/<이름>/<이름>Page.tsx`. Client 파일은 `useModalStore().openTxn` 같은 전역 동작을 화면 props 로 넘기는 일만 한다.
+**PC 화면 연결**: `app/dashboard/<이름>/page.tsx` → `<이름>Client.tsx`("use client") → `src/screens/<이름>/<이름>Page.tsx`. Client 파일은 `useModalStore().openTxn` 같은 전역 동작을 화면 props 로 넘기는 일만 한다. 화면 안에서는 계산(순수 함수)·상태와 저장(`use*.ts`)·그리기(props 만 받는 컴포넌트)를 나눈다([화면을 나누는 방법](frontend.md#화면을-나누는-방법)).
 
 **모바일은 라우트를 따로 두지 않는다.** 대시보드 레이아웃이 `children` 대신 `MobileApp` 을 그리고, `useMobileNavigation` → `mobileLocation()`(`src/screens/mobile/navigation.ts`)이 같은 URL 을 탭·스택 화면으로 해석한다. 예: `/dashboard/txns` → 거래 탭, `/dashboard/settings` → 프로필, `/dashboard/settings?tab=appearance` → 테마.
 
@@ -148,8 +153,8 @@ flowchart TD
 PC 와 모바일이 함께 쓰는 코드:
 
 - 데이터: 모든 도메인 훅과 store 스냅샷(같은 저장소를 구독한다).
-- 폼 로직: `src/hooks/useTxnForm.ts`(`TxnModal` 과 모바일 `TxnForm`), `src/hooks/useFormAction.ts`(모달·시트 저장 상태).
-- 컴포넌트: `MemoEditor`(모바일 `MemoDetail`), `DailyLogCard`·`PinnedInfoCard`(모바일 홈), `MonthlyReport`·`LedgerTools`·`TransactionImport`(모바일 거래 탭), `DeleteAccountModal`(모바일 프로필), `src/components/billing/`(구독 상태·결제 내역·주기 선택), `src/components/TxnTypeSelector.tsx`, `src/components/ResizableSticky.tsx`.
+- 폼 로직: `src/hooks/useTxnForm.ts`(`TxnModalForm` 과 모바일 `TxnForm`), `src/hooks/useFormAction.ts`(모달·시트 저장 상태). 예산·반복 거래·저축 목표·자동 분류 폼은 `src/screens/txns/` 의 `useRuleForm`·`useGoalForm`·`useCategoryForm`.
+- 컴포넌트: `MemoEditor`(모바일 `MemoDetail`), `DailyLogCard`·`PinnedInfoCard`(모바일 홈), `MonthlyReport`·`LedgerTools`·`TransactionImport`(모바일 거래 탭), `DeleteAccountModal`(모바일 프로필), `src/components/billing/`(구독 상태·결제 내역·주기 선택·무료와 Pro 비교표), `src/components/TxnTypeSelector.tsx`, `src/components/ResizableSticky.tsx`.
 - 계산기: 모바일 메뉴에서 `SalaryCalcPage`·`LoanCalcPage` 를 그대로 띄운다.
 
 진입 동작은 다르다. PC 는 `useModalStore` 로 `TxnModal`·`EventModal` 을, 모바일은 `useMobileSheets()`(`src/screens/mobile/sheets/MobileSheets.tsx`)로 시트를 연다.
@@ -183,7 +188,7 @@ flowchart TD
 
 </details>
 
-- DB 의 글자 크기 제한(`0024`)에 걸리면 `src/data/source/save-error.ts` 가 어느 칸이 긴지 담은 `SaveLimitError` 로 바꿔 던진다. **화면은 아직 이 문구를 쓰지 않고** 공통 저장 실패 문구를 보여 준다.
+- DB 의 글자 크기 제한(`0024`)에 걸리면 `src/data/source/save-error.ts` 가 어느 칸이 긴지 담은 `SaveLimitError` 로 바꿔 던진다. 화면은 `saveFailure(오류, 기본 문구)` 로 이 이유를 보여 주고, 다른 오류는 기본 문구를 쓴다(`src/hooks/useFormAction.ts`, `src/screens/mobile/shared/Toast.tsx` 등).
 - 낙관적 갱신은 `useTransactions`·`useEvents`·`useChecklist` 만 켠다(`{ optimistic: true }`). 기존 행 수정·삭제에만 적용된다.
 - 대시보드가 초기 조회를 마친 뒤 화면을 마운트하므로 화면마다 목록 캐시를 따로 만들지 않는다.
 - DataSource 를 거치지 않는 테이블(`profiles`, `ledger_rules`, `category_rules`, `savings_goals`, 결제 테이블 `billing_*`)과 테이블별 매핑은 [DB](database.md#앱이-행을-다루는-방법)에 정리돼 있다. `ledger_rules` 는 `src/data/LedgerProvider.tsx`, `category_rules` 는 `src/data/useCategoryRules.ts`, `savings_goals` 는 `src/data/useSavingsGoals.ts` 가 Supabase 를 직접 부르고, 데모 모드에서는 메모리에 둔다. 이 계열은 DataSource 의 저장소 스냅샷 밖에 있어 `useSyncExternalStore` 구독을 받지 않는다.
@@ -197,7 +202,7 @@ flowchart TD
 | 새 항목에 `id` 를 넣지 않는다. 만든 직후 열어야 하면 `const saved = await upsert(draft)` 의 `saved.id` 를 쓴다 | 매퍼 `toRow()` 는 `typeof input.id === "string"` 일 때만 `id` 를 싣는다(`src/data/source/mappers/*.ts`). mock 은 받은 id 를 그대로 쓰고, 없을 때만 `Date.now()-카운터` 문자열을 만든다. 예외: 하루 기록은 날짜가 id 라 `useDailyLog` 가 날짜를 보내고, 거래 가져오기(`importMany`)는 되돌리기용 UUID 를 클라이언트가 만든다 | `id: Date.now()`(숫자)는 Supabase 에서 버려지고 새 uuid 가 생긴다. 화면이 들고 있는 id 와 저장된 행이 달라진다 |
 | 수정은 `upsert({ ...기존, ...변경 })` 로 전체를 보낸다 | `toRow()` 가 빠진 필드를 기본값으로 채운다. 예: `src/data/source/mappers/memos.ts` 는 `title: input.title ?? null` | `upsert({ id, starred: true })` 가 제목·본문을 지운다 |
 | 저장·삭제는 훅의 `upsert`·`remove` 로 끝낸다 | 목록형 도메인 훅은 `RepositoryQueryView` 의 `upsert`·`remove` 를 돌려준다. `useDailyLog` 만 `setOneLine`·`setMood` 를 주고 안에서 `upsert` 를 부른다 | `onClose` 만 부르면 입력이 사라진다 |
-| DB 에 없는 상태·필드를 UI 에 두지 않는다 | `SubStatus` 는 `"active" \| "paused"`(`src/types.ts`), 매퍼는 `active` boolean 하나로 저장. 거래 `pay` 는 `accounts(name)` 조인으로 읽기만 하고 `toRow()` 는 계좌를 쓰지 않는다. 구독 색은 분류를 따른다(`SubFormModal` 이 `color: undefined` 로 저장) | 화면에서는 바뀐 것처럼 보이다 새로고침하면 사라진다 |
+| DB 에 없는 상태·필드를 UI 에 두지 않는다 | `SubStatus` 는 `"active" \| "paused"`(`src/types.ts`), 매퍼는 `active` boolean 하나로 저장. 거래 `pay` 는 `accounts(name)` 조인으로 읽기만 하고 `toRow()` 는 계좌를 쓰지 않는다. 구독 색은 분류를 따른다(`src/screens/subs/useSubForm.ts` 가 `color: undefined` 로 저장) | 화면에서는 바뀐 것처럼 보이다 새로고침하면 사라진다 |
 
 ## 인증
 
@@ -290,13 +295,13 @@ flowchart LR
 | 기능 | 무료 | Pro | 클라이언트 | DB |
 | --- | --- | --- | --- | --- |
 | 스티커 메모 | 3장 | 12장 | `useStickyNotes()` 가 새 스티커만 막는다(`src/data/plan/sticky-limit.ts` 의 `STICKY_LIMIT`) | `supabase/migrations/0015_sticky_plan_limits.sql` AFTER INSERT 트리거 |
-| 반복 거래 / 분류별 예산 | 종류별 3개 | 제한 없음 | `src/lib/ledger-rules.ts` 의 `FREE_RULES` 로 `src/data/LedgerProvider.tsx` 가 추가를 막고, `src/screens/txns/LedgerTools.tsx` 는 앞 3개만 활성 | `supabase/migrations/0016_ledger_rules.sql` 의 `check_ledger_quota` 트리거. `post_due_ledger_rules()` 는 무료면 앞 3개만 기록하고 나머지는 멈춰 둔다(`supabase/migrations/0021_ledger_rules_limit.sql`) |
+| 반복 거래 / 분류별 예산 | 종류별 3개 | 제한 없음 | `src/lib/ledger-rules.ts` 의 `FREE_RULES` 로 `src/data/LedgerProvider.tsx` 가 추가를 막고, 목록은 `budgetRows()`·`repeatRows()` 가 앞 3개만 활성으로 돌려준다 | `supabase/migrations/0016_ledger_rules.sql` 의 `check_ledger_quota` 트리거. `post_due_ledger_rules()` 는 무료면 앞 3개만 기록하고 나머지는 멈춰 둔다(`supabase/migrations/0021_ledger_rules_limit.sql`) |
 | 자동 분류 | 먼저 등록한 5개만 적용 | 모두 적용 | `src/lib/ledger-automation.ts` 의 `FREE_CATEGORIES`, `src/data/useCategoryRules.ts` | `supabase/migrations/0017_category_rules.sql` 의 `check_category_rule_limit` 트리거 |
-| 저축 목표 | 1개 | 제한 없음 | `src/screens/txns/SavingsPanel.tsx` | `supabase/migrations/0018_savings_goals.sql` 의 `check_savings_limit` 트리거 |
-| 분류별 지출 비교·절약 가능액 | 안내 문구만 | 표시 | `src/screens/txns/MonthlyReport.tsx` | 없음 (클라 전용) |
-| 정기결제 후보의 결제일·연간 예상액 | 후보만 | 함께 표시 | `src/screens/txns/LedgerAutomation.tsx` | 없음 (클라 전용) |
-| 홈 위젯 편집 | 기본 배치 | 순서·숨김 저장 | `src/screens/home/HomeWidgets.tsx`, `src/lib/home-widgets.ts` | 없음 (`profiles.preferences` 에 저장) |
-| 연간 분석 | 안내 문구 | 표시 | `LedgerTools` 의 `pro ? <Annual /> : …` | 없음 |
+| 저축 목표 | 1개 | 제한 없음 | `src/lib/savings.ts` 의 `FREE_GOALS`, `src/data/useSavingsGoals.ts` | `supabase/migrations/0018_savings_goals.sql` 의 `check_savings_limit` 트리거 |
+| 분류별 지출 비교·절약 가능액 | 안내 문구만 | 표시 | PC `src/screens/txns/TxnsAnalysis.tsx`(`SpendingComparison` 또는 `DeepAnalysisCard`), 모바일 `src/screens/txns/MonthlyReport.tsx` | 없음 (클라 전용) |
+| 정기결제 후보의 결제일·연간 예상액 | 후보만 | 함께 표시 | PC `src/screens/txns/tabs/CandidateCard.tsx`, 모바일 `src/screens/txns/LedgerAutomation.tsx` | 없음 (클라 전용) |
+| 홈 위젯 편집 | 기본 배치 | 순서·숨김 저장 | `src/screens/home/useHomeLayout.ts`, `src/lib/home-widgets.ts` | 없음 (`profiles.preferences` 에 저장) |
+| 연간 분석 | 안내 문구 | 표시 | PC `src/screens/txns/TxnsAnalysis.tsx`(`AnnualReport`), 모바일 `src/screens/txns/LedgerTools.tsx` | 없음 |
 
 - 클라이언트는 `live` 모드 + `useUserPlan().isPro` + 조회 오류 없음일 때만 Pro 로 본다. 데모(mock)는 항상 무료 한도다.
 - 한도를 바꿀 때는 클라이언트 상수와 마이그레이션 트리거를 함께 고친다. 둘 중 하나만 바꾸면 화면과 저장 결과가 어긋난다.
@@ -307,7 +312,7 @@ flowchart LR
 | --- | --- | --- |
 | 사용자 기록(거래·일정·메모 등) | DataSource store | `src/data/` 도메인 훅 |
 | 플랜 | TanStack Query (`queryKeys.userPlan`, 5분 신선) | `src/data/plan/useUserPlan.ts` |
-| 구독 상태·결제 내역 | TanStack Query (`queryKeys.billing`·`queryKeys.payments`, 1분 신선) | `src/data/plan/useUserPlan.ts`, `src/components/billing/PaymentHistory.tsx` |
+| 구독 상태·결제 내역 | TanStack Query (`queryKeys.billing`·`queryKeys.payments`, 1분 신선) | `src/data/plan/useUserPlan.ts`, `src/components/billing/usePaymentHistory.ts` |
 | 데이터 모드 `live \| mock` | Zustand, 저장 안 함 | `src/store/dataMode.ts` |
 | PC 거래·일정 모달 | Zustand `openTxn` / `openEvent` / `close` | `src/store/modal.ts` |
 | ⌘K 검색 열림 | Zustand | `src/store/search.ts` |
@@ -315,11 +320,11 @@ flowchart LR
 
 - TanStack Query 는 플랜과 결제 조회에만 쓴다. 기본값은 `src/lib/query-client.ts`(staleTime 30초, retry 1, 창 포커스 재조회 끔), Provider 는 `src/lib/providers.tsx`. 계정·모드가 바뀌면 레이아웃이 `queryClient.clear()` 를 부른다.
 - 환경설정은 `device`·`guest`·`accounts[userId]` 로 나눠 저장한다. `authed`·`forceMobile`·`authPreview` 는 기기에만 남고, 나머지는 `usePreferencesSync()` 가 600ms 디바운스로 `profiles.preferences` 와 합쳐 저장한다. 데모 모드에서는 계정 설정에 쓰지 않는다.
-- 다크 모드는 레이아웃이 `body.dark` 를, 포인트 컬러는 `document.documentElement` 의 `--yellow` 를 바꾼다.
+- 다크 모드(`body.dark`)와 포인트 컬러(`document.documentElement` 의 `--yellow`)는 `src/hooks/useBodyTheme.ts` 가 적용하고, 화면을 떠날 때 되돌린다. 대시보드 레이아웃과 로그인한 이미지 도구가 쓴다.
 
 ## 기능 플래그
 
-`src/lib/feature-flags.ts` 의 `IMAGE_TOOLS_PUBLIC`(현재 `true`) 하나다. 이미지 도구(`/tools/crop`, `/tools/pdf`)를 사이드바(`src/components/Sidebar.tsx`), 검색(`src/components/SearchOverlay/SearchOverlay.tsx`), 모바일 메뉴(`src/screens/mobile/tabs/Menu.tsx`), 랜딩(`src/screens/landing/LandingPage.tsx`, `src/screens/landing/LandingNav.tsx`), `app/sitemap.ts`, 도구 페이지 JSON-LD 에 노출할지 정한다. 라우트는 플래그와 상관없이 살아 있다. 빌드 env 로 켜는 스위치(`NEXT_PUBLIC_SHOW_TWEAKS`, `NEXT_PUBLIC_DAYFLOW_DEMO`)는 [환경과 배포](environments.md).
+`src/lib/feature-flags.ts` 의 `IMAGE_TOOLS_PUBLIC`(현재 `true`) 하나다. 이미지 도구(`/tools/crop`, `/tools/pdf`)를 사이드바(`src/components/Sidebar.tsx`), 검색(`src/components/SearchOverlay/searchEntries.ts`), 모바일 메뉴(`src/screens/mobile/tabs/Menu.tsx`), 랜딩(`src/screens/landing/links.ts`), `app/sitemap.ts`, 도구 페이지 JSON-LD 에 노출할지 정한다. 라우트는 플래그와 상관없이 살아 있다. 빌드 env 로 켜는 스위치(`NEXT_PUBLIC_SHOW_TWEAKS`, `NEXT_PUBLIC_DAYFLOW_DEMO`)는 [환경과 배포](environments.md).
 
 ## Tweaks 패널과 데모 모드
 
@@ -336,7 +341,9 @@ flowchart LR
 | 새 대시보드 메뉴 | `app/dashboard/<이름>/`, `src/lib/nav.ts` 의 `NAV_KEYS`, `src/components/Sidebar.tsx` 의 `NAV_GROUPS`, 모바일은 `src/screens/mobile/navigation.ts` |
 | 새 도메인 데이터(테이블) | `src/data/source/types.ts` 의 `DataSource` → `src/data/source/mock.ts`·`src/data/source/supabase.ts`·`src/data/source/mappers/` → `src/data/<도메인>.ts` 훅. 스키마는 [DB](database.md#마이그레이션-추가하기) |
 | 로그인 후 도착지·콜백 오류 처리 | `src/lib/auth/flow.ts` |
-| 플랜 한도 | `src/data/plan/sticky-limit.ts`, `src/lib/ledger-rules.ts` + 새 마이그레이션 |
+| 플랜 한도 | `src/data/plan/sticky-limit.ts`, `src/lib/ledger-rules.ts`, `src/lib/ledger-automation.ts`, `src/lib/savings.ts` + 새 마이그레이션. 비교표(`src/components/billing/planFeatures.ts`)는 이 상수를 읽는다 |
+| PC 거래의 탭 | `src/screens/txns/txnTabs.ts`, `src/screens/txns/TxnsPage.tsx` |
+| 예산 상태 기준(85%·초과) | `src/lib/budget-status.ts` |
 | 결제 상태·날짜 규칙 | `src/lib/billing/cycle.ts`, 청구 흐름은 `src/lib/billing/service.ts` ([결제](billing.md)) |
 | 가격·체험 기간 | `src/lib/payments/pricing.ts`. 기존 구독자의 다음 청구에도 바로 적용된다 |
 | 웹훅 처리 | `src/lib/billing/toss-webhook.ts`, 취소 반영은 `src/lib/billing/reconcile.ts` |

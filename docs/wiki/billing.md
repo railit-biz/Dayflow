@@ -359,7 +359,7 @@ flowchart LR
 | `src/lib/billing/history.ts`, `src/lib/billing/history-store.ts` | 결제 내역(20건씩)과 영수증 주소 검사 |
 | `src/lib/billing/messages.ts` | 화면 문구 |
 | `src/lib/payments/plan-sync.ts` | `profiles.plan` 을 바꾸는 유일한 앱 코드. 더 늦은 변경이 있으면 덮지 않는다 |
-| `src/components/billing/` | 구독 상태, 결제 내역, 주기 선택. PC 설정과 모바일이 함께 쓴다 |
+| `src/components/billing/` | 구독 상태, 결제 내역, 주기 선택, 무료·Pro 비교표. PC 설정과 모바일이 함께 쓴다 |
 | `scripts/refund.ts`, `scripts/lib/refund-command.ts` | 환불 명령 |
 
 </details>

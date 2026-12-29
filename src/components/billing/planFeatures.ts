@@ -26,5 +26,6 @@ export const PLAN_FEATURES: readonly PlanFeature[] = [
   count("저축 목표", FREE_GOALS),
   proOnly("연간 분석", "월별 수입·지출, 연간 수지 비교"),
   proOnly("분류별 지출 비교", "지출 변화와 절약 가능액"),
+  proOnly("정기결제 후보 자세히", "지난 결제일, 연간 예상액"),
   proOnly("홈 위젯 편집", "순서 바꾸기, 숨기기"),
 ];

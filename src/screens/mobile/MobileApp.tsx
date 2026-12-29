@@ -20,7 +20,7 @@ import { useMobileNavigation } from "@/screens/mobile/useMobileNavigation";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { ToastHost } from "@/screens/mobile/shared/Toast";
 import {
-  BUDGET_HEADLINE,
+  budgetHeadline,
   useMonthBudget,
 } from "@/screens/mobile/shared/budget";
 import { SubscriptionsScreen } from "@/screens/mobile/screens/Subscriptions";
@@ -188,7 +188,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     );
   }
 
-  const headline = BUDGET_HEADLINE[budget.tone];
+  const headline = budgetHeadline(budget);
   const title =
     tab === "home"
       ? userName
