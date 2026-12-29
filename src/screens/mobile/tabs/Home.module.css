@@ -229,7 +229,7 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  border: 1.5px solid var(--line-strong);
+  border: 1.5px solid var(--control-line);
   border-radius: 6px;
   background: var(--surface);
 }
@@ -273,7 +273,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: var(--text-base);
+  font-size: 16px; /* iOS Safari 는 16px 미만 입력칸에 포커스하면 화면을 확대한다. */
 }
 .todoInput::placeholder {
   color: var(--ink-3);
