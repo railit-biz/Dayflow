@@ -56,14 +56,14 @@ test("이미 처리된 주문의 조회 결과가 부분 취소면 승인된 결
   assert.equal(env.row().status, "active");
 });
 
-test("청구 기록을 남기지 못하면 청구하지 않고 다음 실행에서 새로 시작한다", async () => {
+test("청구 기록을 남기지 못하면 청구하지 않고 다음 실행에서 같은 주문으로 한다", async () => {
   const env = setup();
   await subscribe(env);
   env.advance(3);
   env.failOnce.add("logPayment");
-  assert.equal((await env.service.runDue()).retry, 1);
+  assert.equal((await env.service.runDue()).unknown, 1);
   assert.deepEqual(env.charges, []);
-  assert.equal(env.row().pendingOrderId, null);
+  assert.equal(env.row().pendingOrderId, "pro_order_0001");
   assert.equal((await env.service.runDue()).paid, 1);
 });
 

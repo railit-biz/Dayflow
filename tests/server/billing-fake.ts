@@ -67,7 +67,7 @@ function memoryStore() {
     async finishPayment(orderId, result) {
       hit("finishPayment");
       const row = payments.get(orderId);
-      if (!row) return;
+      if (!row || row.status === "done") return;
       payments.set(orderId, result.status === "done"
         ? { ...row, status: "done", paymentKey: result.paymentKey, approvedAt: result.approvedAt, periodEnd: result.periodEnd, receiptUrl: result.receiptUrl }
         : { ...row, status: "failed" });

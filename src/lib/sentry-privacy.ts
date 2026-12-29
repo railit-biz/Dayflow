@@ -12,11 +12,13 @@ type SentryEvent = Parameters<NonNullable<Options["beforeSend"]>>[0]
 // 화면 요소 표기에서 이용자 글이 들어갈 수 있는 속성. 값에 따옴표가 있을 수 있어 마지막 ] 까지 지운다.
 const ELEMENT_LABEL = /\[(?:aria-label|title|alt)=(?:.*\]|.*$)/s;
 const URL_PARAMS = /(\/[^\s?#]*)[?#]\S*/g;
+// 토스 주소에는 빌링키와 결제 키가 경로로 들어간다.
+const TOSS_KEY = /(\/v1\/(?:billing\/(?!authorizations\/)|payments\/(?:orders\/)?))[^\s/?#"']+/g;
 const EMAIL = /[^\s"'<>()=:,]+@[^\s"'<>()=:,]+\.[^\s"'<>()=:,]+/g;
 const PRIVATE_KEY = /query|fragment|body|cookie|authorization/i;
 
 function cleanText(text: string): string {
-  return text.replace(ELEMENT_LABEL, "").replace(URL_PARAMS, "$1").replace(EMAIL, "[이메일]");
+  return text.replace(ELEMENT_LABEL, "").replace(URL_PARAMS, "$1").replace(TOSS_KEY, "$1[키]").replace(EMAIL, "[이메일]");
 }
 
 function cleanData(data: Record<string, unknown>): void {

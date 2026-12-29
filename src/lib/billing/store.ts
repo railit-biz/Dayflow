@@ -150,7 +150,7 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
             receipt_url: result.receiptUrl,
           }
         : { status: "failed", failure_code: result.code, failure_message: result.message };
-      const { error } = await admin.from("billing_payments").update(update).eq("order_id", orderId);
+      const { error } = await admin.from("billing_payments").update(update).eq("order_id", orderId).neq("status", "done");
       if (error) throw error;
     },
 
