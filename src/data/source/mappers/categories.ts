@@ -13,6 +13,7 @@ import { readAll } from "@/data/source/read-all";
 // SupabaseSource가 mutation 직전에 호출한다.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toSaveError } from "@/data/source/save-error";
 import type { Database, Tables } from "@/data/source/db.types";
 
 export type CategoryKind = "income" | "expense" | "subscription";
@@ -76,7 +77,7 @@ export async function resolveCategoryId(
         .eq("user_id", userId).eq("kind", kind).eq("name", name).single()
     : inserted;
   assertActive();
-  if (error) throw error;
+  if (error) throw toSaveError(error);
   cache.byId.set(data.id, data);
   cache.byKey.set(key(kind, name), data);
   return data.id;
