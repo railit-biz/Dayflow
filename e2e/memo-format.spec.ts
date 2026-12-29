@@ -71,13 +71,9 @@ const open = async (page: Page, body: string) => {
   await expect(bodyOf(page)).toBeVisible();
 };
 const close = (page: Page) => page.evaluate(() => (window as unknown as { memo: MemoHarness }).memo.close());
-/** 본문 끝에 한 글자를 적어 저장을 일으킨다. */
-const touch = async (page: Page) => {
-  await bodyOf(page).evaluate((node: HTMLElement) => {
-    node.focus();
-    getSelection()!.selectAllChildren(node.lastElementChild!);
-    getSelection()!.collapseToEnd();
-  });
+/** 그 글자가 있는 줄 끝에 느낌표를 적어 저장을 일으킨다. 글자는 왼쪽에 있어 줄 가운데를 누르면 커서가 줄 끝에 놓인다. */
+const touch = async (page: Page, text: string) => {
+  await bodyOf(page).getByText(text, { exact: true }).click();
   await page.keyboard.type("!");
 };
 
@@ -88,7 +84,7 @@ test("예전 마크다운 메모는 서식을 지키며 HTML 로 바뀌고 다�
     "> 인용", "", "[링크](https://example.com/a?b=1&c=2)", "", "![그림](https://example.com/a.png)", "",
     "```", "const a = 1 < 2;", "```", "", "끝",
   ].join("\n"));
-  await touch(page);
+  await touch(page, "끝");
   const saved = await close(page);
   for (const part of [
     "<h1>제목</h1>", "첫 줄<br>둘째 줄", "<strong>굵게</strong>", "<em>기울임</em>", "<s>취소</s>", "<code>코드</code>",
@@ -99,7 +95,7 @@ test("예전 마크다운 메모는 서식을 지키며 HTML 로 바뀌고 다�
   expect(saved).toMatch(/<ol[^>]*><li><p>하나<\/p><\/li><li><p>둘<\/p><\/li><\/ol>/);
 
   await open(page, saved);
-  await touch(page);
+  await touch(page, "끝!");
   expect(await close(page)).toBe(saved.replace("끝!", "끝!!"));
 });
 
@@ -114,6 +110,8 @@ test("입력한 빈 줄, 체크리스트, 굵은 글씨가 닫았다 열어도 �
   await page.keyboard.type("강조");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "체크리스트" }).click();
+  // 서식 버튼은 다음 화면을 그릴 때 본문으로 커서를 돌려준다.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.keyboard.type("우유 사기");
   await bodyOf(page).getByRole("checkbox").check();
   const saved = await close(page);
@@ -123,7 +121,7 @@ test("입력한 빈 줄, 체크리스트, 굵은 글씨가 닫았다 열어도 �
 
   await open(page, saved);
   await expect(bodyOf(page).getByRole("checkbox")).toBeChecked();
-  await touch(page);
+  await touch(page, "우유 사기");
   expect(await close(page)).toBe(saved.replace("우유 사기", "우유 사기!"));
 });
 
