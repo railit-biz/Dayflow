@@ -126,7 +126,7 @@ flowchart LR
 - 기능은 `develop` 에서 따고, `pnpm verify` 통과 후 `develop` 에 병합해 개발 서버에서 확인한 다음 `develop` → `main` 으로 올린다.
 - 핫픽스는 `main` 에서 `hotfix/<이름>/<기능>` 을 따서 `main` 에 병합하고, **반드시 `main` 을 `develop` 에 다시 병합한다.** 빠뜨리면 다음 `develop` → `main` 병합에서 수정이 충돌하거나 되돌아간다.
 - 두 Vercel 프로젝트가 같은 저장소에 연결돼 있어 그 밖의 브랜치 푸시는 Preview 가 된다.
-- PR 마다 GitHub Actions `.github/workflows/verify.yml` 이 `pnpm verify` 와 Playwright 를 돌린다. 자세한 내용은 [testing.md](testing.md).
+- 푸시와 PR 마다 GitHub Actions `.github/workflows/verify.yml` 이 `pnpm verify` 와 Playwright 를 돌린다. Vercel 배포와는 따로 돌아서, 검사가 실패해도 배포가 멈춘다는 보장은 없다(브랜치 보호 설정은 저장소에서 알 수 없다). 자세한 내용은 [testing.md](testing.md).
 - 세부 절차(브랜치 이름 규칙, Ignored Build Step 등)는 [docs/dev-environment.md](../dev-environment.md) 4절과 2.9절.
 
 ## 배포 설정 (`vercel.json`)
@@ -143,7 +143,21 @@ flowchart LR
 
 - 함수 리전은 서울(`icn1`)이다. 두 Vercel 프로젝트가 같은 파일을 쓴다.
 - `crons` 는 매일 01:00 UTC(한국 10시)에 [청구 작업](billing.md#청구-작업)을 부른다. Production 배포에서만 돌고, 개발 프로젝트는 `develop` 이 Production 브랜치라 **개발 서버에서도 돈다**(개발 DB, 테스트 키).
-- 그 밖의 빌드 설정은 `next.config.ts` 에 있다: `reactStrictMode`, 타입 오류 시 빌드 실패, `NEXT_PUBLIC_APP_VERSION` 주입, DSN 이 있을 때만 Sentry 래핑.
+- 그 밖의 빌드 설정은 `next.config.ts` 에 있다: `reactStrictMode`, 타입 오류 시 빌드 실패, `NEXT_PUBLIC_APP_VERSION` 주입, 보안 헤더, DSN 이 있을 때만 Sentry 래핑.
+
+### 보안 헤더 (`next.config.ts`)
+
+모든 응답에 붙는다. `tests/next-config.test.ts` 가 확인한다.
+
+| 헤더 | 값 | 막는 것 |
+| --- | --- | --- |
+| `Content-Security-Policy` | `frame-ancestors 'none'` | 다른 사이트가 우리 화면을 iframe 에 넣는 것 |
+| `X-Frame-Options` | `DENY` | 위와 같음(옛 브라우저) |
+| `X-Content-Type-Options` | `nosniff` | 파일 종류를 추측해 실행하는 것 |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | 다른 사이트에 주소의 경로·쿼리가 새는 것 |
+| `Permissions-Policy` | 카메라·마이크·위치 끔 | 쓰지 않는 기기 기능 |
+
+스크립트와 연결을 제한하는 CSP 는 없다. 토스 SDK, Supabase, Sentry, 메모의 외부 이미지가 막힐 수 있어서다.
 
 ## 빌드 때 고정되는 값
 

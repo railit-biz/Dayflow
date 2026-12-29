@@ -1,6 +1,6 @@
 # Supabase 배포 전 읽기 전용 점검
 
-[release.sql](release.sql)은 마이그레이션이 대상 DB 에 제대로 적용됐는지 시스템 카탈로그만 읽어 확인한다. 사용자 기록은 읽지도 바꾸지도 않는다. 기준은 `supabase/migrations/` 의 `0023` 까지다.
+[release.sql](release.sql)은 마이그레이션이 대상 DB 에 제대로 적용됐는지 시스템 카탈로그만 읽어 확인한다. 사용자 기록은 읽지도 바꾸지도 않는다. 기준은 `supabase/migrations/` 의 `0024` 까지다.
 
 ```mermaid
 flowchart LR
@@ -49,6 +49,7 @@ PGOPTIONS='-c default_transaction_read_only=on' \
 | `check ledger posting function` | `post_due_ledger_rules()` 가 없거나, `security definer` 이거나, `authenticated` 가 실행할 수 없거나 `anon` 이 실행할 수 있다 | `0016` |
 | `check ledger posting version` | 함수가 `0016` 판이다. 무료 한도를 넘는 반복 거래가 달을 건너뛴다. 본문으로 구분하므로 이 함수를 다시 고치면 점검도 함께 고친다 | `0021` |
 | `check ledger grants` | `authenticated` 의 `ledger_rules` 권한이 select·delete, `insert(kind, label, category, amount, billing_day, next_month)`, `update(amount, next_month)` 와 다르거나 `anon` 에게 권한이 있다 | `0016` |
+| `check text size limits` | 글자 크기 제약 `<표>_<열>_size` 가 없거나 상한이 다르다. 사용자가 쓰는 테이블 14개에서 본다. 기존 행까지 검증됐는지(`not valid`)는 보지 않는다 | `0024` |
 
 결제
 

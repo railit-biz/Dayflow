@@ -11,9 +11,9 @@
 | `any` (명시) | 1 | 없음. `no-explicit-any` 는 꺼져 있다 |
 | 암묵적 `any` | 0 | 없음. `tsconfig.json` 의 `noImplicitAny` 가 `false` 다 |
 | `as unknown as` | 1 | 없음 |
-| `eslint-disable` 주석 | 5 (그중 2개는 필요 없음) | 없음 |
+| `eslint-disable` 주석 | 7 (그중 3개는 필요 없음) | 없음 |
 
-범위는 `src/`·`app/`·`scripts/` 와 루트의 `*.ts` 다. `tests/` 에는 `as unknown as` 가 2건 있다(`dialog.test.ts`, `legal.test.ts`). `supabase/functions/` 에는 우회 코드가 없지만 `tsc` 와 ESLint 모두 이 폴더를 검사하지 않는다.
+범위는 `src/`·`app/`·`scripts/` 와 루트의 `*.ts` 다. `tests/` 에는 `as unknown as` 가 5건 있다(`home-screen.test.ts` 2, `dialog.test.ts`, `legal.test.ts`, `dashboard-title.test.ts`). `supabase/functions/` 에는 우회 코드가 없지만 `tsc` 와 ESLint 모두 이 폴더를 검사하지 않는다.
 
 ### 남아 있는 곳
 
@@ -24,7 +24,8 @@
 | `src/screens/tools/ImageTools.tsx` | jsx-a11y `no-static-element-interactions`, `click-events-have-key-events` | 끌어다 놓는 영역. 키보드는 안쪽 "파일 선택" 버튼을 쓴다 |
 | `src/components/SearchOverlay/SearchOverlay.tsx` | jsx-a11y `click-events-have-key-events`, `no-noninteractive-element-interactions` | 다이얼로그 안 클릭이 배경으로 번지지 않게만 한다 |
 | `src/screens/loan/LoanSearch.tsx` | jsx-a11y `no-noninteractive-tabindex` | 좁은 화면에서 상환표를 키보드로 가로 스크롤한다 |
-| `app/tools/pdf/page.tsx`, `app/tools/crop/page.tsx` | `react/no-danger` | 켜져 있지 않은 규칙이라 주석이 필요 없다. 지워도 된다 |
+| `src/screens/home/timers/Stopwatch.tsx` | jsx-a11y `no-noninteractive-tabindex` | 랩 기록이 길어지면 키보드로 스크롤한다 |
+| `app/layout.tsx`, `app/tools/pdf/page.tsx`, `app/tools/crop/page.tsx` | `react/no-danger` | 켜져 있지 않은 규칙이라 주석이 필요 없다. 지워도 된다 |
 
 ## 무엇이 막나
 
@@ -35,10 +36,10 @@ flowchart LR
   C["pnpm test"] --> V
   D["next build<br/>타입 오류면 실패"] --> V
   V --> E["커밋 전에 직접"]
-  V --> F["PR: verify.yml"]
+  V --> F["푸시 · PR: verify.yml"]
 ```
 
-- git hook 은 없다. 커밋 전에는 사람이 `pnpm verify` 를 돌리고, PR 에서는 [verify.yml](../.github/workflows/verify.yml) 이 돌린다.
+- git hook 은 없다. 커밋 전에는 사람이 `pnpm verify` 를 돌리고, 푸시와 PR 에서는 [verify.yml](../.github/workflows/verify.yml) 이 돌린다.
 - `next build` 는 타입만 보고 ESLint 는 돌리지 않는다.
 - 빈틈: `/* eslint-disable @typescript-eslint/ban-ts-comment */` 를 먼저 적으면 `@ts-nocheck` 도 통과한다. 필요 없어진 `eslint-disable` 도 자동으로 걸리지 않는다. 리뷰에서 본다.
 

@@ -170,12 +170,26 @@ flowchart TD
 | 확인 | 원인 | 조치 |
 | --- | --- | --- |
 | `plan_off_at` 에 값이 있다 | 구독은 끝났는데 플랜을 내리지 못했다 | 다음 청구 작업이 이어서 내린다. 로그 `Pro 종료 반영 실패` |
+| `pending_order_id` 가 있고 `current_period_end` 에서 4일이 안 지났다 | 청구 결과를 확인하는 중이다 | 정상. 4일이 지나면 플랜만 내리고 계속 확인한다 |
 | `next_charge_at` 이 이틀 넘게 지났다 | 청구 작업이 돌지 않는다. 로그 `이틀 넘게 밀린 청구` | 아래 청구 작업 표 |
-| `status` 가 `past_due` 다 | 재시도 중이라 Pro 를 유지한다 | 정상. 3번 연속 실패하면 끝난다 |
+| `status` 가 `past_due` 다 | 재시도 중이라 Pro 를 유지한다 | 정상. 3번 연속 실패하거나 결제일 뒤 4일이 지나면 끝난다 |
 | 구독 행이 없거나 `none`·`expired` 인데 `plan` 이 `pro` 다 | 운영자가 SQL 로 직접 줬을 수 있다 | 청구 작업은 이런 Pro 를 내리지 않는다 |
 
 - `profiles.plan`·`plan_updated_at` 은 `supabase/migrations/0013_protect_profile_plan.sql` 트리거가 지킨다. 일반 사용자 요청이 바꾸면 오류 없이 이전 값으로 되돌린다.
 - SQL Editor 로 플랜을 직접 고칠 때 `plan_updated_at` 을 미래로 적지 않는다. 그 시각보다 이른 결제 변경이 모두 무시된다.
+
+### 청구가 미뤄지거나 Pro 가 꺼졌다
+
+| 로그 | 뜻 | 조치 |
+| --- | --- | --- |
+| `직전 결제가 환불됐는지 확인하지 못해 청구를 미뤄요` | 지난 결제를 토스에 조회하지 못했거나 기록이 다르다 | `toss_unavailable` 이면 다음 실행이 다시 한다. `mismatch` 면 토스와 대조한다 |
+| `남은 환불을 반영하지 못했어요` | 기록된 전액 환불을 구독에 반영하지 못했다 | 다음 실행이 다시 한다. 급하면 `--sync --execute` |
+| `유예가 지나 구독을 만료했어요` | 4일 동안 결제되지 않아 끝났다 | 정상. 이용자는 다시 가입하면 된다 |
+| `유예가 지나 플랜만 내리고 청구는 계속 확인해요` | 결과를 모르는 채 4일이 지났다 | 토스에서 그 주문번호를 확인한다. 승인으로 확인되면 다시 Pro 가 된다 |
+
+### 카드를 등록했는데 "이미 끝난 카드 등록" 이라고 나온다
+
+주소에 `code=REGISTRATION_CLOSED` 가 붙는다. 등록을 시작한 뒤 이미 가입이 끝났거나 해지해서, 옛 주소로는 구독을 바꾸지 않은 것이다. 정상이며 처음부터 다시 등록하면 된다.
 
 ### 청구 작업이 실패한다 (`/api/cron/billing`)
 
@@ -187,7 +201,7 @@ flowchart TD
 | 503 `not_configured` | `SUPABASE_SERVICE_ROLE_KEY` 나 `NEXT_PUBLIC_SUPABASE_URL` 이 없다 | 넣고 재배포 |
 | 500 `billing_failed` | 구독을 읽지 못했다. `0019`~`0023` 미적용일 수 있다 | 로그의 DB 오류 확인 |
 | 200, `halted: true` | 토스가 키·계약 문제로 거절했다. 로그 `토스 키·계약을 확인하세요` | 키와 계약을 고친 뒤 다시 실행. 구독 상태는 그대로다 |
-| 200, `skipped` 가 매일 0보다 크다 | 35초 안에 다 끝내지 못한다 | [청구 작업을 직접 실행](billing.md#청구-작업을-직접-실행)해 밀린 것을 처리 |
+| 200, `skipped` 가 매일 0보다 크다 | 30초 안에 다 끝내지 못한다 | [청구 작업을 직접 실행](billing.md#청구-작업을-직접-실행)해 밀린 것을 처리 |
 
 ### 웹훅이 실패한다 (`/api/webhooks/toss`)
 
@@ -232,8 +246,9 @@ sequenceDiagram
   participant F as 탈퇴 함수
   participant A as Supabase Auth
   U->>M: 탈퇴 확인
+  M->>A: 비밀번호 재확인<br/>(비밀번호 계정만)
   M->>F: 로그인 토큰과 함께 호출
-  alt 토큰 오류
+  alt 토큰 오류 · 5분 안에 재확인하지 않음
     F-->>M: 401
   else 서버 키 누락·삭제 실패
     F-->>M: 500
@@ -248,10 +263,15 @@ sequenceDiagram
 - **증상**: 함수가 2xx 가 아니면 화면은 "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요." 만 보여 준다.
 - **확인**
   - 그 Supabase 프로젝트에 함수가 배포됐는지. 배포는 CLI 로 사람이 한다. 저장소에 배포 스크립트·CI 가 없다.
-  - 함수 응답 코드: 401 `missing authorization`/`invalid token`, 500 `server not configured`(`SUPABASE_URL`·`SUPABASE_ANON_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 중 누락), 500 + Auth 오류 메시지(`deleteUser` 실패).
-  - 함수는 로그를 남기지 않는다. 원인은 응답 본문에만 있다.
+  - 함수 응답: 401 `missing authorization`/`invalid token`, 401 `reauthentication required`(비밀번호 계정인데 5분 안에 다시 확인하지 않음), 500 `server not configured`(`SUPABASE_URL`·`SUPABASE_ANON_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 중 누락), 500 `delete failed`.
+  - `delete failed` 의 원인은 응답에 없다. Supabase 의 함수 로그에서 `deleteUser failed` 를 찾는다.
+  - 저장소 코드와 배포된 함수가 다를 수 있다. 서버의 비밀번호 재확인은 함수를 다시 배포해야 켜진다.
 - 탈퇴하면 구독 행도 지워져 더 청구하지 않는다. 결제·환불 기록은 `user_id` 만 비우고 남긴다. 토스의 빌링키는 지우지 않는다(함수는 `auth.admin.deleteUser` 만 부른다).
 - 자세한 응답 표와 삭제 범위는 [supabase/functions/delete-account/README.md](../../supabase/functions/delete-account/README.md).
+
+## 긴 글이 저장되지 않는다
+
+다시 눌러도 같은 저장 실패 문구가 나오면 글자 수 상한(`0024`)일 수 있다. Network 탭에서 응답의 `code` 가 `23514` 이고 메시지에 `<표>_<열>_size` 가 있는지 본다. 그 칸의 글을 줄이면 저장된다. 상한은 [DB](database.md#글자-크기-상한-0024)에 있다. 화면은 아직 "글이 너무 길다"고 따로 알려 주지 않는다.
 
 ## Supabase health 워크플로가 실패한다
 
