@@ -10,6 +10,8 @@ type Row = Database["public"]["Tables"]["billing_subscriptions"]["Row"];
 type Update = Database["public"]["Tables"]["billing_subscriptions"]["Update"];
 type PaymentRow = Database["public"]["Tables"]["billing_payments"]["Row"];
 
+/** 반영이 남은 환불을 찾을 때 읽는 행 수. 일부만 환불한 결제도 섞여 있어 넉넉하게 읽고 거른다. */
+const REFUND_SCAN = 500;
 const RENEWING: BillingStatus[] = ["trialing", "active", "past_due"];
 
 function toBilling(value: string | null): CheckoutBilling | null {
@@ -180,6 +182,29 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
         .limit(1);
       if (error) throw error;
       return data?.[0]?.created_at ?? null;
+    },
+
+    async lastPaid(userId) {
+      const { data, error } = await admin.from("billing_payments")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("status", "done")
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (error) throw error;
+      return data?.[0] ? fromPaymentRow(data[0]) : null;
+    },
+
+    async unappliedRefunds(limit) {
+      // PostgREST 는 두 열을 서로 비교하지 못해 전액인지는 읽은 뒤에 거른다.
+      const { data, error } = await admin.from("billing_payments")
+        .select("order_id, amount, refunded_amount")
+        .gt("refunded_amount", 0)
+        .is("refund_applied_at", null)
+        .order("refunded_at", { ascending: false })
+        .limit(REFUND_SCAN);
+      if (error) throw error;
+      return (data ?? []).filter((row) => row.refunded_amount === row.amount).slice(0, limit).map((row) => row.order_id);
     },
 
     async recordRefunds(orderId, refunds) {

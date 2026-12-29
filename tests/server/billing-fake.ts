@@ -90,6 +90,16 @@ function memoryStore(now: () => Date) {
         .filter((row) => row.userId === userId && Date.parse(row.createdAt) >= since.getTime())
         .map((row) => row.createdAt).sort()[0] ?? null;
     },
+    async lastPaid(userId) {
+      const paid = [...payments.values()].filter((row) => row.userId === userId && row.status === "done");
+      const last = paid.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).at(-1);
+      return last ? { ...last } : null;
+    },
+    async unappliedRefunds(limit) {
+      return [...payments.values()]
+        .filter((row) => row.refundedAmount === row.amount && !row.refundAppliedAt)
+        .slice(0, limit).map((row) => row.orderId);
+    },
     async recordRefunds(orderId, entries) {
       hit("recordRefunds");
       const row = payments.get(orderId);

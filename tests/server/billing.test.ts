@@ -74,7 +74,13 @@ function memoryStore() {
     async email() {
       return "local@example.invalid";
     },
-    // 환불은 billing-refund.test.ts 에서 따로 확인한다.
+    // 환불은 billing-refund.test.ts 와 billing-refund-sweep.test.ts 에서 따로 확인한다.
+    async lastPaid() {
+      return null;
+    },
+    async unappliedRefunds() {
+      return [];
+    },
     async payment() {
       return null;
     },
@@ -215,7 +221,7 @@ test("체험이 끝나면 주문번호를 멱등키로 청구하고 다음 결�
   assert.equal((await env.service.runDue()).paid, 0);
   env.advance(2);
   assert.deepEqual(await env.service.runDue(), {
-    paid: 1, failed: 0, expired: 0, unknown: 0, busy: 0, retry: 0, ended: 0, skipped: 0, errors: 0, halted: false,
+    paid: 1, failed: 0, expired: 0, unknown: 0, busy: 0, retry: 0, ended: 0, refunded: 0, skipped: 0, errors: 0, halted: false,
   });
   assert.deepEqual(env.charges[0], {
     billingKey: "billing-key", customerKey: "customer-key-0000-0000-0000", amount: 3900, orderId: "pro_order_0001",

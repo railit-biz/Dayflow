@@ -63,7 +63,13 @@ function memoryStore() {
     async email() {
       return undefined;
     },
-    // 환불은 billing-refund.test.ts 에서 따로 확인한다.
+    // 환불은 billing-refund.test.ts 와 billing-refund-sweep.test.ts 에서 따로 확인한다.
+    async lastPaid() {
+      return null;
+    },
+    async unappliedRefunds() {
+      return [];
+    },
     async payment() {
       return null;
     },
