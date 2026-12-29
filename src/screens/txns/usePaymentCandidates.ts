@@ -55,10 +55,11 @@ export function usePaymentCandidates(rows: readonly Txn[]) {
         setSaving(false);
       }
     },
+    /** 등록했는지 돌려준다. 실패하면 규칙 오류가 켜져 후보 목록이 사라진다. */
     addRepeat: async ({ label, category, amount, day, nextMonth }: PaymentCandidate) => {
-      if (await run({ add: { kind: "out", category, label, amount, billing_day: day, next_month: nextMonth } })) {
-        announce(`${label} 반복 거래를 등록했어요.`);
-      }
+      const saved = await run({ add: { kind: "out", category, label, amount, billing_day: day, next_month: nextMonth } });
+      if (saved) announce(`${label} 반복 거래를 등록했어요.`);
+      return saved;
     },
   };
 }

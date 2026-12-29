@@ -167,7 +167,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
     );
   } else if (tab === "ledger") {
     page = (
-      <MobileLedger budget={budget} onOpenTxn={sheets.txnDetail.show} onAddTxn={sheets.addTxn.show} />
+      <MobileLedger budget={budget} onOpenTxn={sheets.txnDetail.show} onAddTxn={sheets.addTxn.show} onUpgrade={sheets.upgrade.show} />
     );
   } else if (tab === "calendar") {
     page = (
