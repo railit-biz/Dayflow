@@ -8,6 +8,7 @@ import { DOW, toLocalYmd } from "@/lib/date";
 import { expandEvents } from "@/lib/event-occurrences";
 import type { EventDraft } from "@/types";
 import { useEvents } from "@/data/events";
+import { monthGrid } from "@/screens/calendar/monthGrid";
 import styles from "./MiniCalendar.module.css";
 
 export interface MiniCalendarProps {
@@ -32,17 +33,11 @@ export function MiniCalendar({ onOpen, onEditEvent, className }: MiniCalendarPro
   const today = new Date();
   const yr = today.getFullYear(),
     mo = today.getMonth();
-  const firstDay = new Date(yr, mo, 1).getDay();
   const daysInMonth = new Date(yr, mo + 1, 0).getDate();
-  const daysPrev = new Date(yr, mo, 0).getDate();
   // 선택된 날짜 (현재 달 기준 day, null = 임박 일정 노출)
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
 
-  const cells: { d: number; muted?: boolean }[] = [];
-  for (let i = firstDay - 1; i >= 0; i--) cells.push({ d: daysPrev - i, muted: true });
-  for (let i = 1; i <= daysInMonth; i++) cells.push({ d: i });
-  while (cells.length < 42)
-    cells.push({ d: cells.length - daysInMonth - firstDay + 1, muted: true });
+  const cells = monthGrid(yr, mo);
 
   const { data: events } = useEvents();
   const monthKey = `${yr}-${pad2(mo + 1)}`;

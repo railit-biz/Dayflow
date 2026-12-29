@@ -11,6 +11,7 @@ import { preferredPayday } from "@/lib/payday";
 import type { SetPreference } from "@/data/preferences";
 import type { EventDraft, Tweaks, Txn } from "@/types";
 import { computeHomeBudget } from "@/lib/home-budget";
+import { monthProgress } from "@/lib/month-progress";
 import { BudgetHero, budgetHeadline } from "./BudgetHero";
 import { Upcoming } from "./Upcoming";
 import { RecentTxns } from "./RecentTxns";
@@ -70,7 +71,7 @@ export function HomePage({
       <div className={styles.page}>
         <BillingReminders />
         <HomeWidgets cards={{
-          budget: <BudgetHero budget={budget} onAdd={onAddTxn} />,
+          budget: <BudgetHero budget={budget} monthPct={monthProgress(today)} onAdd={onAddTxn} />,
           upcoming: <Upcoming
             nextPayday={budget.paydayKnown ? budget.nextPayday : null}
             payAmount={budget.lastPayAmount}

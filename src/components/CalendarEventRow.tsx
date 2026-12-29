@@ -20,7 +20,7 @@ export function CalendarEventRow({ event, onEdit, dateLabel, upcoming, compact }
     <div className={styles.row}>
       <span aria-hidden="true" className={styles.marker} style={{ background: event.color || "var(--ink)" }} />
       <div className={styles.body}>
-        <div className={styles.meta}>{[dateLabel, time, repeat].filter(Boolean).join(" · ")}</div>
+        <div className={styles.meta}>{[dateLabel, time, repeat, event.cat].filter(Boolean).join(" · ")}</div>
         <div className={styles.title}>{event.title}</div>
         {!compact && event.place && <div className={styles.place}>{event.place}</div>}
       </div>

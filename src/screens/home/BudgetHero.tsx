@@ -14,12 +14,14 @@ export function budgetHeadline(b: HomeBudget): string | undefined {
 
 export interface BudgetHeroProps {
   budget: HomeBudget;
+  /** 이번 달 경과율(%). 쓴 돈과 예산이 이번 달 기준이라 막대의 "오늘" 도 이번 달로 맞춘다. */
+  monthPct: number;
   /** 빠른 기록(거래 추가) 모달 열기 */
   onAdd: () => void;
   className?: string;
 }
 
-export function BudgetHero({ budget: b, onAdd, className }: BudgetHeroProps) {
+export function BudgetHero({ budget: b, monthPct, onAdd, className }: BudgetHeroProps) {
   const heading = `${b.month}월 예산`;
   const ddayLabel =
     b.daysToPayday === 0
@@ -84,21 +86,21 @@ export function BudgetHero({ budget: b, onAdd, className }: BudgetHeroProps) {
           <div className={styles.todayRow} aria-hidden="true">
             <span
               className={styles.todayLabel}
-              style={{ left: `${b.elapsedPct}%`, transform: `translateX(-${b.elapsedPct}%)` }}
+              style={{ left: `${monthPct}%`, transform: `translateX(-${monthPct}%)` }}
             >
-              오늘 · {b.paydayKnown ? "급여 주기" : "이번 달"} {b.elapsedPct}%
+              오늘 · 이번 달 {monthPct}%
             </span>
           </div>
           <div
             role="img"
-            aria-label={`예산 ${b.budget.toLocaleString("ko-KR")}원 중 ${b.usedPct}% 사용, 기간은 ${b.elapsedPct}% 지났어요`}
+            aria-label={`예산 ${b.budget.toLocaleString("ko-KR")}원 중 ${b.usedPct}% 사용, 이번 달은 ${monthPct}% 지났어요`}
             className={styles.track}
           >
             <div
               className={`${styles.fill} ${b.usedPct >= 100 ? styles.fillOver : ""}`}
               style={{ width: `${fillPct}%` }}
             />
-            <div className={styles.todayLine} style={{ left: `${b.elapsedPct}%` }} />
+            <div className={styles.todayLine} style={{ left: `${monthPct}%` }} />
           </div>
           <div className={styles.meterLegend}>
             <span>

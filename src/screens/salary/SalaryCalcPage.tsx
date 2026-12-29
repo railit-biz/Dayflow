@@ -2,7 +2,6 @@ import { useState, useMemo } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Field, IconButton, PageHeader, Segmented } from "@/components/ui";
 import { PartnerLinks } from "@/components/PartnerLinks";
-import { formatWon } from "@/lib/format";
 import { WonInput } from "@/components/WonInput";
 import styles from "./SalaryCalcPage.module.css";
 
@@ -113,7 +112,8 @@ function calcSalary({
   };
 }
 
-const won = (n: number) => formatWon(Math.max(0, n));
+/** 단위 "원" 은 화면에서 따로 붙인다. */
+const won = (n: number) => Math.max(0, Math.floor(n)).toLocaleString("ko-KR");
 
 type Mode = "yearly" | "monthly";
 type Severance = "separate" | "included";
@@ -299,7 +299,7 @@ function SalaryCalcPage() {
                 <b>월 급여</b>
               </div>
               <div className={styles.pgAmount}>
-                {won(r.monthlyGross)} <span>원</span>
+                {won(r.monthlyGross)}<span>원</span>
               </div>
             </div>
 
@@ -308,48 +308,48 @@ function SalaryCalcPage() {
             <dl className={styles.payslipGroup}>
               <div className={`${styles.pgRow} ${styles.pgRowHead}`}>
                 <dt>4대 보험</dt>
-                <dd>{won(r.insurance)} 원</dd>
+                <dd>{won(r.insurance)}원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
                 <dt>국민연금 (4.5%)</dt>
-                <dd>{won(r.np)} 원</dd>
+                <dd>{won(r.np)}원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
                 <dt>건강보험 (3.545%)</dt>
-                <dd>{won(r.hi)} 원</dd>
+                <dd>{won(r.hi)}원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
                 <dt>장기요양보험료 (건강보험료의 12.95%)</dt>
-                <dd>{won(r.ltc)} 원</dd>
+                <dd>{won(r.ltc)}원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
                 <dt>고용보험 (0.9%)</dt>
-                <dd>{won(r.ei)} 원</dd>
+                <dd>{won(r.ei)}원</dd>
               </div>
             </dl>
 
             <dl className={styles.payslipGroup}>
               <div className={`${styles.pgRow} ${styles.pgRowHead}`}>
                 <dt>소득세</dt>
-                <dd>{won(r.incomeTax + r.localTax)} 원</dd>
+                <dd>{won(r.incomeTax + r.localTax)}원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
                 <dt>간이세액 (공제 전)</dt>
-                <dd>{won(r.baseIncomeTax)} 원</dd>
+                <dd>{won(r.baseIncomeTax)}원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
                 <dt>소득세 (가족·감면 반영)</dt>
-                <dd>{won(r.incomeTax)} 원</dd>
+                <dd>{won(r.incomeTax)}원</dd>
               </div>
               <div className={`${styles.pgRow} ${styles.sub}`}>
                 <dt>지방소득세 (10%)</dt>
-                <dd>{won(r.localTax)} 원</dd>
+                <dd>{won(r.localTax)}원</dd>
               </div>
             </dl>
 
             <div className={styles.payslipTotal}>
               <span>공제총액</span>
-              <b>{won(r.totalDeduct)} 원</b>
+              <b>{won(r.totalDeduct)}원</b>
             </div>
 
             <div className={styles.payslipNote}>
@@ -360,7 +360,7 @@ function SalaryCalcPage() {
             <div className={styles.payslipNet}>
               <span>실지급액</span>
               <b>
-                {won(r.net)} <span>원</span>
+                {won(r.net)}<span>원</span>
               </b>
             </div>
           </Card>

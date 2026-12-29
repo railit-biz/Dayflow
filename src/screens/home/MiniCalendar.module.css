@@ -50,7 +50,6 @@ button.calDay:focus-visible {
 }
 .calDay.muted {
   color: var(--ink-3);
-  opacity: 0.5;
 }
 .calDay.today,
 button.calDay.today:hover {
