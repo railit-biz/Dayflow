@@ -9,7 +9,7 @@ let cached: SupabaseClient<Database> | null = null;
 
 /**
  * service-role 클라이언트를 반환한다. 미설정(키 없음)이면 null —
- * 호출부가 graceful 하게 처리(웹훅 503 / 체크아웃 501)하도록.
+ * 호출부가 graceful 하게 처리(웹훅 503 / 결제 라우트 501)하도록.
  */
 export function getAdminClient(): SupabaseClient<Database> | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

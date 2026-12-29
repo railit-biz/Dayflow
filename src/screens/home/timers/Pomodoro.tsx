@@ -3,17 +3,12 @@
 import { Icon } from "@/components/Icon";
 import { Badge, Button, Segmented } from "@/components/ui";
 import { TimerDial } from "./TimerDial";
-import {
-  formatClock,
-  usePomodoro,
-  type PomodoroMode,
-  type PomodoroTimer,
-} from "./usePomodoro";
+import { formatClock } from "./clock";
+import { POMODORO_MINUTES, type PomodoroMode, type PomodoroTimer } from "./usePomodoro";
 import styles from "./timers.module.css";
 
 export interface PomodoroProps {
-  /** 바깥에서 들고 있는 상태. 생략하면 자체 상태를 쓴다. */
-  timer?: PomodoroTimer;
+  timer: PomodoroTimer;
 }
 
 const MODE_OPTIONS = [
@@ -21,10 +16,7 @@ const MODE_OPTIONS = [
   { value: "break", label: "휴식 5분" },
 ] as const;
 
-export function Pomodoro({ timer }: PomodoroProps) {
-  const own = usePomodoro();
-  const t = timer ?? own;
-
+export function Pomodoro({ timer: t }: PomodoroProps) {
   return (
     <div className={styles.panel}>
       <div className={styles.head}>
@@ -47,12 +39,12 @@ export function Pomodoro({ timer }: PomodoroProps) {
           <Icon name={t.running ? "pause" : "play"} size={16} />
           {t.running ? "일시정지" : "시작"}
         </Button>
-        <Button size="sm" onClick={t.reset}>
+        <Button size="sm" onClick={() => t.reset()}>
           <Icon name="reset" size={16} />
           초기화
         </Button>
       </div>
-      <p className={styles.foot}>오늘 {t.sessions * 25}분 집중했어요</p>
+      <p className={styles.foot}>오늘 {t.sessions * POMODORO_MINUTES.focus}분 집중했어요</p>
     </div>
   );
 }

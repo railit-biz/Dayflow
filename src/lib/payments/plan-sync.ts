@@ -1,6 +1,6 @@
 import "server-only";
-// 결제 webhook 이 사용자 플랜을 갱신하는 공용 진입점. Toss·LemonSqueezy 두 라우트가 공유.
-// service-role 로 RLS 우회하므로, userId 는 반드시 검증된 결제사 payload 의 custom_data 에서만 온다.
+// 결제 처리(가입·청구·만료·환불)가 사용자 플랜을 갱신하는 공용 진입점.
+// service-role 로 RLS 를 우회하므로, userId 는 로그인 세션이나 우리 DB 의 구독 행에서 온 값만 넘긴다.
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { PlanTier } from "@/data/plan/types";
 
@@ -11,7 +11,7 @@ export type PlanSyncResult =
       reason: "not_configured" | "no_user" | "db_error" | "stale";
     };
 
-/** 결제사 발생 시각이 현재 플랜보다 오래된 변경은 한 번의 조건부 UPDATE로 제외한다. */
+/** 발생 시각이 현재 플랜보다 오래된 변경은 한 번의 조건부 UPDATE로 제외한다. */
 export async function setUserPlan(
   userId: string | null | undefined,
   tier: PlanTier,

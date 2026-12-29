@@ -1,17 +1,24 @@
+import { ConfirmActions } from "./ConfirmActions";
 import { SavingsPanel } from "./SavingsPanel";
 import { CategoryPanel, PaymentSuggestions } from "./LedgerAutomation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button, Field, formatAmount } from "@/components/ui";
 import { useLedgerRules } from "@/data/LedgerProvider";
 import { annualTotals, dueDate, firstMonth, FREE_RULES, spendingByCategory, type LedgerRule } from "@/lib/ledger-rules";
-import { catsFor, txnAmountError } from "@/lib/txn-parse";
+import { catsFor, catsWith, txnAmountError } from "@/lib/txn-parse";
 import type { Txn, TxnType } from "@/types";
 import styles from "./LedgerTools.module.css";
 
 const panels = ["반복 거래", "분류별 예산", "자동 분류", "저축 목표", "연간 분석"] as const;
 type Panel = typeof panels[number];
 
-export function LedgerTools({ rows }: { rows: readonly Txn[] }) {
+interface LedgerToolsProps {
+  rows: readonly Txn[];
+  /** 보고 있는 달(YYYY-MM). 다른 달을 볼 때는 이번 달 예산 알림을 띄우지 않는다. */
+  viewMonth?: string;
+}
+
+export function LedgerTools({ rows, viewMonth }: LedgerToolsProps) {
   const { rules, today, pro, error, busy, run } = useLedgerRules();
   const [panel, setPanel] = useState<Panel>();
   const month = today.slice(0, 7);
@@ -29,7 +36,7 @@ export function LedgerTools({ rows }: { rows: readonly Txn[] }) {
           </button>
         ))}
       </div>
-      {over.length > 0 && <p role="status" className={styles.alert}>
+      {over.length > 0 && (viewMonth ?? month) === month && <p role="status" className={styles.alert}>
         이번 달 예산 초과 · {over.map((r) => r.category + " " + formatAmount(spent.get(r.category)! - r.amount)).join(" · ")}
       </p>}
       {error && <div role="alert" className={styles.alert}>{error} <Button size="sm" disabled={busy} onClick={() => void run()}>다시 확인</Button></div>}
@@ -52,15 +59,11 @@ function RulePanel({ budget, rules, spent, rows }: { rows: readonly Txn[]; budge
   const [amount, setAmount] = useState("");
   const [day, setDay] = useState(Number(today.slice(8)));
   const [editing, setEditing] = useState<string>();
-  const [confirm, setConfirm] = useState<string>();
+  const heading = useRef<HTMLElement>(null);
   const [invalid, setInvalid] = useState("");
   const categories = useMemo(() => {
-    const names = new Set(catsFor(type));
-    for (const row of rows) {
-      if (row.type === type && row.cat?.trim() && row.cat.length <= 80) names.add(row.cat);
-    }
-    names.add(category);
-    return Array.from(names);
+    const used = rows.filter((row) => row.type === type && (row.cat?.length ?? 0) <= 80).map((row) => row.cat);
+    return catsWith(type, [...used, category]);
   }, [rows, type, category]);
   const full = !pro && rules.length >= FREE_RULES;
   const start = firstMonth(today, day);
@@ -68,7 +71,7 @@ function RulePanel({ budget, rules, spent, rows }: { rows: readonly Txn[]; budge
   const clear = () => { setEditing(undefined); setAmount(""); setLabel(""); setInvalid(""); };
   return (
     <div className={styles.panel}>
-      <strong>{title} · {rules.length}{!pro && " / " + FREE_RULES}개</strong>
+      <strong ref={heading} tabIndex={-1}>{title} · {rules.length}{!pro && " / " + FREE_RULES}개</strong>
       <p className={styles.hint}>{budget ? "매달 같은 금액을 적용하고, 이번 달 지출이 넘으면 이곳에 알려드려요." :
         "대시보드에 접속할 때 지난 날짜까지 자동 기록해요. 해당 일이 없는 달은 말일로 맞춰요."}</p>
       {rules.map((r, i) => {
@@ -83,18 +86,14 @@ function RulePanel({ budget, rules, spent, rows }: { rows: readonly Txn[]; budge
                 <span>{formatAmount(used)} 사용 · {formatAmount(Math.abs(r.amount - used))} {used > r.amount ? "초과" : "남음"}</span>
               </> : <span>{r.category} · 매월 {r.billing_day}일 · 다음 {dueDate(r.next_month, r.billing_day)}</span>}
             </div>
-            {confirm === r.id ? <>
-              <span>기존 거래는 유지됩니다.</span>
-              <Button size="sm" disabled={busy} onClick={() => setConfirm(undefined)}>취소</Button>
-              <Button size="sm" variant="danger" disabled={busy} onClick={async () => {
-                if (await run({ id: r.id })) { setConfirm(undefined); clear(); }
-              }}>삭제 확정</Button>
-            </> : <>
-              <Button size="sm" disabled={busy || inactive} onClick={() => {
-                setEditing(r.id); setAmount(String(r.amount)); setInvalid(""); setConfirm(undefined);
+            <ConfirmActions name={r.label} label="삭제" variant="ghost" busy={busy} note="기존 거래는 그대로 남아요."
+              confirm={<Button size="sm" variant="danger" disabled={busy} aria-label={`${r.label} 삭제 확정`} onClick={async () => {
+                if (await run({ id: r.id })) { if (editing === r.id) clear(); heading.current?.focus(); }
+              }}>삭제 확정</Button>}>
+              <Button size="sm" disabled={busy || inactive} aria-label={`${r.label} 금액 수정`} onClick={() => {
+                setEditing(r.id); setAmount(String(r.amount)); setInvalid("");
               }}>금액 수정</Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirm(r.id)}>삭제</Button>
-            </>}
+            </ConfirmActions>
           </div>
         );
       })}
@@ -150,7 +149,7 @@ function Annual({ rows, today }: { rows: readonly Txn[]; today: string }) {
       </div>
       <p className={styles.hint}>수입 {formatAmount(report.income)} · 지출 {formatAmount(report.expense)}</p>
       <table className={styles.table} aria-label="월별 수입과 지출">
-        <thead><tr><th>월</th><th>수입</th><th>지출</th></tr></thead>
+        <thead><tr><th scope="col">월</th><th scope="col">수입</th><th scope="col">지출</th></tr></thead>
         <tbody>{shown.map((m, i) => <tr key={i}>
           <th scope="row">{i + 1}월</th><td>{formatAmount(m.income)}</td>
           <td>{formatAmount(m.expense)}<progress aria-label={i + 1 + "월 지출"} max={max} value={m.expense} /></td>

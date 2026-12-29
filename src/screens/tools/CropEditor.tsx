@@ -222,7 +222,10 @@ export function CropEditor({ file, onClear }: Props) {
         {/* CENTER — preview (interactive) */}
         <div className={styles.cropStage}>
           <div className={styles.stageToolbar}>
-            <span className={styles.stageMeta}>미리보기 (드래그로 이동 · 스크롤로 줌)</span>
+            <span className={styles.stageMeta}>
+              미리보기 (드래그로 이동 · <span className={styles.mouseOnly}>스크롤로 줌</span>
+              <span className={styles.touchOnly}>두 손가락으로 줌</span>)
+            </span>
             <div className={styles.stageZoom}>
               <button
                 onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))}
@@ -327,7 +330,7 @@ export function CropEditor({ file, onClear }: Props) {
           </button>
           <div className={styles.tipCard}>
             <b>팁</b>
-            <p>SNS용은 1080px 너비 + 품질 88~92가 가장 안정적이에요.</p>
+            <p>비율에서 인스타나 유튜브를 고르면 그 크기에 맞춰 저장해요.</p>
           </div>
         </aside>
       </div>

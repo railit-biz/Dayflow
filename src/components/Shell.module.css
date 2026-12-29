@@ -19,6 +19,29 @@
   flex: 1 0 auto;
 }
 
+/* 본문 바로가기 — 키보드로 포커스했을 때만 보인다 */
+.skipLink {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 100;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+}
+.skipLink:not(:focus) {
+  transform: translateY(-200%);
+}
+.skipLink:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* ============== SIDEBAR ============== */
 /* 브랜드와 하단은 고정, 가운데 내비만 스크롤 → 높이 700px 에서도 잘리지 않는다. */
 .sidebar {

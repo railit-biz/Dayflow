@@ -33,7 +33,6 @@ interface MonthBucket {
 interface TransactionFilter {
   type: TxnType | "all";
   cat: string;
-  pay: string;
   query: string;
 }
 
@@ -43,7 +42,6 @@ const EMPTY_TOTALS: TransactionTotals = { income: 0, expense: 0 };
 export function createTransactionIndex(all: readonly Txn[]) {
   const months = new Map<string, MonthBucket>();
   const categories = new Set<string>();
-  const payments = new Set<string>();
   const searchTextByTxn = new WeakMap<Txn, string>();
 
   for (const txn of all) {
@@ -57,7 +55,6 @@ export function createTransactionIndex(all: readonly Txn[]) {
     if (txn.type === "in") bucket.totals.income += Math.abs(txn.amount);
     else bucket.totals.expense += Math.abs(txn.amount);
     if (txn.cat) categories.add(txn.cat);
-    if (txn.pay) payments.add(txn.pay);
   }
 
   const monthRows = (month: string): readonly Txn[] => {
@@ -73,7 +70,7 @@ export function createTransactionIndex(all: readonly Txn[]) {
   const searchText = (txn: Txn): string => {
     const cached = searchTextByTxn.get(txn);
     if (cached !== undefined) return cached;
-    const text = [txn.label, txn.note, txn.memo, txn.cat, txn.pay, txn.counterparty]
+    const text = [txn.label, txn.note, txn.memo, txn.cat, txn.counterparty]
       .filter(Boolean).join(" ").toLowerCase();
     searchTextByTxn.set(txn, text);
     return text;
@@ -81,16 +78,14 @@ export function createTransactionIndex(all: readonly Txn[]) {
 
   return {
     categories: Array.from(categories).sort((a, b) => a.localeCompare(b, "ko")),
-    payments: Array.from(payments).sort((a, b) => a.localeCompare(b, "ko")),
     monthRows,
     totals: (month: string): TransactionTotals => months.get(month)?.totals ?? EMPTY_TOTALS,
-    filter(month: string, { type, cat, pay, query }: TransactionFilter): readonly Txn[] {
+    filter(month: string, { type, cat, query }: TransactionFilter): readonly Txn[] {
       const rows = monthRows(month);
-      if (type === "all" && cat === "all" && pay === "all" && !query) return rows;
+      if (type === "all" && cat === "all" && !query) return rows;
       return rows.filter((txn) => (
         (type === "all" || txn.type === type) &&
         (cat === "all" || txn.cat === cat) &&
-        (pay === "all" || txn.pay === pay) &&
         (!query || searchText(txn).includes(query))
       ));
     },

@@ -64,7 +64,8 @@ test("모바일에서 자세히 입력한 거래를 다시 열고 수정할 수 
   await details.getByRole("button", { name: "저장", exact: true }).tap();
   await expect(details).toBeHidden();
 
-  const row = ledger.getByRole("button", { name: new RegExp(name) });
+  // 행을 밀면 나오는 수정·삭제 버튼도 이름에 거래 내용이 들어 있어 뺀다.
+  const row = ledger.getByRole("button", { name: new RegExp(`${name}(?!.*(수정|삭제)$)`) });
   const edit = page.getByRole("dialog", { name: "거래 수정", exact: true });
   const amount = edit.getByLabel("금액", { exact: true });
   const note = edit.getByLabel("메모", { exact: true });

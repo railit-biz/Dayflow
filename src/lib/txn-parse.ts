@@ -8,6 +8,7 @@ import type { Txn, TxnDraft, TxnType } from "@/types";
 
 export const OUT_CATS = [
   "식비",
+  "외식",
   "카페",
   "주거",
   "교통",
@@ -24,6 +25,13 @@ export const IN_CATS = ["월급", "보너스", "부수입", "환급", "이체", 
 export const catsFor = (type: TxnType): readonly string[] =>
   type === "in" ? IN_CATS : OUT_CATS;
 
+/** 기본 목록 뒤에 이미 쓰고 있는 분류를 이어 붙인다. 목록에 없는 분류도 다시 고를 수 있게 한다. */
+export const catsWith = (type: TxnType, used: Iterable<string | undefined>): string[] => {
+  const names = new Set<string>(catsFor(type));
+  for (const name of used) if (name?.trim()) names.add(name);
+  return Array.from(names);
+};
+
 /** 해석할 단서가 없을 때의 분류 (PC 빠른 기록과 같다) */
 export const fallbackCat = (type: TxnType): string =>
   type === "in" ? "월급" : "기타";
@@ -31,6 +39,7 @@ export const fallbackCat = (type: TxnType): string =>
 // 분류 이름이 없어도 흔한 낱말로 분류를 짐작한다.
 const CAT_HINTS: Record<TxnType, Array<{ test: RegExp; cat: string }>> = {
   out: [
+    { test: /외식비|(?<![\p{L}\p{N}])외식(?![\p{L}\p{N}])/u, cat: "외식" },
     { test: /주유|유류비|휘발유|경유비|경유차|디젤|기름값|기름비|GS칼텍스|에쓰오일|S-OIL|오일뱅크|LPG충전소/i, cat: "유류비" },
     { test: /커피|카페|스타벅스|스벅|투썸|이디야|빽다방|아메리카노|라떼|starbucks|coffee|café/i, cat: "카페" },
     {
@@ -53,6 +62,15 @@ const CAT_HINTS: Record<TxnType, Array<{ test: RegExp; cat: string }>> = {
     { test: /용돈|알바|부업|이자|배당/, cat: "부수입" },
     { test: /송금|이체/, cat: "이체" },
   ],
+};
+
+// 상호에도 흔한 분류 이름은 자리를 가려서 읽는다. 나머지는 글자가 들어 있으면 그 분류로 본다.
+// "카페봄"과 "카페 봄"은 보존하고 "봄 카페"는 분류 지정으로 읽는다.
+// "야외식당"과 "해외식품"은 외식이 아니고, "외식비"는 식비가 아니다.
+const NAMED_CATS: Record<string, RegExp> = {
+  카페: /(?<=\s)카페\s*$/,
+  외식: /(?<!\S)외식비?(?!\S)/,
+  식비: /(?<!외)식비/,
 };
 
 /** DB numeric(14,2)에 저장할 수 있는 원 단위 금액. */
@@ -115,14 +133,13 @@ export function parseQuickTxn(
 
   // 분류 이름을 그대로 적었으면 그 분류, 아니면 낱말로 짐작한다.
   const cats = catsFor(type);
-  // 카페는 상호에도 흔하다. "카페봄"과 "카페 봄"은 보존하고 "봄 카페"는 분류 지정으로 읽는다.
   const named = cats.find((c) => {
     if (c === "이체") return false; // 자동이체 등 거래명은 유지한다.
-    return c === "카페" ? /\s카페\s*$/.test(rest) : rest.includes(c);
+    return NAMED_CATS[c]?.test(rest) ?? rest.includes(c);
   });
   let cat = named;
   if (named) {
-    const stripped = rest.replace(named === "카페" ? /카페\s*$/ : named, " ");
+    const stripped = rest.replace(NAMED_CATS[named] ?? named, " ");
     // "식비" 만 적었다면 이름으로 남겨 둔다.
     if (stripped.trim()) rest = stripped;
   } else {

@@ -128,7 +128,7 @@
 
 1. **상단 줄**: 날짜 + 데이터 기반 제목(예산 사용률에 따라 "이번 달은 예산 안쪽이에요" / "예산이 얼마 안 남았어요" / "이번 달 예산을 넘었어요", 거래가 없으면 "오늘도 차근차근 적어봐요"). 오른쪽에 빠른 기록 입력(Enter → 기존 빠른 기록 모달에 내용 전달), 검색 버튼(⌘K), 집중 타이머 버튼(누르면 기존 타이머 3종을 담은 팝오버).
 2. **1행**: `BudgetHero`(넓게) + `Upcoming`.
-   - `BudgetHero`: 남은 예산(= 이번 달 월급 실수령 − 지출, 기존 MoneyFlow 계산 유지), 월급일까지 D-day, 하루 사용 가능 금액, 사용률 막대 + "오늘" 표시(급여 주기 경과율), 분류별 지출 상위 5, 수입/지출/고정비(활성 구독 월 합계) 요약.
+   - `BudgetHero`: 남은 예산(= 이번 달 월급 실수령 − 지출, 기존 MoneyFlow 계산 유지), 월급일까지 D-day, 하루 사용 가능 금액, 사용률 막대 + "오늘" 표시(이번 달 경과율), 분류별 지출 상위 5, 수입/지출/고정비(활성 구독의 월 환산 합계) 요약.
    - `Upcoming`: 앞으로 14일의 일정(`useEvents`) + 구독 결제일(`useSubscriptions`) + 다음 월급일을 날짜별로 묶어 최대 6줄.
 3. **2행**: 왼쪽 열에 `DeskBoard` + `RecentTxns`(최근 5건, 실제 `<table>`, 행 클릭 시 수정 모달, "전체 거래" 링크), 오른쪽 열에 `Checklist`(압축형) + 설정에서 켠 경우 미니 달력.
 4. **`DeskBoard` "내 보드"**: 스티커 메모(최대 3장) · 오늘의 한 줄(daily-log) · 자주 쓰는 정보(pinned-info)를 카드 하나 안의 점 무늬 판에 붙여 둔다. 윗줄은 스티커 3장, 아랫줄은 종이 두 장. 따로 떨어진 카드 세 장으로 나누지 않는다(한 판에 모여 있는 밀도가 이 영역의 성격이다). 테이프 장식은 판에 붙은 것에만 쓴다.
@@ -146,7 +146,7 @@
 - 상단: 제목 "거래" + 월 이동(‹ 2026년 12월 ›) + 액션(CSV 내보내기, 영수증 첨부, ＋ 기록).
 - 합계 띠: 수입 / 지출 / 남은 돈 / 건수 (선택한 달 기준).
 - 탭 `내역 | 분석`.
-  - 내역: 필터 한 줄(유형 세그먼트, 분류 선택, 결제수단 선택, 검색) → `<table>`(날짜·내역·분류·결제수단·금액, 같은 날은 날짜 한 번만) → 페이징(25건) → 오른쪽 상세 패널(기존 기능 유지).
+  - 내역: 필터 한 줄(유형 세그먼트, 분류 선택, 검색) → `<table>`(날짜·내역·분류·금액, 같은 날은 날짜 한 번만) → 페이징(25건) → 오른쪽 상세 패널(기존 기능 유지).
   - 분석: 기존 가계부의 월별 추이 막대 + 분류별 지출.
 - `TxnModal` 의 "⚡ B+C" 배지 제거, 칩의 이모지 제거.
 
@@ -169,7 +169,7 @@
 
 - 탭: **홈 / 거래 / ＋ / 캘린더 / 메모**. 기존 "메뉴"는 상단 오른쪽 프로필 버튼으로 이동(구독·알림·프로필·테마·도구 그대로).
 - 홈: 남은 예산 카드 → 다가오는 일 → 최근 거래 → 스티커 한 줄 → (아래로) 오늘 할 일.
-- 빠른 기록 시트: 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 분류·날짜·결제수단 칩) → 자주 쓰는 기록 → 자세히 입력 / 저장.
+- 빠른 기록 시트: 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 분류·날짜 칩) → 자주 쓰는 기록 → 자세히 입력 / 저장.
 - 시트는 **열릴 때만 마운트**하거나 닫힌 동안 `inert` + `visibility: hidden`. `.dfm` 은 `overflow: clip`.
 - 메모 탭: 폴더 칩 + 고정 먼저 정렬된 목록 → 메모 열면 `MemoEditor` 재사용.
 
@@ -189,8 +189,8 @@
 ### 8.1 토큰과 글꼴
 
 ## 글꼴 결정
-- Pretendard 적용 성공 (npm pretendard@1.3.9). app/layout.tsx 에서 next/font/local 로 `../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2`(weight 45–920)를 `--font-sans` 로 넣습니다. Noto_Sans_KR 대체는 쓰지 않았습니다.
-- `--font-hand` 는 Gaegu, `--font-mono` 는 JetBrains Mono(preload:false). html 에 주입되는 변수명은 그대로입니다.
+- Pretendard 적용 성공 (npm pretendard@1.3.9). app/layout.tsx 가 패키지의 `pretendardvariable-dynamic-subset.css` 를 불러와 화면에 나온 글자의 조각만 받고, `--font-sans` 는 app/fonts.module.css 에서 정합니다. Noto_Sans_KR 대체는 쓰지 않았습니다.
+- `--font-hand` 는 Gaegu, `--font-mono` 는 JetBrains Mono(둘 다 preload:false). html 에 주입되는 변수명은 그대로입니다.
 - CSS 에서 쓰는 이름은 다음과 같습니다.
   - `--sans`: 본문. Pretendard 다음에 Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, system-ui 순으로 대체합니다.
   - `--hand`: 손글씨. 로고에만 씁니다(스티커 메모는 본문 글꼴).
@@ -253,13 +253,6 @@
 ## 모서리·간격 (§3.3)
 - 모서리: `--radius-sm` 8, `--radius-md` 12, `--radius-lg` 16, `--radius-pill` 999px. 기존 md 14 → 12, lg 22 → 16 으로 값이 바뀌었습니다.
 - 간격: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-5` 20, `--space-6` 24, `--space-7` 32. 카드 안쪽은 --space-6, 카드 사이는 --space-5 입니다.
-
-## Tailwind
-- colors 추가: paper, surface, sunken, ink-2, ink-3, on-ink, highlight, on-highlight, income, alert. 기존 키는 유지했습니다.
-- fontSize 추가: hero, 2xl, xl, lg, md, base, sm, xs (토큰 var + 행간·자간·굵기).
-- borderRadius 추가: sm, md, lg, pill. fontFamily 에 code 추가.
-- `font-mono` 는 기존대로 JetBrains Mono 입니다.
-- 간격은 Tailwind 기본값이 토큰과 같습니다: 1–6 = 4–24, 8 = 32.
 
 ## 바뀐 글로벌 클래스 동작 (이름은 유지)
 - `.card`: 그림자 없음, --radius-lg. `.card-pad` 는 24, `.grid` 간격은 20.
@@ -454,10 +447,10 @@ pnpm exec eslint <내 파일들> --ext .ts,.tsx --max-warnings 0
 
 - 메모 **보드 보기**(§5.4) — 미구현. 목록 보기만 있다.
 - **알림** — 푸시·이메일·일정 알림 모두 없다. 설정에는 "준비중" 으로만 보인다.
-- **이용약관·개인정보처리방침 페이지가 없다.** 가입 화면이 동의를 받고 있으므로 사용자 초대 전에 만들어 연결해야 한다. 문의 메일 주소(`help@dayflow.app`)도 실제 수신함인지 확인 필요.
+- **이용약관·개인정보처리방침은 초안이다.** `/terms`·`/privacy` 의 운영자 정보와 시행일을 `src/lib/legal.ts` 에 채우고 내용을 확인한 뒤 배포한다.
 - Supabase 대시보드 설정(Site URL · Redirect URLs · SMTP · 메일 템플릿)과 마이그레이션 0013 적용 — README "운영 전 Supabase 설정".
-- Pro 로 잠긴 기능이 아직 없다. 결제를 열기 전에 무엇을 Pro 로 둘지 정해야 한다(`docs/monetization-plan.md`).
+- ~~Pro 로 잠긴 기능이 아직 없다.~~ 이후 스티커·반복 거래·자동 분류·저축 목표 한도와 Pro 전용 표시가 생겼다. 현재 목록은 `docs/wiki/architecture.md` "플랜으로 막힌 기능".
 - 연봉 계산기 요율은 2025년 기준이다. 2026년 공식 요율로 갱신 필요.
-- 인증 화면에 이모지 아이콘이 남아 있다. `landing.css` 의 일부 클래스(`.section`, `.footer`, `.hero` …)가 아직 전역이다.
+- `landing.css` 의 일부 클래스(`.section`, `.footer`, `.hero` …)가 아직 전역이다.
 - `db.types.ts` 재생성(0009·0011·0012 반영).
 - 실제 로그인 상태 점검: `docs/supabase-e2e-checklist.md`.

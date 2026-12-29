@@ -27,7 +27,7 @@
 
 .table {
   width: 100%;
-  min-width: 560px;
+  min-width: 480px;
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--text-base);
@@ -58,16 +58,13 @@
   width: 14%;
 }
 .colLabel {
-  width: 36%;
+  width: 48%;
 }
 .colCat {
-  width: 14%;
-}
-.colPay {
   width: 16%;
 }
 .colAmount {
-  width: 16%;
+  width: 18%;
 }
 .colEdit {
   width: 44px;

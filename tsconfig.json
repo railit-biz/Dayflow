@@ -46,7 +46,6 @@
     "node_modules",
     "dist",
     ".next",
-    "WLD (4)",
     "archive",
     "supabase/functions"
   ]

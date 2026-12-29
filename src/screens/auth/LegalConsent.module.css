@@ -1,0 +1,16 @@
+.link {
+  color: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  word-break: keep-all;
+}
+.center {
+  text-align: center;
+}

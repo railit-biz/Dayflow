@@ -1,7 +1,6 @@
-"use client";
+import type { Metadata } from "next";
+import { DASHBOARD_TITLES } from "@/lib/page-title";
 
-import { SalaryCalcPage } from "@/screens/salary/SalaryCalcPage";
+export const metadata: Metadata = { title: DASHBOARD_TITLES.salary };
 
-export default function Page() {
-  return <SalaryCalcPage />;
-}
+export { default } from "./SalaryClient";

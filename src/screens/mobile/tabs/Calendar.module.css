@@ -179,10 +179,12 @@
   outline: none;
 }
 .title {
+  overflow-wrap: anywhere;
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
 }
 .card small {
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   color: var(--ink-3);
 }

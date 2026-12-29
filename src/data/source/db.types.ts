@@ -483,6 +483,114 @@ export type Database = {
           },
         ];
       };
+      billing_subscriptions: {
+        Row: {
+          user_id: string;
+          customer_key: string;
+          billing: string | null;
+          status: string;
+          billing_key: string | null;
+          card_label: string | null;
+          trial_used: boolean;
+          current_period_end: string | null;
+          next_charge_at: string | null;
+          failed_count: number;
+          pending_order_id: string | null;
+          plan_off_at: string | null;
+          cancel_requested_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          customer_key: string;
+          billing?: string | null;
+          status?: string;
+          billing_key?: string | null;
+          card_label?: string | null;
+          trial_used?: boolean;
+          current_period_end?: string | null;
+          next_charge_at?: string | null;
+          failed_count?: number;
+          pending_order_id?: string | null;
+          plan_off_at?: string | null;
+          cancel_requested_at?: string | null;
+        };
+        Update: {
+          billing?: string | null;
+          status?: string;
+          billing_key?: string | null;
+          card_label?: string | null;
+          trial_used?: boolean;
+          current_period_end?: string | null;
+          next_charge_at?: string | null;
+          failed_count?: number;
+          pending_order_id?: string | null;
+          plan_off_at?: string | null;
+          cancel_requested_at?: string | null;
+        };
+        Relationships: [];
+      };
+      billing_payments: {
+        Row: {
+          order_id: string;
+          user_id: string | null;
+          billing: string;
+          amount: number;
+          status: string;
+          payment_key: string | null;
+          failure_code: string | null;
+          failure_message: string | null;
+          approved_at: string | null;
+          period_end: string | null;
+          refunded_amount: number;
+          refunded_at: string | null;
+          refund_applied_at: string | null;
+          receipt_url: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          order_id: string;
+          user_id?: string | null;
+          billing: string;
+          amount: number;
+          status?: string;
+        };
+        Update: {
+          status?: string;
+          payment_key?: string | null;
+          failure_code?: string | null;
+          failure_message?: string | null;
+          approved_at?: string | null;
+          period_end?: string | null;
+          refund_applied_at?: string | null;
+          receipt_url?: string | null;
+        };
+        Relationships: [];
+      };
+      billing_refunds: {
+        Row: {
+          transaction_key: string;
+          order_id: string;
+          amount: number;
+          reason: string | null;
+          canceled_at: string;
+          created_at: string;
+        };
+        // 합계와 어긋나지 않게 billing_record_refunds() 로만 쓴다.
+        Insert: Record<never, never>;
+        Update: Record<never, never>;
+        Relationships: [
+          {
+            foreignKeyName: "billing_refunds_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "billing_payments";
+            referencedColumns: ["order_id"];
+          },
+        ];
+      };
       webhook_events: {
         Row: {
           event_id: string;
@@ -506,7 +614,13 @@ export type Database = {
       };
     };
     Views: { [_ in never]: never };
-    Functions: { post_due_ledger_rules: { Args: Record<never, never>; Returns: Json } };
+    Functions: {
+      post_due_ledger_rules: { Args: Record<never, never>; Returns: Json };
+      billing_record_refunds: {
+        Args: { p_order_id: string; p_refunds: Json };
+        Returns: { refunded_amount: number; refunded_at: string | null; added: number }[];
+      };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };

@@ -4,11 +4,11 @@
 //
 // PC·모바일 화면 선택(matchMedia)과 다크 모드(localStorage 환경설정)는 서버가 알 수 없어,
 // 서버 HTML 과 첫 클라이언트 렌더가 어긋나 하이드레이션 오류가 났다. 그래서 인증 화면은
-// 하이드레이션이 끝난 뒤(hydrated)에만 그린다. 로그인 폼은 JS 없이는 어차피 동작하지 않는다.
+// 하이드레이션이 끝난 뒤(hydrated)에만 그린다. 그전에는 app/(auth)/AuthSkeleton 을 보여 준다.
 
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useIsMobileScreen } from "@/lib/useMediaQuery";
 import { usePreferences } from "@/data/preferences";
 import { authNextFromSearch, authPathWithNext } from "@/lib/auth/flow";
 import type { AuthLang } from "@/screens/auth/authText";
@@ -37,7 +37,7 @@ export function useAuthScreen() {
     () => true,
     () => false,
   );
-  const isMobile = useMediaQuery("(max-width: 768px)");
+  const isMobile = useIsMobileScreen();
   const [tweaks] = usePreferences();
   const dark = !!tweaks.dark;
   useLayoutEffect(() => {

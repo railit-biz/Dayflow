@@ -14,10 +14,14 @@ import { Button, IconButton } from "@/components/ui";
 import { memoFolderLabel, MEMO_REAL_FOLDERS, useMemos, memoUpdatedLabel } from "@/data/memos";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import { getDataSource } from "@/data/source";
+import { saveFailure } from "@/data/source/save-error";
 import { createMemoEdits } from "./memoEdits";
+import { IMAGE_URL_ONLY, memoImageUrl } from "./memoImage";
 import styles from "./MemoEditor.module.css";
 
 import type { MemoEditorProps } from "./MemoEditor";
+
+const COMPACT_CARET = { top: 68, right: 0, bottom: 16, left: 0 };
 
 export default function RichTextEditor({
   memo,
@@ -26,6 +30,7 @@ export default function RichTextEditor({
   onSaved,
   flushBeforeLeave,
   onPendingChange,
+  compact = false,
   className,
 }: MemoEditorProps) {
   const { all, upsert, remove } = useMemos();
@@ -50,7 +55,7 @@ export default function RichTextEditor({
       if (mounted.current) onSavedRef.current?.(saved);
     });
   });
-  const { patch, dirty, status: saveStatus } = useSyncExternalStore(
+  const { patch, dirty, status: saveStatus, reason: saveReason } = useSyncExternalStore(
     edits.subscribe, edits.getSnapshot, edits.getSnapshot,
   );
   const active = { ...stored, ...patch };
@@ -114,6 +119,8 @@ export default function RichTextEditor({
     ],
     content: active.body,
     editorProps: {
+      // 위에 붙어 있는 서식 줄(60px)에 커서가 가리지 않게 한다.
+      ...(compact && { scrollThreshold: COMPACT_CARET, scrollMargin: COMPACT_CARET }),
       attributes: {
         class: styles.body,
         spellcheck: "false",
@@ -179,10 +186,17 @@ export default function RichTextEditor({
   const isActive = (name: string, attrs?: Record<string, unknown>) =>
     editor ? editor.isActive(name, attrs) : false;
 
+  const [imageError, setImageError] = useState("");
   const cmdImage = () => {
     if (!editor) return;
-    const src = window.prompt("이미지 URL을 입력하세요");
-    if (!src) return;
+    setImageError("");
+    const input = window.prompt("이미지 URL을 입력하세요");
+    if (!input?.trim()) return;
+    const src = memoImageUrl(input);
+    if (!src) {
+      setImageError(IMAGE_URL_ONLY);
+      return;
+    }
     editor.chain().focus().setImage({ src }).run();
   };
   const cmdLink = () => {
@@ -302,9 +316,59 @@ export default function RichTextEditor({
     }
   };
 
+  // 삭제하는 동안 편집기가 inert 라 포커스를 잃는다. 지우지 못했으면 누른 버튼으로 돌려준다.
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const deleteStarted = useRef(false);
+  useEffect(() => {
+    if (deletePending) {
+      deleteStarted.current = true;
+    } else if (deleteStarted.current) {
+      deleteStarted.current = false;
+      if (!deletedRef.current && document.activeElement === document.body) deleteButton.current?.focus();
+    }
+  }, [deletePending]);
+
   // ── 정보 팝오버 ──
   const [infoOpen, setInfoOpen] = useState(false);
+  const infoButton = useRef<HTMLButtonElement>(null);
+  const infoPanel = useRef<HTMLDivElement>(null);
+  const closeInfo = () => {
+    setInfoOpen(false);
+    infoButton.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!infoOpen) return;
+    infoPanel.current?.focus({ preventScroll: true });
+    // 모바일 편집 화면(useDialog)이 document 에서 Esc 를 받아 메모를 닫으므로 캡처 단계에서 먼저 처리한다.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+      // 위에 다른 모달이 열려 있으면 그 모달이 먼저 닫힌다.
+      const modal = event.target instanceof Element ? event.target.closest('[aria-modal="true"]') : null;
+      if (modal && !modal.contains(infoPanel.current)) return;
+      event.preventDefault();
+      setInfoOpen(false);
+      infoButton.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, [infoOpen]);
   const infoId = useId();
+
+  // 한 줄로 미는 서식 줄(compact)에 가려진 버튼이 더 있는지.
+  const toolsRow = useRef<HTMLDivElement>(null);
+  const [moreTools, setMoreTools] = useState(false);
+  useEffect(() => {
+    const row = toolsRow.current;
+    if (!compact || !row) return;
+    const update = () => setMoreTools(row.scrollWidth - row.clientWidth - row.scrollLeft > 1);
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    row.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      row.removeEventListener("scroll", update);
+    };
+  }, [compact]);
   const folderSelectId = useId();
 
   // 통계는 editor 의 보이는 글자 기준 (마크업 제외).
@@ -323,7 +387,7 @@ export default function RichTextEditor({
       ];
 
   return (
-    <div inert={deletePending} className={`${styles.editor}${className ? ` ${className}` : ""}`}>
+    <div inert={deletePending} className={`${styles.editor}${compact ? ` ${styles.compact}` : ""}${className ? ` ${className}` : ""}`}>
       <div className={styles.head}>
         <div className={styles.meta}>
           <label htmlFor={folderSelectId} className={styles.srOnly}>
@@ -372,6 +436,7 @@ export default function RichTextEditor({
             <Icon name={active.starred ? "starFilled" : "star"} size={16} />
           </IconButton>
           <IconButton
+            ref={infoButton}
             size="sm"
             variant="ghost"
             aria-label="메모 정보"
@@ -392,6 +457,7 @@ export default function RichTextEditor({
             <Icon name={copied ? "check" : "link"} size={16} />
           </IconButton>
           <IconButton
+            ref={deleteButton}
             size="sm"
             variant="ghost"
             className={styles.danger}
@@ -424,9 +490,9 @@ export default function RichTextEditor({
               type="button"
               className={styles.infoScrim}
               aria-label="메모 정보 닫기"
-              onClick={() => setInfoOpen(false)}
+              onClick={closeInfo}
             />
-            <div id={infoId} className={styles.info} role="dialog" aria-label="메모 정보">
+            <div ref={infoPanel} id={infoId} tabIndex={-1} className={styles.info} role="dialog" aria-label="메모 정보">
               <p className={styles.infoTitle}>이 메모 정보</p>
               <dl className={styles.infoList}>
                 <dt>마지막 편집</dt>
@@ -451,38 +517,48 @@ export default function RichTextEditor({
         )}
       </div>
 
-      <div className={styles.toolbar} role="toolbar" aria-label="서식">
-        {tools.map((t) =>
-          t.sep ? (
-            <span key={t.key} className={styles.tbSep} aria-hidden="true" />
-          ) : (
-            <button
-              key={t.key}
-              type="button"
-              className={styles.tool}
-              title={t.label}
-              aria-label={t.label}
-              aria-pressed={t.key === "img" ? undefined : t.on}
-              onClick={t.run}
-            >
-              <Icon name={t.icon} size={16} />
-            </button>
-          ),
-        )}
-        <span className={styles.saveStatus} role="status">
-          {saveStatus === "error" ? "저장 실패" : pending
-            ? "저장 중…" : saveStatus === "saved" ? "저장했어요" : "자동 저장"}
-        </span>
-      </div>
-      {saveStatus === "error" && (
-        <div className={styles.saveError}>
-          <span role="alert">{SAVE_FAILED}</span>
-          <Button size="sm" variant="secondary" onClick={() => void flushEdits()}>
-            다시 저장
-          </Button>
+      <div className={styles.bar}>
+        <div className={styles.toolbar}>
+          <div ref={toolsRow} className={styles.tools} role="toolbar" aria-label="서식">
+            {tools.map((t) =>
+              t.sep ? (
+                <span key={t.key} className={styles.tbSep} aria-hidden="true" />
+              ) : (
+                <button
+                  key={t.key}
+                  type="button"
+                  className={styles.tool}
+                  title={t.label}
+                  aria-label={t.label}
+                  aria-pressed={t.key === "img" ? undefined : t.on}
+                  onClick={t.run}
+                >
+                  <Icon name={t.icon} size={16} />
+                </button>
+              ),
+            )}
+          </div>
+          {compact && (
+            <span className={styles.moreTools} data-more={moreTools || undefined} aria-hidden="true">
+              <Icon name="chevronRight" size={16} />
+            </span>
+          )}
+          <span className={styles.saveStatus} role="status">
+            {saveStatus === "error" ? "저장 실패" : pending
+              ? "저장 중…" : saveStatus === "saved" ? "저장했어요" : "자동 저장"}
+          </span>
         </div>
-      )}
-      {deleteError && <p className={styles.saveError} role="alert">{deleteError}</p>}
+        {saveStatus === "error" && (
+          <div className={styles.saveError}>
+            <span role="alert">{saveFailure(saveReason, SAVE_FAILED)}</span>
+            <Button size="sm" variant="secondary" onClick={() => void flushEdits()}>
+              다시 저장
+            </Button>
+          </div>
+        )}
+        {imageError && <p className={styles.saveError} role="alert">{imageError}</p>}
+        {deleteError && <p className={styles.saveError} role="alert">{deleteError}</p>}
+      </div>
 
       <div className={styles.paper}>
         <input

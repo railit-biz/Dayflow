@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { Button, Card } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
+import { saveFailure } from "@/data/source/save-error";
 import { SAVE_FAILED } from "@/hooks/useFormAction";
 import styles from "./StickyNotes.module.css";
 
@@ -10,10 +11,10 @@ export interface PaperProps {
   onBoard?: boolean;
 }
 
-export function SaveError({ onRetry }: { onRetry: () => void }) {
+export function SaveError({ reason, onRetry }: { reason?: unknown; onRetry: () => void }) {
   return (
     <div className={styles.saveError}>
-      <span role="alert">{SAVE_FAILED}</span>
+      <span role="alert">{saveFailure(reason, SAVE_FAILED)}</span>
       <Button size="sm" onClick={onRetry}>다시 저장</Button>
     </div>
   );

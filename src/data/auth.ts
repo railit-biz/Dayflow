@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { authErrorMessage, type AuthErrorLike } from "@/lib/auth/errors";
-import { authCallbackUrl, authNextFromSearch } from "@/lib/auth/flow";
+import { authCallbackUrl, authNextFromSearch, MIN_PASSWORD_LENGTH } from "@/lib/auth/flow";
 import { createMockAuthSession, MOCK_AUTH_KEY } from "@/lib/auth/mock-session";
 import { sendPasswordRecoveryEmail } from "@/lib/auth/recovery-actions";
 
@@ -79,6 +79,13 @@ function fail(error: AuthErrorLike): AuthResult {
     console.warn("[auth]", error.code ?? "", error.message ?? "");
   }
   return { ok: false, message: authErrorMessage(error), code: error.code };
+}
+
+/** 새로 정하는 비밀번호만 검사한다. 로그인·재인증은 예전의 짧은 비밀번호도 받아야 한다. */
+function tooShortPassword(password: string): AuthResult | null {
+  return password.length < MIN_PASSWORD_LENGTH
+    ? { ok: false, message: `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 해요.` }
+    : null;
 }
 
 /** 이메일 링크가 돌아올 콜백 URL (브라우저 origin 기준). */
@@ -155,6 +162,8 @@ export function useAuth(onSessionUser?: (userId: string | null) => void): AuthVi
       password: string,
       displayName?: string,
     ): Promise<AuthResult> => {
+      const tooShort = tooShortPassword(password);
+      if (tooShort) return tooShort;
       const dn = displayName?.trim() || undefined;
       if (supabase) {
         const { data, error } = await supabase.auth.signUp({
@@ -223,8 +232,8 @@ export function useAuth(onSessionUser?: (userId: string | null) => void): AuthVi
   const updatePassword = useCallback(
     async (newPassword: string): Promise<AuthResult> => {
       // 앞뒤 공백도 비밀번호의 일부 — 가입·로그인과 같게 자르지 않는다.
-      if (newPassword.length < 6)
-        return { ok: false, message: "비밀번호는 6자 이상이어야 해요." };
+      const tooShort = tooShortPassword(newPassword);
+      if (tooShort) return tooShort;
       if (supabase) {
         const { error } = await supabase.auth.updateUser({
           password: newPassword,

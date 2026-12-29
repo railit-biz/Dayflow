@@ -6,7 +6,7 @@ import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 export const metadata: Metadata = {
   title: "이미지 → PDF 변환기",
   description:
-    "여러 장의 JPG·PNG 이미지를 한 번에 PDF 로 합치세요. 가입 없이 무료, 브라우저에서 바로 처리해 안전합니다. 순서 편집과 품질 조절도 지원해요.",
+    "여러 장의 JPG·PNG 이미지를 PDF 파일 하나로 합쳐요. 페이지 순서와 용지 크기를 고를 수 있어요. 가입 없이 무료로 쓰고, 이미지는 서버로 보내지 않고 브라우저에서 바로 처리해요.",
   keywords: [
     "이미지 PDF",
     "JPG PDF",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "이미지 → PDF 변환기 · Dayflow",
     description:
-      "여러 이미지를 PDF 한 장으로. 브라우저에서 바로 처리, 가입·결제 없이 무료.",
+      "여러 이미지를 PDF 파일 하나로. 브라우저에서 바로 처리, 가입·결제 없이 무료.",
     url: "/tools/pdf",
     type: "website",
   },

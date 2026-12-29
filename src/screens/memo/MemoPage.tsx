@@ -18,6 +18,7 @@ import {
 } from "@/data/memos";
 import { getDataSource } from "@/data/source";
 import type { MemoDoc } from "@/types";
+import { saveFailure } from "@/data/source/save-error";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import { MemoEditor } from "./MemoEditor";
 import { MemoListPane } from "./MemoListPane";
@@ -59,6 +60,7 @@ function MemoPage() {
   const actionPending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [deletedRow, setDeletedRow] = useState<{ index: number } | null>(null);
 
   const run = async (work: () => Promise<unknown>, failure: string) => {
     if (actionPending.current) return;
@@ -67,8 +69,8 @@ function MemoPage() {
     setError("");
     try {
       if (await (flushEditor.current?.() ?? true)) await work();
-    } catch {
-      setError(failure);
+    } catch (reason) {
+      setError(saveFailure(reason, failure));
     } finally {
       actionPending.current = false;
       setBusy(false);
@@ -143,7 +145,9 @@ function MemoPage() {
     selectMemo(String(saved.id));
   }, SAVE_FAILED);
 
+  // 삭제를 누른 시점의 filtered 를 쓰므로 지운 메모가 있던 줄을 알 수 있다.
   function onDeleted(id: MemoDoc["id"]) {
+    setDeletedRow({ index: Math.max(0, filtered.findIndex((m) => m.id === id)) });
     if (activeId === String(id)) selectMemo(null);
   }
 
@@ -234,6 +238,7 @@ function MemoPage() {
           sort={sort}
           setSort={setSort}
           busy={busy}
+          deletedRow={deletedRow}
           onSelect={selectFromList}
           onToggleStar={toggleStar}
           onDelete={removeMemo}

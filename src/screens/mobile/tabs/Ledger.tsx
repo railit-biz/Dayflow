@@ -16,6 +16,7 @@ import { Amount, Badge, Button, Card, Chip } from "@/components/ui";
 import { MobileListState } from "@/screens/mobile/shared/MobileScreenState";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showToast } from "@/screens/mobile/shared/Toast";
+import { txnName } from "@/screens/mobile/shared/txnName";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
 import { monthLabel } from "@/screens/txns/summary";
 import { TransactionImport } from "@/screens/txns/LazyTransactionImport";
@@ -346,6 +347,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
               {d.items.map((t) => (
                 <SwipeRow
                   key={t.id}
+                  name={txnName(t)}
                   actions={[
                     {
                       label: "수정",
@@ -357,6 +359,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
                       label: "삭제",
                       color: "delete",
                       icon: "trash",
+                      confirm: `이 거래를 삭제할까요?\n${txnName(t)}`,
                       onClick: () => deleteTxn(t),
                     },
                   ]}
@@ -377,7 +380,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
                         </small>
                       )}
                       <small>
-                        {[t.time, t.cat, t.pay].filter(Boolean).join(" · ")}
+                        {[t.time, t.cat].filter(Boolean).join(" · ")}
                       </small>
                     </span>
                     <Amount

@@ -6,7 +6,7 @@
   gap: var(--space-5);
 }
 
-/* 1·2행: 넓은 열(2) + 오른쪽 열(1). 좁아지면 한 줄씩 쌓는다. */
+/* 1·2행: 넓은 열(2) + 오른쪽 열(1). 좁은 창에서는 HomeWidgets 가 .side 한 칸으로 쌓는다. */
 .row {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
@@ -24,11 +24,11 @@
   gap: var(--space-5);
 }
 
-@media (max-width: 1100px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* 위젯을 옮겨 붙이는 자리. 카드가 바깥 줄·칸의 항목으로 바로 놓이게 한다. */
+.host {
+  display: contents;
 }
+
 .controls { text-align: right; }
 .editor { text-align: left; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); font-size: var(--text-sm); }
 .editor p { margin: var(--space-2) 0; color: var(--ink-2); }

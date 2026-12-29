@@ -5,6 +5,7 @@ import { BrandMark } from "@/screens/auth/BrandMark";
 import { AuthField } from "@/screens/auth/AuthField";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/screens/auth/GoogleIcon";
+import { GoogleConsent } from "@/screens/auth/LegalConsent";
 import type { AuthScreenProps } from "@/screens/auth/authRoute";
 import {
   useCallbackError,
@@ -39,11 +40,11 @@ export const LoginScreen = ({
   };
 
   return (
-    <div
+    <main
       style={{
         minHeight: "100dvh",
         background: "var(--paper)",
-        padding: "48px 24px 32px",
+        padding: "48px max(24px, env(safe-area-inset-right)) 32px max(24px, env(safe-area-inset-left))",
         display: "flex",
         flexDirection: "column",
         gap: 28,
@@ -218,6 +219,7 @@ export const LoginScreen = ({
         >
           <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
         </Button>
+        <GoogleConsent />
       </div>
 
       <div style={{ marginTop: "auto", textAlign: "center", paddingTop: 24 }}>
@@ -240,6 +242,6 @@ export const LoginScreen = ({
           </button>
         </span>
       </div>
-    </div>
+    </main>
   );
 };

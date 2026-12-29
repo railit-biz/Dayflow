@@ -2,6 +2,10 @@
   padding: var(--space-6) var(--space-7) calc(var(--space-7) + var(--space-2));
   min-width: 0;
 }
+/* 본문 바로가기로 잠깐 포커스를 받을 때만 쓴다. 조작하는 요소가 아니라 테두리는 그리지 않는다. */
+.main:focus {
+  outline: none;
+}
 @media (max-width: 900px) {
   .main {
     padding: var(--space-4) var(--space-4) var(--space-6);

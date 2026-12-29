@@ -8,8 +8,7 @@ export interface UserPlan {
   /**
    * 현재 플랜을 만든 **이벤트의 발생 시각**(ISO). 미변경/비로그인이면 null.
    *
-   * 결제 webhook 의 순서 뒤바뀐 전달을 막는 워터마크로도 쓰인다(plan-sync).
-   * 결제사가 시각을 안 주는 이벤트에 한해 처리 시각(now)이 들어간다.
+   * 늦게 반영된 옛 변경이 새 플랜을 덮지 않게 하는 워터마크로도 쓰인다(plan-sync).
    * ⚠️ DB 컬럼 코멘트(마이그레이션 0011)는 "처리 시각" 이라 적혀 있어 낡았다 —
    *    다음 마이그레이션에서 갱신할 것.
    */
@@ -47,6 +46,12 @@ export function getPlanAccess({
   if (fetching) return "checking";
   if (error) return "error";
   return tier ?? "checking";
+}
+
+/** 화면에 쓸 결제 정보. 무료 계정은 조회에 실패하면 이전 값으로 체험이나 결제 조건을 안내하지 않는다. */
+export function confirmedBilling<T>(access: PlanAccess, query: { data: T | undefined; isError: boolean }): T | null {
+  const known = access === "pro" || (access === "free" && !query.isError);
+  return known ? query.data ?? null : null;
 }
 
 /** profiles 행(부분)을 UserPlan 으로 변환. 알 수 없는 값은 free 로 폴백. */

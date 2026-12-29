@@ -4,11 +4,11 @@ import { queryKeys } from "@/server/keys";
 
 const RETRY_MS = [2000, 5000, 10000, 20000, 30000];
 
-/** 웹훅이 도착하기까지 플랜 조회 화면이 열려 있지 않아도 다시 확인한다. */
+/** 카드 등록 뒤 Pro 반영이 늦어질 수 있어, 플랜 조회 화면이 열려 있지 않아도 다시 확인한다. */
 export function refreshPlanAfterCheckout(
   client: QueryClient,
   fetchPlan: () => Promise<UserPlan>,
-  onSettled: () => void,
+  onSettled: (confirmed: boolean) => void,
 ) {
   let active = true;
 
@@ -33,7 +33,7 @@ export function refreshPlanAfterCheckout(
     }
     if (active && (confirmed || lastCheck)) {
       stop();
-      onSettled();
+      onSettled(confirmed);
     }
   };
 

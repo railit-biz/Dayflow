@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { saveFailure } from "@/data/source/save-error";
 
 export const SAVE_FAILED = "저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.";
 export const DELETE_FAILED = "삭제하지 못했어요. 잠시 후 다시 시도해 주세요.";
@@ -21,10 +22,10 @@ export function useFormAction(onClose: () => void) {
     setError("");
     try {
       await work();
-    } catch {
+    } catch (reason) {
       pending.current = false;
       if (mounted.current) {
-        setError(failure);
+        setError(saveFailure(reason, failure));
         setBusy(false);
       }
       return;

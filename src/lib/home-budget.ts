@@ -6,6 +6,7 @@ import {
   inferPayday,
   type CategoryShare,
 } from "@/data/transactions";
+import { monthlyTotal } from "@/data/subscriptions";
 import type { Subscription, Txn } from "@/types";
 // docs/redesign-2026-12.md §5.2 — 홈 1행의 남은 예산 카드.
 // 예산 = 이번 달 급여 실수령(payday 입금 합). 남은 예산 = 예산 − 이번 달 지출.
@@ -34,8 +35,6 @@ export interface HomeBudget {
   paydayKnown: boolean;
   nextPayday: Date;
   daysToPayday: number;
-  /** 급여 주기(또는 이번 달) 경과율 0–100 */
-  elapsedPct: number;
   /** 다음 급여일까지 하루에 쓸 수 있는 금액 (넘었으면 0) */
   perDay: number;
   reserved: number;
@@ -59,16 +58,6 @@ export function dateInMonth(year: number, month: number, day: number): Date {
 
 export function daysBetween(from: Date, to: Date): number {
   return Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / DAY_MS);
-}
-
-/** 활성 구독의 월 환산 합 (연 결제는 12로 나눈다) */
-export function monthlyFixedCost(subs: readonly Subscription[]): number {
-  let total = 0;
-  for (const s of subs) {
-    if (s.status !== "active") continue;
-    total += s.cycle === "년" ? Math.round(s.price / 12) : s.price;
-  }
-  return total;
 }
 
 // 남은 예산에 이미 반영한 거래 한 건은 같은 결제 한 건과만 짝짓는다.
@@ -135,7 +124,6 @@ export function computeHomeBudget(
   const payDay =
     paydaySetting ?? (lastPay ? Number(lastPay.date.slice(8, 10)) || 1 : null);
   let nextPayday: Date;
-  let prevPayday: Date;
   if (payDay != null) {
     const thisPay = dateInMonth(y, m, payDay);
     const paidToday = lastPay != null && lastPay.date >= toYmd(thisPay);
@@ -144,21 +132,10 @@ export function computeHomeBudget(
       today < thisPay || (today.getTime() === thisPay.getTime() && !paidToday)
         ? thisPay
         : dateInMonth(y, m + 1, payDay);
-    prevPayday = dateInMonth(
-      nextPayday.getFullYear(),
-      nextPayday.getMonth() - 1,
-      payDay,
-    );
   } else {
     nextPayday = new Date(y, m + 1, 0);
-    prevPayday = new Date(y, m, 0);
   }
   const daysToPayday = Math.max(0, daysBetween(today, nextPayday));
-  const span = Math.max(1, daysBetween(prevPayday, nextPayday));
-  const elapsedPct = Math.min(
-    100,
-    Math.max(0, Math.round((daysBetween(prevPayday, today) / span) * 100)),
-  );
   // 급여일 전날까지, 급여일을 모르면 말일까지. 오늘이 급여일이면 오늘 하루만 계산한다.
   const days = Math.max(1, daysToPayday + Number(payDay == null));
   const reserved = pendingBills(subs, txns, today, new Date(y, m, today.getDate() + days));
@@ -185,12 +162,11 @@ export function computeHomeBudget(
     paydayKnown: payDay != null,
     nextPayday,
     daysToPayday,
-    elapsedPct,
     perDay,
     reserved,
     lastPayAmount: lastPay?.amount ?? 0,
     categories: categoryShare(txns, "expense", today).slice(0, TOP_CATEGORIES),
-    fixedCost: monthlyFixedCost(subs),
+    fixedCost: monthlyTotal(subs),
     tone,
   };
 }

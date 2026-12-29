@@ -6,6 +6,8 @@
 // 영어 원문은 사용자에게 보여 주지 않는다. 모르는 오류는 일반 안내로 바꾸고
 // 원문은 호출부가 console 로 남긴다.
 
+import { MIN_PASSWORD_LENGTH } from "./flow";
+
 export interface AuthErrorLike {
   message?: string;
   code?: string;
@@ -45,7 +47,7 @@ function byMessage(raw: string): string | null {
   if (m.includes("already registered")) return BY_CODE.user_already_exists;
   if (m.includes("should be different")) return BY_CODE.same_password;
   if (m.includes("password should") || m.includes("password is known"))
-    return "비밀번호가 너무 짧거나 쉬워요. 8자 이상으로 정해 주세요.";
+    return `비밀번호가 너무 짧거나 쉬워요. ${MIN_PASSWORD_LENGTH}자 이상으로 정해 주세요.`;
   if (m.includes("rate limit")) return BY_CODE.over_request_rate_limit;
   if (m.includes("auth session missing")) return "로그인 정보가 없어요. 링크를 다시 열거나 다시 로그인해 주세요.";
   if (m.includes("fetch") || m.includes("network"))

@@ -7,14 +7,16 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   AppFrame,
   LoadingScreen,
+  MAIN_ID,
   PageSkeleton,
   Sidebar,
 } from "@/components/Shell";
 import { DemoBanner } from "@/components/DemoBanner";
 import { UpgradeReturnWatcher } from "@/components/UpgradeReturnWatcher";
 import { Button, EmptyState } from "@/components/ui";
+import { DashboardTitle } from "./DashboardTitle";
 import styles from "./layout.module.css";
-import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useIsMobileScreen } from "@/lib/useMediaQuery";
 import { usePreferences, usePreferencesSync } from "@/data/preferences";
 import { useAuth } from "@/data/auth";
 import { useTransactions } from "@/data/transactions";
@@ -49,9 +51,8 @@ const SearchOverlay = lazy(() =>
     default: m.SearchOverlay,
   })),
 );
-const MobileApp = lazy(() =>
-  import("@/screens/mobile/MobileApp").then((m) => ({ default: m.MobileApp })),
-);
+const loadMobileApp = () => import("@/screens/mobile/MobileApp");
+const MobileApp = lazy(() => loadMobileApp().then((m) => ({ default: m.MobileApp })));
 
 
 export default function AppLayout({
@@ -98,8 +99,13 @@ export default function AppLayout({
     [router],
   );
 
-  const isNarrowViewport = useMediaQuery("(max-width: 768px)");
-  const isMobile = tweaks.forceMobile || isNarrowViewport;
+  const isMobileScreen = useIsMobileScreen();
+  const isMobile = tweaks.forceMobile || isMobileScreen;
+
+  // 모바일 화면 코드를 데이터 조회와 함께 받기 시작한다. 실패는 화면을 그릴 때 lazy 가 처리한다.
+  useEffect(() => {
+    if (isMobile) loadMobileApp().catch(() => {});
+  }, [isMobile]);
 
   // TweaksPanel 은 디자인/프로토타입용 개발 도구. 데이터모드·모바일강제 같은
   // 개발 전용 토글이 들어 있고, 사용자용 항목(다크/액센트/달력)은 Settings 로
@@ -142,6 +148,7 @@ export default function AppLayout({
 
     let cancelled = false;
     setSourceState({ key: sourceKey, status: "loading" });
+    // 실패는 저장소 쪽에서 시도마다 한 번 보고한다(src/data/source). 여기서는 화면만 바꾼다.
     retryDataSource().then(
       () => {
         if (!cancelled) setSourceState({ key: sourceKey, status: "ready" });
@@ -244,6 +251,7 @@ export default function AppLayout({
     return (
       <LedgerProvider key={sourceKey} live={mode === "live" && !!userId}>
         <Suspense fallback={<LoadingScreen />}>
+          <DashboardTitle mobile />
           <UpgradeReturnWatcher />
           <div
             style={{
@@ -263,9 +271,12 @@ export default function AppLayout({
 
   return (
     <LedgerProvider key={sourceKey} live={mode === "live" && !!userId}>
+      <Suspense fallback={null}>
+        <DashboardTitle mobile={false} />
+      </Suspense>
       <UpgradeReturnWatcher />
       <AppFrame sidebar={<Sidebar active={active} />} top={<DemoBanner />}>
-        <main className={styles.main} data-screen-label={active ?? undefined}>
+        <main id={MAIN_ID} className={styles.main} data-screen-label={active ?? undefined}>
           <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
         </main>
       </AppFrame>

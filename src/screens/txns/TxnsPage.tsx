@@ -1,5 +1,6 @@
 "use client";
 
+import { saveFailure } from "@/data/source/save-error";
 import { MonthlyReport } from "./MonthlyReport";
 import { LedgerTools } from "@/screens/txns/LedgerTools";
 import { memo, useMemo, useRef, useState } from "react";
@@ -87,7 +88,6 @@ const TxnRow = memo(function TxnRow({
         </button>
       </th>
       <td>{txn.cat}</td>
-      <td className={styles.cellPay}>{txn.pay}</td>
       <td className={styles.cellAmt}>
         <Amount value={txn.amount} type={txn.type === "in" ? "in" : "out"} />
       </td>
@@ -101,7 +101,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const [tab, setTab] = useState<Tab>("list");
   const [type, setType] = useState<TypeFilter>("all");
   const [cat, setCat] = useState("all");
-  const [pay, setPay] = useState("all");
+  const listArea = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
@@ -126,8 +126,8 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const totals = index.totals(month);
   const query = q.trim().toLowerCase();
   const filtered = useMemo(
-    () => index.filter(month, { type, cat, pay, query }),
-    [index, month, type, cat, pay, query],
+    () => index.filter(month, { type, cat, query }),
+    [index, month, type, cat, query],
   );
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -148,7 +148,6 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const resetFilters = () => {
     setType("all");
     setCat("all");
-    setPay("all");
     setQ("");
     resetPage();
   };
@@ -245,7 +244,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
         </div>
       </Card>
 
-      <LedgerTools rows={all} />
+      <LedgerTools rows={all} viewMonth={month} />
       <Segmented
         aria-label="보기"
         className={styles.tabs}
@@ -289,22 +288,6 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                 ))}
               </select>
             </Field>
-            <Field label="결제수단" hideLabel className={styles.selectField}>
-              <select
-                value={pay}
-                onChange={(e) => {
-                  setPay(e.target.value);
-                  resetPage();
-                }}
-              >
-                <option value="all">결제수단 전체</option>
-                {index.payments.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </Field>
             <Field
               label="거래 검색"
               hideLabel
@@ -340,7 +323,7 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
             </Field>
           </div>
 
-          <div className={styles.layout}>
+          <div ref={listArea} tabIndex={-1} role="group" aria-label="거래 내역" className={styles.layout}>
             <Card as="section" padding="none" className={styles.listCard}>
               {pageItems.length === 0 ? (
                 <EmptyState
@@ -382,9 +365,6 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                           <th scope="col">내역</th>
                           <th scope="col" className={styles.colCat}>
                             분류
-                          </th>
-                          <th scope="col" className={styles.colPay}>
-                            결제수단
                           </th>
                           <th scope="col" className={styles.colAmt}>
                             금액
@@ -447,9 +427,9 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
                   await upsert({ ...t, memo, note: memo });
                   clearFailedMemo(t.id);
                   return true;
-                } catch {
+                } catch (reason) {
                   setFailedMemos((drafts) => ({ ...drafts, [t.id]: memo }));
-                  setDetailError(`${t.label} 메모를 저장하지 못했어요. 다시 시도해 주세요.`);
+                  setDetailError(saveFailure(reason, `${t.label} 메모를 저장하지 못했어요. 다시 시도해 주세요.`));
                   return false;
                 } finally {
                   setSavingMemo(false);
@@ -457,6 +437,8 @@ function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
               }}
               onDelete={async (t) => {
                 setDetailError("");
+                // 지운 거래의 상세 패널이 사라지므로 목록으로 포커스를 옮긴다.
+                listArea.current?.focus({ preventScroll: true });
                 try {
                   await remove(t.id);
                   clearFailedMemo(t.id);

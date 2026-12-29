@@ -6,13 +6,9 @@
 // 세 곳에 하드코딩돼 있어 드리프트 위험이 있었다. 여기 한 곳만 고치면
 // 모든 표시가 따라오도록 통합한다.
 //
-// ⚠️ 여기 값은 **표시용**이다. 실제 청구 금액은 결제사(LemonSqueezy variant)
-//    설정이 결정한다. variant 가격을 바꿨다면 여기도 같이 갱신할 것.
-//
-//    두 값이 어긋났는지는 `pnpm verify:pricing` 으로 확인한다 —
-//    LS API 를 읽기 전용으로 조회해 통화·금액·주기·체험일수를 대조하고,
-//    어긋나면 exit 1. 가격을 바꿨을 때 · 배포 전에 돌릴 것.
-//    (scripts/verify-pricing.ts)
+// ⚠️ 표시 가격이자 **실제 청구 금액**이다. 토스 자동결제는 여기 값으로 청구한다
+//    (src/lib/billing/cycle.ts chargeAmount). 바꾸면 기존 구독자의 다음 청구부터
+//    바로 적용되므로, 가격을 올릴 때는 먼저 고객에게 알려야 한다.
 
 import type { CheckoutBilling } from "./types";
 

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
+import { saveFailure } from "@/data/source/save-error";
 import styles from "./Toast.module.css";
 
 // 모바일 셸 전용 짧은 알림. 저장·삭제 결과처럼 화면이 닫힌 뒤에 알려야 하는 것만 쓴다.
@@ -25,9 +26,9 @@ export function showToast(message: string, tone: ToastTone = "info"): void {
   emit();
 }
 
-/** 저장·삭제 실패 공통 문구. */
-export function showSaveError(): void {
-  showToast("저장하지 못했어요. 잠시 후 다시 시도해 주세요.", "error");
+/** 저장·삭제 실패 공통 문구. 글이 너무 길어 실패했으면 그 이유를 알린다. */
+export function showSaveError(reason?: unknown): void {
+  showToast(saveFailure(reason, "저장하지 못했어요. 잠시 후 다시 시도해 주세요."), "error");
 }
 
 const subscribe = (l: () => void) => {

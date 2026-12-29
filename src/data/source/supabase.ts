@@ -19,6 +19,7 @@ import {
   removeImportedTransactions,
   transactionImportIds,
 } from "@/data/source/transaction-import";
+import { toSaveError } from "@/data/source/save-error";
 import type { Database, Tables, TablesInsert } from "@/data/source/db.types";
 import type {
   Txn,
@@ -105,7 +106,7 @@ function makeRepo<T extends Identifiable, K extends RecordTable>(
         .select("*")
         .single();
       assertActive();
-      if (error) throw error;
+      if (error) throw toSaveError(error);
       const item = cfg.toDomain(data);
       store.upsert(item);
       return item;
@@ -202,7 +203,7 @@ export async function createSupabaseSource(
         .select("*, categories(name, color), accounts(name)")
         .single();
       assertActive();
-      if (error) throw error;
+      if (error) throw toSaveError(error);
       hasCounterpartyColumn ||= "counterparty" in data;
       const item = TxnMap.toDomain(data);
       txnStore.upsert(item);
@@ -240,7 +241,7 @@ export async function createSupabaseSource(
       // 요청 본문에 이미 UUID가 있다. 응답 행 제한에 영향받지 않도록 목록을 요청하지 않는다.
       const { error } = await client.from("transactions").insert(rows);
       assertActive();
-      if (error) throw error;
+      if (error) throw toSaveError(error);
       hasCounterpartyColumn ||= rows.some((row) => "counterparty" in row);
       appendImportedTransactions(txnStore, saved);
       return saved;
@@ -291,7 +292,7 @@ export async function createSupabaseSource(
         .select("*, categories(name, color)")
         .single();
       assertActive();
-      if (error) throw error;
+      if (error) throw toSaveError(error);
       const item = SubMap.toDomain(data);
       subStore.upsert(item);
       return item;
@@ -374,7 +375,7 @@ export async function createSupabaseSource(
           .select("*")
           .single();
         assertActive();
-        if (error) throw error;
+        if (error) throw toSaveError(error);
         const item = DailyMap.toDomain(data);
         dailyStore.upsert(item);
         return item;

@@ -1,12 +1,16 @@
 import { STICKY_LIMIT } from "@/data/plan/sticky-limit";
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { BillingStatus } from "@/components/billing/BillingStatus";
+import { PaymentHistory } from "@/components/billing/PaymentHistory";
 import { Icon } from "@/components/Icon";
 import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
-import { usePlanAccess } from "@/data/plan/useUserPlan";
+import { usePlanAccess, usePlanCheckout } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
-import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
+import { PRIVACY_PATH, TERMS_PATH, legalValue } from "@/lib/legal";
+import { proOffer } from "@/lib/billing/messages";
+import { pricePerPeriodLabel } from "@/lib/payments/pricing";
 import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { DeleteAccountModal } from "@/screens/settings/DeleteAccountModal";
@@ -19,7 +23,7 @@ import { useDataModeStore } from "@/store/dataMode";
 import styles from "./Profile.module.css";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0";
-const SUPPORT_EMAIL = "help@dayflow.app";
+const SUPPORT_EMAIL = legalValue("email");
 const DAY_MS = 86_400_000;
 
 export interface ProfileScreenProps {
@@ -39,12 +43,15 @@ export const ProfileScreen = ({
   const auth = useAuth();
   const { user, signOut } = auth;
   const { access, liveAccount: hasLiveAccount, retry } = usePlanAccess(auth);
+  const checkout = usePlanCheckout(auth);
   const mode = useDataModeStore((s) => s.mode);
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const { all: txns } = useTransactions();
   const name = user?.displayName || user?.email?.split("@")[0] || "나";
   const email = user?.email ?? "";
+  // 무료 상태여도 재가입 결제를 확인하는 중이면 업그레이드 대신 확인 상태와 해지를 보여 준다.
+  const checkingPayment = access === "free" && !!checkout.summary?.pending;
   const avatarChar = (name[0] ?? "나").toUpperCase();
 
   const stats = useMemo(() => {
@@ -128,7 +135,13 @@ export const ProfileScreen = ({
         />
       )}
 
-      {access === "free" && (
+      {(checkingPayment || (access === "pro" && (checkout.summary || checkout.billingError))) && (
+        <div className={styles.section}>
+          <BillingStatus {...checkout} />
+        </div>
+      )}
+
+      {access === "free" && !checkingPayment && (
         <button type="button" className={styles.upgrade} onClick={onUpgrade}>
           <span className={styles.upgradeIco} aria-hidden="true">
             <Icon name="sparkle" size={18} />
@@ -136,13 +149,14 @@ export const ProfileScreen = ({
           <span className={styles.rowText}>
             <b>Pro로 업그레이드 · 스티커 {STICKY_LIMIT.pro}장</b>
             <small>
-              {TRIAL_DAYS > 0 ? `${TRIAL_DAYS}일 무료 체험 · ` : ""}
-              {pricePerPeriodLabel("month")}부터
+              {proOffer(`${pricePerPeriodLabel("month")}부터`, checkout.summary)}
             </small>
           </span>
           <Icon name="chevronRight" size={16} />
         </button>
       )}
+
+      <PaymentHistory {...checkout} heading="h2" />
 
       {user && (
         <Group title="계정">
@@ -192,6 +206,18 @@ export const ProfileScreen = ({
       <Group title="앱 정보">
         <li className={styles.row}>
           <RowBody icon="sparkle" title="버전" sub={`v${APP_VERSION}`} />
+        </li>
+        <li>
+          <a href={TERMS_PATH} target="_blank" rel="noreferrer" className={styles.row}>
+            <RowBody icon="note" title="이용약관" />
+            <Icon name="chevronRight" size={16} />
+          </a>
+        </li>
+        <li>
+          <a href={PRIVACY_PATH} target="_blank" rel="noreferrer" className={styles.row}>
+            <RowBody icon="note" title="개인정보처리방침" />
+            <Icon name="chevronRight" size={16} />
+          </a>
         </li>
         <li>
           <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.row}>

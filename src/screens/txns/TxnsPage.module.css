@@ -74,6 +74,9 @@
   gap: var(--space-5);
   align-items: start;
 }
+.layout:focus {
+  outline: none;
+}
 @media (max-width: 1100px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -129,9 +132,6 @@
 .colCat {
   width: 13%;
 }
-.colPay {
-  width: 17%;
-}
 .table .colAmt,
 .table .cellAmt {
   text-align: right;
@@ -162,9 +162,6 @@
 
 .cellDate {
   white-space: nowrap;
-  color: var(--ink-2);
-}
-.cellPay {
   color: var(--ink-2);
 }
 .cellAmt {

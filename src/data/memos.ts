@@ -236,27 +236,73 @@ export function createMemoDraft(folder = "personal"): Omit<MemoDoc, "id"> {
     updated: "방금",
     word: 0,
     excerpt: "",
-    body: "# 제목 없는 메모\n\n",
+    body: "", // 제목 칸이 따로 있어 본문에 제목을 또 넣지 않는다
   };
 }
 
 // ─────────────────────────────────────────────
 // Derived display selectors
 // ─────────────────────────────────────────────
+// 편집기(getHTML)가 저장한 본문은 항상 블록 태그로 시작한다. 그 밖은 예전 markdown 이다.
+const HTML_BODY = /^\s*<(?:p|h[1-6]|ul|ol|blockquote|pre|hr|img|div)\b/i;
+const INLINE_TAG = /<\/?(?:a|b|code|em|i|mark|s|span|strong|u)(?:\s[^>]*)?>/gi;
+
+/** 예전 markdown 본문에서 서식 기호만 걷어 낸다. 목록 번호와 코드 블록 안의 글자는 남긴다. */
+function stripMarkdown(source: string): string {
+  let fenced = false;
+  return source.split(/\r?\n/).map((line) => {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      fenced = !fenced;
+      return "";
+    }
+    if (fenced) return line;
+    if (/^\s*(?:=+|([-*_])(?:\s*\1){2,})\s*$/.test(line)) return "";
+    // 사파리 16.4 미만은 lookbehind 정규식이 있으면 파일 전체를 읽지 못해 쓰지 않는다.
+    return line
+      .replace(/\\\s*$/, "") // 예전 편집기가 남긴 줄바꿈 표시
+      // 이스케이프한 기호는 잠시 다른 글자로 바꿔 서식으로 읽히지 않게 한다.
+      .replace(/\\([!-/:-@[-`{-~])/g, (_, char: string) => String.fromCharCode(0xe000 + char.charCodeAt(0)))
+      .replace(/^\s*(?:>\s?)+/, "")
+      .replace(/^\s*#{1,6}\s+(.*?)(?:\s+#+)?\s*$/, "$1")
+      .replace(/^\s*[-*+]\s+/, "")
+      .replace(/^\s*(\d+[.)]\s+)?\[[ xX]\]\s+/, "$1")
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/g, "$1")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\*\*(\S(?:.*?\S)?)\*\*/g, "$1")
+      .replace(/\*([^\s*](?:[^*]*[^\s*])?)\*/g, "$1")
+      .replace(/~~(\S(?:.*?\S)?)~~/g, "$1")
+      .replace(/(^|[^\p{L}\p{N}_])(_{1,2})(\S(?:.*?\S)?)\2(?![\p{L}\p{N}_])/gu, "$1$3");
+  }).join("\n");
+}
+
 /**
  * 본문(body)에서 순수 텍스트만 뽑는다. body 는 HTML(신규 저장) 또는
- * markdown(레거시) 둘 다일 수 있어 태그 제거 + 엔티티 디코드 + markdown 잡음 정리.
+ * markdown(레거시) 둘 다일 수 있다. HTML 에 적힌 #, * 는 사용자가 쓴 글자라 남긴다.
  */
 export function memoPlainText(body: string | null | undefined): string {
-  return (body ?? "")
-    .replace(/<[^>]+>/g, " ") // HTML 태그 제거
+  const source = body ?? "";
+  return (HTML_BODY.test(source) ? source : stripMarkdown(source))
+    .replace(INLINE_TAG, "") // 낱말 중간의 서식 태그는 띄어쓰기를 만들지 않는다
+    .replace(/<\/?[a-z][^>]*>/gi, " ")
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
-    .replace(/\\(\r?\n)/g, "$1") // legacy markdown hardBreak 이스케이프("\\\n")
+    .replace(/&amp;/g, "&")
+    .replace(/[\ue021-\ue07e]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xe000))
     .replace(/\s+/g, " ")
     .trim();
+}
+
+const plainTexts = new WeakMap<object, { body: string; text: string }>();
+
+/** 목록과 검색은 글자를 칠 때마다 모든 메모를 훑으므로 본문이 같으면 뽑아 둔 글을 다시 쓴다. */
+export function memoText(memo: Pick<MemoDoc, "body">): string {
+  const cached = plainTexts.get(memo);
+  if (cached?.body === memo.body) return cached.text;
+  const text = memoPlainText(memo.body);
+  plainTexts.set(memo, { body: memo.body, text });
+  return text;
 }
 
 export function memoExcerpt(
@@ -264,7 +310,7 @@ export function memoExcerpt(
   max = 140,
 ): string {
   if (memo.excerpt) return memo.excerpt;
-  const flat = memoPlainText(memo.body);
+  const flat = memoText(memo);
   return flat.length > max ? flat.slice(0, max) + "…" : flat;
 }
 

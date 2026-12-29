@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyPrevious, editImportLabel, importSummary, readStatement, reviewStatement } from "@/lib/transaction-import";
+import { applyPrevious, editImportLabel, importCategories, importSummary, readStatement, reviewStatement } from "@/lib/transaction-import";
 
 const head = "No.|거래일시|적요|기재내용|찾으신금액|맡기신금액|거래후 잔액|취급기관";
 const sample = [
@@ -124,4 +124,15 @@ test("저장된 거래 하나는 한 행과만 짝짓고 같은 파일의 두 �
   const saved = { id: 1, date: "2026-12-15", time: "23:39", label: "주유", amount: -35000, type: "out" as const, cat: "유류비" };
   assert.deepEqual(reviewStatement(twice, [saved]).rows.map((r) => r.duplicateOf?.line ?? (r.duplicateOf ? "saved" : null)), ["saved", 2]);
   assert.deepEqual(reviewStatement(twice, [saved, { ...saved, id: 2 }]).rows.map((r) => r.duplicateOf?.line ?? (r.duplicateOf ? "saved" : null)), ["saved", "saved"]);
+});
+
+test("기본 목록에 없는 분류를 쓴 이전 용도도 안내하고 분류 목록에 넣는다", () => {
+  const book = { id: 1, date: "2026-11-16", time: "11:14", label: "책값", cat: "도서", amount: -59670, type: "out" as const, counterparty: "가나다" };
+  const { rows } = reviewStatement(sample, [book]);
+  assert.deepEqual([rows[0].suggested, rows[0].txn.label, rows[0].txn.cat], [true, "책값", "도서"]);
+  assert.deepEqual(rows[2].previous, { label: "책값", cat: "도서" });
+  // 금액이 달라 안내만 한 행뿐이어도 '이 용도로 포함'을 누르면 고를 수 있어야 한다.
+  assert.ok(importCategories([rows[2]], "out").includes("도서"));
+  assert.equal(importCategories([rows[2]], "in").includes("도서"), false);
+  assert.equal(reviewStatement(sample, [{ ...book, cat: " " }]).rows[2].previous, undefined);
 });
