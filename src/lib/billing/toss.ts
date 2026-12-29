@@ -162,9 +162,9 @@ export function createTossClient({
 }
 
 /** 환경 변수에 시크릿 키가 없으면 null — 결제를 열지 않는다. */
-export function tossClientFromEnv(): TossClient | null {
+export function tossClientFromEnv(options: TossCallOptions = {}): TossClient | null {
   const secretKey = process.env.TOSS_SECRET_KEY;
-  return secretKey ? createTossClient({ secretKey }) : null;
+  return secretKey ? createTossClient({ secretKey, ...options }) : null;
 }
 
 /** 우리 쪽에서 더 쓰지 않는 빌링키를 토스에서도 지운다. */

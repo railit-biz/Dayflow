@@ -8,6 +8,7 @@ import "server-only";
 //   재전송이 "이미 처리됨"으로 버려질 일도 없다.
 import { parseEventTime } from "@/lib/webhooks/event-time";
 import { verifyTossSignature } from "@/lib/webhooks/verify";
+import { shouldRetry, type ReconcileResult } from "./reconcile";
 
 export const SIGNATURE_HEADER = "tosspayments-webhook-signature";
 export const TRANSMISSION_TIME_HEADER = "tosspayments-webhook-transmission-time";
@@ -32,13 +33,20 @@ export type ReconcileOutcome =
   /** 토스 조회나 DB 처리에 실패했다. 다시 하면 될 수 있다. */
   | { kind: "unavailable" }
   /** 토스의 결제가 우리 기록과 다르다. 다시 해도 같으므로 사람이 확인해야 한다. */
-  | { kind: "mismatch"; reason: "amount" | "payment_key" };
+  | { kind: "mismatch"; reason: string };
 
 /**
  * 우리 DB 의 결제인지 확인하고, 토스에서 다시 조회해 취소를 반영한다.
  * 같은 주문으로 여러 번, 동시에 불러도 결과가 같아야 한다. timeoutMs 를 넘기면 응답은 먼저 503 으로 나간다.
  */
 export type ReconcileTossOrder = (orderId: string, options: { timeoutMs: number }) => Promise<ReconcileOutcome>;
+
+/** reconcile.ts 의 결과를 웹훅 응답으로 줄인다. 환불만 기록되고 구독·플랜 반영이 남았으면 다시 받는다. */
+export function toWebhookOutcome(result: ReconcileResult): ReconcileOutcome {
+  if (result.kind === "payment_pending") return { kind: "pending" };
+  if (shouldRetry(result)) return { kind: "unavailable" };
+  return result as Extract<ReconcileResult, { kind: "unknown_order" | "unchanged" | "applied" | "mismatch" }>;
+}
 
 export interface TossWebhookDeps {
   /** 요청마다 읽는다. 비어 있으면 503. */

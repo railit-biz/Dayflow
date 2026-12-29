@@ -2,6 +2,7 @@ import { STICKY_LIMIT } from "@/data/plan/sticky-limit";
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BillingStatus } from "@/components/billing/BillingStatus";
+import { PaymentHistory } from "@/components/billing/PaymentHistory";
 import { Icon } from "@/components/Icon";
 import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
@@ -152,6 +153,8 @@ export const ProfileScreen = ({
           <Icon name="chevronRight" size={16} />
         </button>
       )}
+
+      <PaymentHistory {...checkout} heading="h2" />
 
       {user && (
         <Group title="계정">

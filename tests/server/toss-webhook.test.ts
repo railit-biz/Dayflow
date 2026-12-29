@@ -5,6 +5,7 @@ import {
   createTossWebhookHandler,
   MAX_BODY_BYTES,
   parseTransmissionTime,
+  toWebhookOutcome,
   type ReconcileOutcome,
   type TossWebhookDeps,
 } from "@/lib/billing/toss-webhook";
@@ -230,4 +231,14 @@ test("라우트는 설정이나 취소 반영이 준비되지 않으면 외부 �
   assert.equal((await POST(request(payment(), { time, signature: "v1:x" }))).status, 401);
   assert.equal((await POST(request(payment(), { time }))).status, 503);
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("환불 반영 결과 중 다시 하면 나아질 것만 재전송을 받는다", () => {
+  for (const kind of ["toss_unavailable", "charge_in_progress", "apply_failed", "store_error"]) {
+    assert.deepEqual(toWebhookOutcome({ kind } as Parameters<typeof toWebhookOutcome>[0]), { kind: "unavailable" });
+  }
+  assert.deepEqual(toWebhookOutcome({ kind: "payment_pending" }), { kind: "pending" });
+  assert.equal(toWebhookOutcome({ kind: "unknown_order" }).kind, "unknown_order");
+  assert.equal(toWebhookOutcome({ kind: "mismatch", reason: "amount" }).kind, "mismatch");
+  assert.equal(toWebhookOutcome({ kind: "applied", refundedAmount: 100, full: true, pro: "ended" }).kind, "applied");
 });

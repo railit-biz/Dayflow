@@ -8,11 +8,11 @@ import { createClient } from "@/lib/supabase/server";
 import { newCustomerKey, newOrderId } from "./cycle";
 import { createBillingService, type BillingAccount, type BillingDeps, type BillingService } from "./service";
 import { createSupabaseBillingStore } from "./store";
-import { tossClientFromEnv } from "./toss";
+import { tossClientFromEnv, type TossCallOptions } from "./toss";
 
 /** 토스 시크릿 키·서비스 역할 키·Supabase 주소가 모두 있어야 결제를 연다. 환불 반영(reconcile.ts)도 같은 값을 쓴다. */
-export function billingDepsFromEnv(): BillingDeps | null {
-  const toss = tossClientFromEnv();
+export function billingDepsFromEnv(options: TossCallOptions = {}): BillingDeps | null {
+  const toss = tossClientFromEnv(options);
   const admin = getAdminClient();
   if (!toss || !admin) return null;
   return {
