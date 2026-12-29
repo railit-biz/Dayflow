@@ -27,7 +27,7 @@ export default function PrivacyPage() {
           { name: "직접 적은 기록", body: "거래와 예산, 정기구독, 일정, 메모, 체크리스트, 하루 기록, 고정 정보, 저축 목표, 화면 설정. 기록을 저장하고 보여 주는 데 써요." },
           { name: "Pro를 구독할 때", body: "카드사와 카드 종류, 카드 끝번호, 자동결제용 키, 결제 금액·일시·결과. 결제와 해지, 환불에 써요. 전체 카드번호는 받지 않아요." },
           { name: "자동으로 남는 정보", body: "IP 주소, 브라우저 종류, 접속 시각. 로그인 보안과 장애 확인에 써요." },
-          ...(usesSentry ? [{ name: "오류가 났을 때", body: "오류 내용, 회원 번호, 이메일. 원인을 찾고 문의에 답하는 데 써요." }] : []),
+          ...(usesSentry ? [{ name: "오류와 속도 확인", body: "오류 내용, 회원 번호, 화면 주소, 브라우저 종류, 오류 직전의 화면 이동과 클릭. 일부 접속은 화면을 여는 데 걸린 시간도 모아요. 원인을 찾고 문의에 답하는 데 써요." }] : []),
         ]} />
         <p>이 정보는 회원과 맺은 이용 계약을 지키고 서비스를 안전하게 운영하는 데 필요해서 처리해요. 메모에는 주민등록번호, 카드번호, 비밀번호처럼 민감한 정보를 적지 않는 편이 안전해요.</p>
       </LegalSection>
@@ -45,7 +45,7 @@ export default function PrivacyPage() {
           { name: "Supabase", body: "로그인, 데이터 저장, 가입 확인·비밀번호 재설정 메일" },
           { name: "Vercel", body: "웹사이트와 서버 운영" },
           { name: "토스페이먼츠", body: "카드 등록과 결제, 취소" },
-          ...(usesSentry ? [{ name: "Sentry", body: "오류 기록 수집" }] : []),
+          ...(usesSentry ? [{ name: "Sentry", body: "오류와 속도 기록 수집" }] : []),
         ]} />
       </LegalSection>
       <LegalSection title="4. 해외 회사가 처리하는 정보">
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
         <LegalItems items={[
           { name: "Supabase, Inc.", body: <>1번의 가입 정보, 기록, 구독·결제 정보, 접속 정보를 회원으로 있는 동안 보관해요. 보관 국가: {legalValue("databaseCountry")}. <a href="https://supabase.com/privacy" target="_blank" rel="noreferrer">회사 연락처와 처리방침</a></> },
           { name: "Vercel Inc. (미국)", body: <>화면을 보여 주고 요청을 처리하며 접속 정보를 정해진 기간 동안 보관해요. 서버는 서울 지역에서 실행해요. <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noreferrer">회사 연락처와 처리방침</a></> },
-          ...(usesSentry ? [{ name: "Functional Software, Inc. (Sentry, 미국)", body: <>오류 내용, 회원 번호, 이메일을 정해진 기간 동안 보관해요. <a href="https://sentry.io/privacy/" target="_blank" rel="noreferrer">회사 연락처와 처리방침</a></> }] : []),
+          ...(usesSentry ? [{ name: "Functional Software, Inc. (Sentry, 미국)", body: <>1번의 오류와 속도 확인 정보를 정해진 기간 동안 보관해요. <a href="https://sentry.io/privacy/" target="_blank" rel="noreferrer">회사 연락처와 처리방침</a></> }] : []),
         ]} />
       </LegalSection>
       <LegalSection title="5. 쿠키와 브라우저 저장소">
