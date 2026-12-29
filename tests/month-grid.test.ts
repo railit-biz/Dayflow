@@ -54,12 +54,17 @@ test("오늘 칸과 앞뒤 달의 날짜, '+n개' 는 라이트·다크와 모�
   };
   const more = read(page, ".today .bigEventMore", "color").get("color")?.match(/--[\w-]+/)?.[0] ?? "--ink-3";
   assert.equal(read(page, ".bigCell.muted .bigCellNum", "opacity").size, 0);
+  const mini = postcss.parse(readFileSync("src/screens/home/MiniCalendar.module.css", "utf8"));
+  assert.equal(read(mini, ".calDay.muted", "opacity").size, 0);
+  assert.equal(read(mini, ".calDay.muted", "color").get("color"), "var(--ink-3)");
 
   for (const [theme, tokens, selector] of [
     ["라이트", light, ".bigCell.today"],
     ["다크", new Map([...light, ...read(styles, "body.dark", /^--/)]), ":global(body.dark) .bigCell.today"],
   ] as const) {
-    assert.ok(contrast(color(tokens, "--ink-3"), color(tokens, "--paper")) >= 4.5);
+    for (const background of ["--paper", "--surface"]) {
+      assert.ok(contrast(color(tokens, "--ink-3"), color(tokens, background)) >= 4.5, `${theme} ${background}`);
+    }
     for (const accent of ["#ffe27a", "#ffb38a", "#b9e7c9", "#d4c1f0"]) {
       const cell = mix(rgb(accent), color(tokens, "--surface"), ratio(selector));
       for (const text of ["--ink", "--alert", "--income", more]) {
