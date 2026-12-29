@@ -18,7 +18,11 @@ export function billingDepsFromEnv(options: TossCallOptions = {}): BillingDeps |
   return {
     store: createSupabaseBillingStore(admin),
     toss,
-    setPlan: async (userId, tier, at) => (await setUserPlan(userId, tier, at)).ok,
+    setPlan: async (userId, tier, at) => {
+      const result = await setUserPlan(userId, tier, at);
+      // 더 늦은 변경이 이미 있거나 탈퇴한 사용자면 다시 해도 바꿀 것이 없다.
+      return result.ok || result.reason === "stale" || result.reason === "no_user";
+    },
     now: () => new Date(),
     newOrderId,
     newCustomerKey,

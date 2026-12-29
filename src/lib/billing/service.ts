@@ -15,6 +15,7 @@ import {
   afterCancel,
   afterChargeFailure,
   afterChargeSuccess,
+  afterPeriodEnd,
   chargeAmount,
   isEntitled,
   isRenewing,
@@ -25,7 +26,7 @@ import {
   type BillingSummary,
   type SubscriptionPatch,
 } from "./cycle";
-import { reconcileOrder } from "./reconcile";
+import { reconcileOrder, turnOffPro } from "./reconcile";
 import { cardLabelOf, classifyRejection, discardBillingKey, receiptUrlOf, type TossClient, type TossPayment, type TossResult } from "./toss";
 
 /** 조건부 갱신의 조건. 적은 필드가 모두 지금 값과 같을 때만 바꾼다(null 은 비어 있음). */
@@ -34,6 +35,7 @@ export interface UpdateGuard {
   status?: BillingStatus;
   billingKey?: string | null;
   nextChargeAt?: string | null;
+  planOffAt?: string | null;
 }
 
 /** 청구 기록 한 건. */
@@ -73,7 +75,7 @@ export interface BillingStore {
   update(userId: string, patch: SubscriptionPatch, guard?: UpdateGuard): Promise<boolean>;
   /** 청구할 때가 된 구독과, 결과를 아직 모르는 청구(pending_order_id)가 있는 구독. */
   due(now: Date, limit: number): Promise<BillingSubscription[]>;
-  /** 해지 후 기간이 끝난 구독. */
+  /** 해지 후 기간이 끝난 구독과, 끝났지만 플랜을 아직 내리지 못한(planOffAt) 구독. */
   ending(now: Date, limit: number): Promise<BillingSubscription[]>;
   /** 청구 시도를 남긴다. 같은 주문이 이미 있으면 그대로 둔다. */
   logPayment(entry: { orderId: string; userId: string; billing: CheckoutBilling; amount: number }): Promise<void>;
@@ -93,7 +95,7 @@ export interface BillingStore {
 export interface BillingDeps {
   store: BillingStore;
   toss: TossClient;
-  /** profiles.plan 반영. 실패하면 false. */
+  /** profiles.plan 반영. at 보다 늦은 변경이 이미 있으면 그대로 두고 true. 반영하지 못해 다시 해야 하면 false. */
   setPlan(userId: string, tier: PlanTier, at: Date): Promise<boolean>;
   now(): Date;
   newOrderId(): string;
@@ -143,6 +145,11 @@ const CRON_CHARGE_TIMEOUT_MS = 15_000;
 const CONFIRM_ISSUE_TIMEOUT_MS = 15_000;
 const CONFIRM_CHARGE_TIMEOUT_MS = 30_000;
 const LOOKUP = { timeoutMs: 4_000 };
+/**
+ * 이 시간이 지나면 새 청구를 시작하지 않는다. 마지막 한 건이 승인(15초)과 조회 두 번(4초씩)을 모두 기다려도
+ * 구독과 플랜까지 60초 안에 반영한다.
+ */
+const CRON_BUDGET_MS = 35_000;
 /** 한 번에 읽는 청구 대상 수. 시간 안에 못 끝낸 나머지는 다음 실행으로 넘어간다. */
 const DUE_BATCH = 100;
 /** 이보다 오래 밀린 청구가 있으면 청구 작업이 제대로 돌지 않는 것으로 보고 경고한다. */
@@ -285,7 +292,7 @@ export function createBillingService(deps: BillingDeps) {
     if (outcome.payment.status === "DONE") return { kind: "paid", orderId, patch };
 
     // 승인 뒤 우리가 반영하기 전에 취소됐다. 취소부터 기록하고, 전액이면 구독도 여기서 끝난다.
-    const refund = await reconcileOrder(deps, orderId);
+    const refund = await reconcileOrder(deps, orderId, LOOKUP);
     if (refund.kind !== "applied" && refund.kind !== "unchanged") {
       console.error(`[billing] 취소된 결제를 반영하지 못했어요: ${refund.kind} (order=${orderId})`);
       return { kind: "unknown" };
@@ -343,8 +350,9 @@ export function createBillingService(deps: BillingDeps) {
     const failure = afterChargeFailure(sub, deps.now());
     if (!(await store.update(sub.userId, failure.patch, { pendingOrderId: outcome.orderId }))) return "unknown";
     if (!failure.expired) return "failed";
+    // 카드 삭제는 늦어질 수 있어 플랜부터 내린다.
+    if (failure.patch.planOffAt) await turnOffPro(deps, sub.userId, failure.patch.planOffAt);
     await dropKey(sub.billingKey);
-    await setPlan(sub.userId, "free", deps.now());
     return "expired";
   }
 
@@ -432,12 +440,12 @@ export function createBillingService(deps: BillingDeps) {
       const sub = await store.get(userId);
       if (!sub || !isRenewing(sub.status)) return { ok: false, reason: "not_subscribed" };
       if (sub.pendingOrderId) return { ok: false, reason: "payment_in_progress" };
-      const { endsNow, patch } = afterCancel(sub, deps.now());
+      const { patch } = afterCancel(sub, deps.now());
       if (!(await store.update(userId, patch, { pendingOrderId: null, status: sub.status }))) {
         return { ok: false, reason: "payment_in_progress" };
       }
+      if (patch.planOffAt) await turnOffPro(deps, userId, patch.planOffAt);
       await dropKey(sub.billingKey);
-      if (endsNow) await setPlan(userId, "free", deps.now());
       return { ok: true, summary: summarize({ ...sub, ...patch }) };
     },
 
@@ -452,18 +460,23 @@ export function createBillingService(deps: BillingDeps) {
       return summarize(sub);
     },
 
-    /** 하루 한 번. 해지 기간이 끝난 구독을 만료하고 청구할 구독을 청구한다. */
-    async runDue({ budgetMs = 40_000 }: { budgetMs?: number } = {}) {
+    /** 하루 한 번. 해지 기간이 끝난 구독을 만료하고, 앞서 내리지 못한 플랜을 내리고, 청구할 구독을 청구한다. */
+    async runDue({ budgetMs = CRON_BUDGET_MS }: { budgetMs?: number } = {}) {
       const started = Date.now();
       const counts = { paid: 0, failed: 0, expired: 0, unknown: 0, busy: 0, retry: 0, ended: 0, skipped: 0, errors: 0, halted: false };
       const now = deps.now();
 
       for (const sub of await store.ending(now, DUE_BATCH)) {
         try {
-          if (await store.update(sub.userId, { status: "expired" }, { pendingOrderId: null, status: "canceled" })) {
-            await setPlan(sub.userId, "free", deps.now());
-            counts.ended += 1;
+          let { planOffAt } = sub;
+          if (sub.status === "canceled") {
+            const patch = afterPeriodEnd(sub, now);
+            if (!(await store.update(sub.userId, patch, { pendingOrderId: null, status: "canceled" }))) continue;
+            planOffAt = patch.planOffAt ?? null;
           }
+          if (!planOffAt) continue;
+          if (await turnOffPro(deps, sub.userId, planOffAt)) counts.ended += 1;
+          else counts.errors += 1;
         } catch (error) {
           counts.errors += 1;
           console.error(`[billing] 만료 처리 실패 (user=${sub.userId})`, error);
@@ -475,7 +488,7 @@ export function createBillingService(deps: BillingDeps) {
       if (overdue.length) console.error(`[billing] 이틀 넘게 밀린 청구 ${overdue.length}건 — 청구 작업이 제대로 도는지 확인하세요`);
 
       for (const [index, sub] of due.entries()) {
-        // 한 건이 최대 CRON_CHARGE_TIMEOUT_MS 걸리므로 함수 시간 안에 끝내지 못할 것 같으면 다음 실행으로 넘긴다.
+        // 함수 시간 안에 끝내지 못할 것 같으면 다음 실행으로 넘긴다.
         if (counts.halted || Date.now() - started > budgetMs) {
           counts.skipped = due.length - index;
           break;

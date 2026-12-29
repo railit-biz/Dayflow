@@ -29,7 +29,7 @@ function memoryStore() {
     async create(userId, customerKey) {
       const row = rows.get(userId) ?? {
         userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-        currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null,
+        currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
       };
       rows.set(userId, row);
       return { ...row };
@@ -50,7 +50,7 @@ function memoryStore() {
     },
     async ending(now) {
       return [...rows.values()]
-        .filter((row) => row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now)
+        .filter((row) => row.planOffAt || (row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now))
         .map((row) => ({ ...row }));
     },
     async logPayment({ orderId }) {
@@ -196,7 +196,7 @@ function trialUsed(options?: Parameters<typeof setup>[0]) {
   const env = setup(options);
   env.rows.set(USER, {
     userId: USER, customerKey: CUSTOMER, billing: "month", status: "expired", billingKey: null, cardLabel: null, trialUsed: true,
-    currentPeriodEnd: "2026-11-20T03:00:00.000Z", nextChargeAt: null, failedCount: 0, pendingOrderId: null,
+    currentPeriodEnd: "2026-11-20T03:00:00.000Z", nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
   });
   return env;
 }
@@ -687,9 +687,9 @@ test("카드를 저장하지 못하면 새 카드를 지우고, 저장은 됐는
   }
 });
 
-test("만료할 때 플랜 반영이 한 번 실패해도 다음 실행이 Pro 를 끈다", {
-  todo: "service.ts renew(): setPlan(free) 실패를 로그만 남기고, expired 행은 다시 읽지 않아 Pro 가 계속 켜져 있다",
-}, async () => {
+// ── 끝난 구독의 플랜 ────────────────────────────────────────────
+
+test("만료할 때 플랜 반영이 한 번 실패해도 다음 실행이 Pro 를 끈다", async () => {
   const env = await dueToday();
   env.toss.next(() => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED);
   for (let day = 0; day < 3; day += 1) {
@@ -703,9 +703,7 @@ test("만료할 때 플랜 반영이 한 번 실패해도 다음 실행이 Pro �
   assert.equal(env.plan.tier, "free");
 });
 
-test("만료할 때 토스 카드 삭제가 늦어져도 함수 실행 시간 안에 Pro 를 끈다", {
-  todo: "service.ts renew(): 카드 삭제(제한 65초)를 기다린 뒤에 플랜을 내려, 함수가 60초에 끊기면 Pro 가 계속 켜져 있다",
-}, async (t) => {
+test("만료할 때 토스 카드 삭제가 늦어져도 함수 실행 시간 안에 Pro 를 끈다", async (t) => {
   const env = await dueToday();
   env.toss.next(() => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED);
   await env.service.runDue();
@@ -725,5 +723,6 @@ test("만료할 때 토스 카드 삭제가 늦어져도 함수 실행 시간 �
   };
   await env.service.runDue();
   assert.equal(env.row().status, "expired");
-  assert.ok(tierWhileDeleting === "free" || asked.reduce((sum, ms) => sum + ms, 0) < 60_000, `플랜을 내리기 전 최대 대기: ${asked.join("+")}ms`);
+  assert.equal(tierWhileDeleting, "free", "카드 삭제를 기다리기 전에 플랜부터 내린다");
+  assert.ok(asked.reduce((sum, ms) => sum + ms, 0) < 60_000, `최대 대기: ${asked.join("+")}ms`);
 });

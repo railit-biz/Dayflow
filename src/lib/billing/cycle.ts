@@ -28,6 +28,11 @@ export interface BillingSubscription {
   failedCount: number;
   /** 결과를 아직 반영하지 못한 청구의 주문번호. */
   pendingOrderId: string | null;
+  /**
+   * Pro 가 끝난 시각(ISO). 프로필의 플랜을 아직 내리지 못했을 때만 값이 있고 내리면 비운다.
+   * 이 시각보다 늦게 바뀐 플랜(재가입, 다른 경로로 받은 Pro)은 내리지 않는다.
+   */
+  planOffAt: string | null;
 }
 
 /** 화면에 보내는 구독 상태. 빌링키와 고객 키는 빼고 보낸다. */
@@ -147,7 +152,7 @@ export function afterChargeSuccess(sub: BillingSubscription, billing: CheckoutBi
   let end = addPeriod(start, billing);
   if (end <= now) end = addPeriod(now, billing);
   const iso = end.toISOString();
-  return { status: "active", billing, currentPeriodEnd: iso, nextChargeAt: iso, failedCount: 0, pendingOrderId: null };
+  return { status: "active", billing, currentPeriodEnd: iso, nextChargeAt: iso, failedCount: 0, pendingOrderId: null, planOffAt: null };
 }
 
 /** 정기 청구에 실패한 뒤. 다음 날 청구 작업에서 다시 시도하고, 실패가 쌓이면 만료한다. */
@@ -156,7 +161,10 @@ export function afterChargeFailure(sub: BillingSubscription, now: Date): { expir
   if (failedCount >= MAX_CHARGE_FAILURES) {
     return {
       expired: true,
-      patch: { status: "expired", failedCount, nextChargeAt: null, billingKey: null, cardLabel: null, pendingOrderId: null },
+      patch: {
+        status: "expired", failedCount, nextChargeAt: null, billingKey: null, cardLabel: null, pendingOrderId: null,
+        planOffAt: now.toISOString(),
+      },
     };
   }
   return {
@@ -170,8 +178,16 @@ export function afterChargeFailure(sub: BillingSubscription, now: Date): { expir
  * currentPeriodEnd 는 남긴다. 처리가 중간에 끊겼을 때 어느 결제의 기간이었는지 알아보는 데 쓰고,
  * expired 에서는 Pro 로 보지 않는다.
  */
-export function afterRefund(): SubscriptionPatch {
-  return { status: "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0, pendingOrderId: null };
+export function afterRefund(now: Date): SubscriptionPatch {
+  return {
+    status: "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0, pendingOrderId: null,
+    planOffAt: now.toISOString(),
+  };
+}
+
+/** 해지한 구독의 기간이 끝난 뒤. 청구 작업이 늦게 돌아도 Pro 는 기간이 끝난 때 끝난 것으로 본다. */
+export function afterPeriodEnd(sub: BillingSubscription, now: Date): SubscriptionPatch {
+  return { status: "expired", planOffAt: sub.currentPeriodEnd ?? now.toISOString() };
 }
 
 /** 해지. 기간이 남았으면 끝까지 Pro, 결제가 밀린 상태면 바로 끝낸다. */
@@ -180,6 +196,9 @@ export function afterCancel(sub: BillingSubscription, now: Date): { endsNow: boo
   const keep = sub.status !== "past_due" && !!end && end > now;
   return {
     endsNow: !keep,
-    patch: { status: keep ? "canceled" : "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0 },
+    patch: {
+      status: keep ? "canceled" : "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0,
+      ...(keep ? {} : { planOffAt: now.toISOString() }),
+    },
   };
 }

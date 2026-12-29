@@ -24,7 +24,7 @@ function memoryStore() {
       if (!rows.has(userId)) {
         rows.set(userId, {
           userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null,
+          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
         });
       }
       return { ...rows.get(userId)! };
@@ -59,7 +59,7 @@ function memoryStore() {
         return snapshot;
       }
       return [...rows.values()]
-        .filter((row) => row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now)
+        .filter((row) => row.planOffAt || (row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now))
         .slice(0, limit)
         .map((row) => ({ ...row }));
     },

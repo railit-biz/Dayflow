@@ -29,7 +29,7 @@ function memoryStore() {
       if (!rows.has(userId)) {
         rows.set(userId, {
           userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null,
+          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
         });
       }
       return { ...rows.get(userId)! };
@@ -53,7 +53,7 @@ function memoryStore() {
     },
     async ending(now, limit) {
       return [...rows.values()]
-        .filter((row) => row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now)
+        .filter((row) => row.planOffAt || (row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now))
         .slice(0, limit).map((row) => ({ ...row }));
     },
     async logPayment(entry) {
@@ -190,13 +190,14 @@ export function setup() {
   let orders = 0;
   const memory = memoryStore();
   const fake = fakeToss(() => clock);
-  /** profiles 한 행. plan-sync 처럼 더 늦은 시각의 변경만 받는다. */
+  /** profiles 한 행. plan-sync 처럼 더 늦은 시각의 변경만 받고, 늦게 도착한 옛 변경은 할 일이 없는 것으로 본다. */
   const profile: { tier: PlanTier; at: number; down: boolean } = { tier: "free", at: 0, down: false };
   const deps: BillingDeps = {
     store: memory.store,
     toss: fake.toss,
     async setPlan(_userId, tier, at) {
-      if (profile.down || at.getTime() < profile.at) return false;
+      if (profile.down) return false;
+      if (at.getTime() < profile.at) return true;
       Object.assign(profile, { tier, at: at.getTime() });
       return true;
     },
