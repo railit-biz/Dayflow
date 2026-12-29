@@ -165,6 +165,15 @@ export function afterChargeFailure(sub: BillingSubscription, now: Date): { expir
   };
 }
 
+/**
+ * 환불로 구독을 바로 끝낸다. 해지와 달리 남은 기간도 없앤다.
+ * currentPeriodEnd 는 남긴다. 처리가 중간에 끊겼을 때 어느 결제의 기간이었는지 알아보는 데 쓰고,
+ * expired 에서는 Pro 로 보지 않는다.
+ */
+export function afterRefund(): SubscriptionPatch {
+  return { status: "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0, pendingOrderId: null };
+}
+
 /** 해지. 기간이 남았으면 끝까지 Pro, 결제가 밀린 상태면 바로 끝낸다. */
 export function afterCancel(sub: BillingSubscription, now: Date): { endsNow: boolean; patch: SubscriptionPatch } {
   const end = sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd) : null;

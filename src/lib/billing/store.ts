@@ -4,10 +4,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import { BILLING_STATUSES, type BillingStatus, type BillingSubscription, type SubscriptionPatch } from "./cycle";
-import type { BillingStore } from "./service";
+import type { BillingStore, StoredPayment } from "./service";
 
 type Row = Database["public"]["Tables"]["billing_subscriptions"]["Row"];
 type Update = Database["public"]["Tables"]["billing_subscriptions"]["Update"];
+type PaymentRow = Database["public"]["Tables"]["billing_payments"]["Row"];
 
 const RENEWING: BillingStatus[] = ["trialing", "active", "past_due"];
 
@@ -32,6 +33,23 @@ export function fromRow(row: Row): BillingSubscription {
     nextChargeAt: row.next_charge_at,
     failedCount: row.failed_count,
     pendingOrderId: row.pending_order_id,
+  };
+}
+
+export function fromPaymentRow(row: PaymentRow): StoredPayment {
+  return {
+    orderId: row.order_id,
+    userId: row.user_id,
+    billing: row.billing === "year" ? "year" : "month",
+    amount: row.amount,
+    status: row.status === "done" || row.status === "failed" ? row.status : "pending",
+    paymentKey: row.payment_key,
+    approvedAt: row.approved_at,
+    periodEnd: row.period_end,
+    refundedAmount: row.refunded_amount,
+    refundedAt: row.refunded_at,
+    refundAppliedAt: row.refund_applied_at,
+    receiptUrl: row.receipt_url,
   };
 }
 
@@ -114,13 +132,21 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
     },
 
     async logPayment({ orderId, userId, billing, amount }) {
-      const { error } = await admin.from("billing_payments").insert({ order_id: orderId, user_id: userId, billing, amount });
+      // 같은 주문을 다시 물을 때도 부르므로 이미 있으면 그대로 둔다.
+      const { error } = await admin.from("billing_payments")
+        .upsert({ order_id: orderId, user_id: userId, billing, amount }, { onConflict: "order_id", ignoreDuplicates: true });
       if (error) throw error;
     },
 
     async finishPayment(orderId, result) {
       const update = result.status === "done"
-        ? { status: "done", payment_key: result.paymentKey, approved_at: result.approvedAt, period_end: result.periodEnd }
+        ? {
+            status: "done",
+            payment_key: result.paymentKey,
+            approved_at: result.approvedAt,
+            period_end: result.periodEnd,
+            receipt_url: result.receiptUrl,
+          }
         : { status: "failed", failure_code: result.code, failure_message: result.message };
       const { error } = await admin.from("billing_payments").update(update).eq("order_id", orderId);
       if (error) throw error;
@@ -129,6 +155,33 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
     async email(userId) {
       const { data } = await admin.auth.admin.getUserById(userId);
       return data.user?.email ?? undefined;
+    },
+
+    async payment(orderId) {
+      const { data, error } = await admin.from("billing_payments").select("*").eq("order_id", orderId).maybeSingle();
+      if (error) throw error;
+      return data ? fromPaymentRow(data) : null;
+    },
+
+    async recordRefunds(orderId, refunds) {
+      const { data, error } = await admin.rpc("billing_record_refunds", {
+        p_order_id: orderId,
+        p_refunds: refunds.map((refund) => ({
+          transaction_key: refund.transactionKey,
+          amount: refund.amount,
+          reason: refund.reason,
+          canceled_at: refund.canceledAt,
+        })),
+      });
+      if (error) throw error;
+      const row = data?.[0];
+      if (!row) throw new Error("billing_record_refunds returned nothing");
+      return { refundedAmount: row.refunded_amount, refundedAt: row.refunded_at, added: row.added };
+    },
+
+    async markRefundApplied(orderId, at) {
+      const { error } = await admin.from("billing_payments").update({ refund_applied_at: at.toISOString() }).eq("order_id", orderId);
+      if (error) throw error;
     },
   };
 }
