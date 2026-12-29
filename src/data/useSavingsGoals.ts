@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getDataSource, isCurrentRepository } from "@/data/source";
 import { useLedgerRules } from "@/data/LedgerProvider";
 import { supabase } from "@/lib/supabase";
-import type { GoalInput, SavingsGoal } from "@/lib/savings";
+import { FREE_GOALS, type GoalInput, type SavingsGoal } from "@/lib/savings";
 
 const demo = new WeakMap<object, SavingsGoal[]>();
 type Change = { goal?: SavingsGoal; values: GoalInput } | { goal: SavingsGoal; values?: never };
@@ -46,7 +46,7 @@ export function useSavingsGoals() {
     try {
       if (change) {
         const { goal, values } = change;
-        if (!goal && (!values || (!pro && goals.length))) return false;
+        if (!goal && (!values || (!pro && goals.length >= FREE_GOALS))) return false;
         if (db) {
           const table = db.from("savings_goals");
           // 다른 기기에서 이미 바꾼 잔액이나 목표를 이전 값으로 덮어쓰지 않는다.

@@ -15,7 +15,8 @@ import {
   PageHeader,
   Segmented,
 } from "@/components/ui";
-import { DOW, toLocalYmd } from "@/lib/date";
+import { toLocalYmd } from "@/lib/date";
+import { dayLabel } from "@/lib/day-label";
 import { useTransactions } from "@/data/transactions";
 import type { Txn, TxnDraft } from "@/types";
 import { buildTransactionsCsv, triggerDownload } from "@/lib/exportData";
@@ -39,14 +40,6 @@ type TypeFilter = "all" | "out" | "in";
 interface TxnsPageProps {
   onAdd?: (prefill?: TxnDraft) => void;
   onEditTxn?: (txn: Txn) => void;
-}
-
-function dayLabel(date: string, today: string, yesterday: string): string {
-  const md = date.slice(5).replace("-", ".");
-  if (date === today) return `오늘 ${md}`;
-  if (date === yesterday) return `어제 ${md}`;
-  const [y, m, d] = date.split("-").map(Number);
-  return `${md} ${DOW[new Date(y, m - 1, d).getDay()]}`;
 }
 
 const TxnRow = memo(function TxnRow({

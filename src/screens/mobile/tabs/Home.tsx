@@ -180,7 +180,7 @@ export const MobileHome = ({
   const barPct = Math.min(100, Math.max(0, budget.usedPct));
   // 쓴 돈이 이번 달 합계라 눈금도 급여 주기가 아니라 이번 달을 기준으로 둔다.
   const monthPct = monthProgress(today);
-  const over = budget.usedPct >= 100;
+  const over = budget.tone === "over";
   const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
 
   return (

@@ -97,7 +97,7 @@ export function BudgetHero({ budget: b, monthPct, onAdd, className }: BudgetHero
             className={styles.track}
           >
             <div
-              className={`${styles.fill} ${b.usedPct >= 100 ? styles.fillOver : ""}`}
+              className={`${styles.fill} ${b.tone === "over" ? styles.fillOver : ""}`}
               style={{ width: `${fillPct}%` }}
             />
             <div className={styles.todayLine} style={{ left: `${monthPct}%` }} />

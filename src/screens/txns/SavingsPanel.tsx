@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { ConfirmActions } from "./ConfirmActions";
 import { Button, Field, formatAmount } from "@/components/ui";
 import { useSavingsGoals } from "@/data/useSavingsGoals";
-import { savingsProgress, type SavingsGoal } from "@/lib/savings";
+import { FREE_GOALS, savingsProgress, type SavingsGoal } from "@/lib/savings";
 import styles from "./LedgerTools.module.css";
 
 export function SavingsPanel() {
@@ -10,7 +10,7 @@ export function SavingsPanel() {
   const [editing, setEditing] = useState<SavingsGoal>();
   const heading = useRef<HTMLElement>(null);
   const [message, setMessage] = useState("");
-  const full = !pro && goals.length > 0;
+  const full = !pro && goals.length >= FREE_GOALS;
   // 기한이 지난 목표도 모은 금액이나 이름만 고쳐 저장할 수 있게 원래 목표일까지는 허용한다.
   const minDeadline = editing && editing.deadline < today ? editing.deadline : today;
   function reset() { setEditing(undefined); setMessage(""); }
@@ -22,7 +22,7 @@ export function SavingsPanel() {
         onClick={async () => { if (await save()) reset(); }}>다시 확인</Button></p>}
       {goals.map((goal, index) => {
         const { percent, remaining, monthly } = savingsProgress(goal, today);
-        const paused = !pro && index > 0;
+        const paused = !pro && index >= FREE_GOALS;
         return (
           <div className={styles.row} key={goal.id}>
             <div className={styles.info}>
@@ -43,7 +43,7 @@ export function SavingsPanel() {
           </div>
         );
       })}
-      {full && !editing ? <p className={styles.hint}>무료 플랜은 목표 1개, Pro는 개수 제한 없이 관리할 수 있어요.</p> :
+      {full && !editing ? <p className={styles.hint}>무료 플랜은 목표 {FREE_GOALS}개, Pro는 개수 제한 없이 관리할 수 있어요.</p> :
         <form key={editing?.id ?? "new"} className={styles.form} onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;

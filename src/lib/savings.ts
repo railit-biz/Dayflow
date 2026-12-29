@@ -1,6 +1,9 @@
 export type GoalInput = { name: string; target: number; saved: number; deadline: string };
 export type SavingsGoal = GoalInput & { id: string };
 
+/** 무료 플랜의 저축 목표 개수. DB 의 savings_limit 트리거(0018)와 같은 값이어야 한다. */
+export const FREE_GOALS = 1;
+
 export function savingsProgress({ target, saved, deadline }: GoalInput, today: string) {
   const remaining = Math.max(0, target - saved);
   const [year, month] = today.split("-").map(Number);
