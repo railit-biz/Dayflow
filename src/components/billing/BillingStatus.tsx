@@ -10,7 +10,7 @@ type BillingStatusProps = Pick<
   "summary" | "billingError" | "retryBilling" | "busy" | "notice" | "resume" | "changeCard" | "cancel"
 >;
 
-/** Pro 이용자의 결제 예정일·카드 변경·해지. 설정(PC)과 프로필(모바일)이 함께 쓴다. */
+/** 결제 예정일·카드 변경·해지. 무료 상태에서 재가입 결제를 확인하는 중에도 쓴다. 설정(PC)과 프로필(모바일)이 함께 쓴다. */
 export function BillingStatus({ summary, billingError, retryBilling, busy, notice, resume, changeCard, cancel }: BillingStatusProps) {
   const [confirming, setConfirming] = useState(false);
   const [canceling, setCanceling] = useState(false);
@@ -38,27 +38,32 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
     setError(message);
   };
   const message = error ?? notice;
+  const reserving = view.action === "reserve";
 
   return (
     <div className={styles.box}>
       <p className={view.tone === "alert" ? `${styles.title} ${styles.alert}` : styles.title}>{view.title}</p>
       {view.lines.map((line) => <p key={line} className={styles.line}>{line}</p>)}
 
-      {view.action === "cancel" && (confirming ? (
+      {(view.action === "cancel" || reserving) && (confirming ? (
         <div className={styles.confirm} role="group" aria-label="구독 해지 확인">
           <p className={styles.line} role="status">{cancelNotice(summary)}</p>
           <div className={styles.actions}>
             <Button size="sm" disabled={canceling} onClick={() => setConfirming(false)}>계속 이용하기</Button>
             <Button size="sm" variant="danger" disabled={canceling} onClick={() => void confirmCancel()}>
-              {canceling ? "해지하는 중…" : "해지하기"}
+              {reserving
+                ? canceling ? "예약하는 중…" : "해지 예약하기"
+                : canceling ? "해지하는 중…" : "해지하기"}
             </Button>
           </div>
         </div>
       ) : (
         <div className={styles.actions}>
-          <Button size="sm" disabled={busy} onClick={() => { setError(null); void changeCard(); }}>
-            {busy ? "카드 등록 화면을 여는 중…" : "카드 변경"}
-          </Button>
+          {!reserving && (
+            <Button size="sm" disabled={busy} onClick={() => { setError(null); void changeCard(); }}>
+              {busy ? "카드 등록 화면을 여는 중…" : "카드 변경"}
+            </Button>
+          )}
           <Button size="sm" disabled={busy} onClick={() => { setError(null); setConfirming(true); }}>구독 해지</Button>
         </div>
       ))}

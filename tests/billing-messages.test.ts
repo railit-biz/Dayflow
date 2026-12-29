@@ -5,7 +5,7 @@ import { billingDate, cancelNotice, cardChangeFailure, checkoutTerms, describeBi
 
 const base: BillingSummary = {
   status: "active", billing: "month", cardLabel: "현대 4330****", currentPeriodEnd: "2027-01-30T15:30:00.000Z",
-  nextChargeAt: "2027-01-30T15:30:00.000Z", amount: 3900, pending: false, trialAvailable: false,
+  nextChargeAt: "2027-01-30T15:30:00.000Z", amount: 3900, pending: false, cancelRequested: false, trialAvailable: false,
 };
 
 test("shows billing dates in Korean time regardless of the device timezone", () => {
@@ -26,8 +26,11 @@ test("describes each subscription state with the action that works in it", () =>
   assert.match(describeBilling({ ...base, status: "trialing" })!.title, /체험/);
   assert.equal(describeBilling({ ...base, status: "past_due" })?.tone, "alert");
   assert.equal(describeBilling({ ...base, status: "canceled", nextChargeAt: null, amount: null })?.action, "resume");
-  // 결과를 모르는 청구가 있으면 서버가 해지를 거절하므로 버튼을 두지 않는다.
-  assert.equal(describeBilling({ ...base, pending: true })?.action, null);
+  // 결과를 모르는 청구가 있으면 카드는 바꿀 수 없고 해지만 예약할 수 있다. 재가입 결제를 확인하는 중에도 같다.
+  for (const status of ["trialing", "active", "past_due", "canceled", "expired"] as const) {
+    assert.equal(describeBilling({ ...base, status, pending: true })?.action, "reserve");
+    assert.equal(describeBilling({ ...base, status, pending: true, cancelRequested: true })?.action, null);
+  }
   // 자동결제로 산 Pro 가 아니면 해지할 것이 없다.
   assert.equal(describeBilling({ ...base, status: "none" }), null);
 });
@@ -47,9 +50,9 @@ test("tells an unpaid subscriber when the new card is charged, and explains why 
   const unpaid = describeBilling({ ...base, status: "past_due", nextChargeAt: "2027-01-31T21:00:00.000Z" })!;
   assert.ok(unpaid.lines.some((line) => /바로 결제되지 않고, 2027년 2월 1일에 새 카드로/.test(line)));
   const pending = describeBilling({ ...base, pending: true })!;
-  assert.ok(pending.lines.some((line) => /카드 변경과 해지는 할 수 없어요/.test(line)));
-  // 구독이 끝난 뒤 다시 가입한 결제를 확인하는 중이면 바꾸거나 해지할 것이 없다.
-  assert.ok(!describeBilling({ ...base, status: "expired", pending: true })!.lines.some((line) => /카드 변경/.test(line)));
+  assert.ok(pending.lines.some((line) => /확인이 끝날 때까지 카드는 바꿀 수 없어요/.test(line)));
+  // 구독이 끝난 뒤 다시 가입한 결제를 확인하는 중이면 바꿀 카드가 없다.
+  assert.ok(!describeBilling({ ...base, status: "expired", pending: true })!.lines.some((line) => /바꿀 수 없어요/.test(line)));
 });
 
 test("stays quiet when the card change is canceled and says the old card is kept when it fails", () => {
@@ -69,4 +72,17 @@ test("promises the free trial only after the server confirms it", () => {
   assert.equal(proOffer("월 ₩3,900", { ...base, trialAvailable: false }), "월 ₩3,900");
   // 확인 전이거나 실패하면 구독 정보가 없다.
   assert.equal(proOffer("월 ₩3,900", null), "월 ₩3,900");
+});
+
+test("explains what a cancellation does while the payment result is unknown, before and after reserving it", () => {
+  const outcome = /결제되지 않았으면 바로 해지하고, 결제됐으면 그 기간이 끝날 때 해지해요/;
+  for (const status of ["active", "past_due", "expired"] as const) {
+    const pending = { ...base, status, pending: true };
+    assert.match(cancelNotice(pending), outcome);
+    // 이미 결제됐을 수 있으므로 더 결제되지 않는다고 단정하지 않는다.
+    assert.doesNotMatch(cancelNotice(pending), /결제되지 않아요/);
+    const reserved = describeBilling({ ...pending, cancelRequested: true })!;
+    assert.equal(reserved.title, "해지를 예약했어요");
+    assert.ok(reserved.lines.some((line) => outcome.test(line)));
+  }
 });

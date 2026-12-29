@@ -16,11 +16,13 @@ export interface BillingView {
   tone: "normal" | "alert";
   title: string;
   lines: string[];
-  /** cancel 이면 카드도 바꿀 수 있다. */
-  action: "cancel" | "resume" | null;
+  /** cancel 이면 카드도 바꿀 수 있다. reserve 는 결제 결과를 확인하는 중이라 해지 예약만 된다. */
+  action: "cancel" | "reserve" | "resume" | null;
 }
 
-/** Pro 이용 중인 사람에게 보여 줄 구독 상태. 자동결제로 산 Pro 가 아니면 null. */
+const RESERVED_OUTCOME = "결제되지 않았으면 바로 해지하고, 결제됐으면 그 기간이 끝날 때 해지해요.";
+
+/** 구독 상태와 할 수 있는 일. 무료 상태에서 재가입 결제를 확인하는 중에도 쓴다. 자동결제로 산 Pro 가 아니면 null. */
 export function describeBilling(summary: BillingSummary): BillingView | null {
   const { status, billing, cardLabel, currentPeriodEnd, nextChargeAt, amount } = summary;
   const card = cardLabel ? [`결제 카드 ${cardLabel}`] : [];
@@ -30,8 +32,11 @@ export function describeBilling(summary: BillingSummary): BillingView | null {
   const plan = billing ? `${BILLING_LABEL[billing]} 구독` : "구독";
 
   if (summary.pending) {
-    const locked = isRenewing(status) ? ["이중 결제를 막기 위해 확인이 끝날 때까지 카드 변경과 해지는 할 수 없어요."] : [];
-    return { tone: "normal", title: "결제 결과를 확인하고 있어요", lines: ["하루 안에 자동으로 반영돼요.", ...locked, ...card], action: null };
+    if (summary.cancelRequested) {
+      return { tone: "normal", title: "해지를 예약했어요", lines: ["결제 결과를 확인하고 있어요.", RESERVED_OUTCOME, ...card], action: null };
+    }
+    const locked = isRenewing(status) ? ["이중 결제를 막기 위해 확인이 끝날 때까지 카드는 바꿀 수 없어요."] : [];
+    return { tone: "normal", title: "결제 결과를 확인하고 있어요", lines: ["하루 안에 자동으로 반영돼요.", ...locked, ...card], action: "reserve" };
   }
   if (status === "trialing") return { tone: "normal", title: `${plan} · 무료 체험 중`, lines: [...next, ...card], action: "cancel" };
   if (status === "active") return { tone: "normal", title: plan, lines: [...next, ...card], action: "cancel" };
@@ -51,7 +56,8 @@ export function describeBilling(summary: BillingSummary): BillingView | null {
 }
 
 /** 해지 확인 문구. */
-export function cancelNotice({ status, currentPeriodEnd }: BillingSummary): string {
+export function cancelNotice({ status, currentPeriodEnd, pending }: BillingSummary): string {
+  if (pending) return `결제 결과를 확인하고 있어서 해지를 예약해 둘게요. ${RESERVED_OUTCOME}`;
   return status === "past_due" || !currentPeriodEnd
     ? "해지하면 바로 무료 플랜으로 바뀌고 더 결제되지 않아요."
     : `해지해도 ${billingDate(currentPeriodEnd)}까지 Pro를 쓸 수 있고, 그 뒤로는 결제되지 않아요.`;

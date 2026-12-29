@@ -24,7 +24,7 @@ function memoryStore() {
       if (!rows.has(userId)) {
         rows.set(userId, {
           userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null,
+          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null,
         });
       }
       return { ...rows.get(userId)! };

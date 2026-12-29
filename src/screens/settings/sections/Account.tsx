@@ -43,7 +43,9 @@ export const AccountSection = () => {
               <p className={styles.planDesc}>스티커 최대 {STICKY_LIMIT.free}장 · Pro는 {STICKY_LIMIT.pro}장</p>
             </div>
           </div>
-          {summary && !summary.pending ? (
+          {summary?.pending ? (
+            <BillingStatus {...plan} />
+          ) : summary ? (
             <div className={styles.upgrade}>
               <PlanPicker value={billing} onChange={setBilling} disabled={busy} />
               <p className={styles.planDesc}>{offer.terms}</p>
@@ -58,9 +60,7 @@ export const AccountSection = () => {
                   ? "결제 준비 중이에요. 곧 열릴 예정이에요."
                   : billingError
                     ? "결제 정보를 확인하지 못했어요."
-                    : summary?.pending
-                      ? "결제 결과를 확인하고 있어요. 하루 안에 자동으로 반영돼요."
-                      : "결제 정보를 확인하고 있어요…"}
+                    : "결제 정보를 확인하고 있어요…"}
               </span>
               {billingError && <Button onClick={retryBilling}>다시 확인</Button>}
             </div>
@@ -75,7 +75,7 @@ export const AccountSection = () => {
         </div>
       )}
 
-      {notice && access !== "pro" && (
+      {notice && access !== "pro" && !summary?.pending && (
         <div className={styles.status} role="status">
           {notice}
         </div>
