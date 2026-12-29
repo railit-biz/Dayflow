@@ -26,6 +26,7 @@ export function useMobileNavigation(initialTab: MobileTab, sheets: OpenSheets) {
   const { tab, stackTop, memoId } = mobileLocation(pathname, searchParams, initialTab);
   const pendingHref = useRef<string | null>(null);
   const [newMemoOpen, setNewMemoOpen] = useState(false);
+  const closeMemoScreen = useRef<(() => void) | null>(null);
   const newMemoShown = !memoId && tab === "memo" && !stackTop && newMemoOpen;
   const memoDetailsOpen = !!memoId || newMemoShown;
 
@@ -35,9 +36,9 @@ export function useMobileNavigation(initialTab: MobileTab, sheets: OpenSheets) {
       sheets.requestClose();
       return;
     }
-    // 적던 태그는 포커스를 잃을 때, 제목과 본문은 편집기가 사라질 때 저장된다.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    setNewMemoOpen(false);
+    // 화면의 '뒤로' 버튼과 같은 닫기다. 저장을 기다리고, 실패하면 열린 채로 둔다.
+    if (closeMemoScreen.current) closeMemoScreen.current();
+    else setNewMemoOpen(false);
   });
 
   useEffect(() => {
@@ -93,6 +94,7 @@ export function useMobileNavigation(initialTab: MobileTab, sheets: OpenSheets) {
     popStack,
     openMemo,
     closeMemo,
+    closeMemoScreen,
     openNewMemo: () => setNewMemoOpen(true),
   };
 }

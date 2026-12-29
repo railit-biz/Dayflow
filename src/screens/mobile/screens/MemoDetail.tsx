@@ -12,11 +12,13 @@ import styles from "./MemoDetail.module.css";
 interface MemoDetailScreenProps {
   /** 열 메모. 없으면 빈 메모를 하나 만들어 편집한다. */
   memoId?: string;
+  /** 브라우저 뒤로가기가 이 화면의 닫기를 부를 수 있게 넘긴다. */
+  closeRef: { current: (() => void) | null };
   onClose: () => void;
 }
 
 /** 모바일 메모 편집 화면 — PC 와 같은 MemoEditor 를 전체 화면으로 띄운다. */
-export const MemoDetailScreen = ({ memoId, onClose }: MemoDetailScreenProps) => {
+export const MemoDetailScreen = ({ memoId, closeRef, onClose }: MemoDetailScreenProps) => {
   const { all, status, upsert } = useMemos();
   const [newMemo, setNewMemo] = useState<MemoDoc | null>(null);
   const [failed, setFailed] = useState(false);
@@ -51,6 +53,11 @@ export const MemoDetailScreen = ({ memoId, onClose }: MemoDetailScreenProps) => 
       creating.current = false;
     }
   }, [upsert]);
+
+  useEffect(() => {
+    closeRef.current = close;
+    return () => { closeRef.current = null; };
+  });
 
   useEffect(() => {
     if (memoId || created.current) return;

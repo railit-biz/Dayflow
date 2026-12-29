@@ -63,7 +63,7 @@ const todayLabel = () =>
 
 const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   const sheets = useMobileSheets();
-  const { tab, stackTop, memoId, memoDetailsOpen, navigate, popStack, openMemo, closeMemo, openNewMemo } =
+  const { tab, stackTop, memoId, memoDetailsOpen, navigate, popStack, openMemo, closeMemo, closeMemoScreen, openNewMemo } =
     useMobileNavigation(initialTab, {
       open: sheets.anyOpen,
       requestClose: () => {
@@ -273,6 +273,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         <MemoDetailScreen
           key={memoId ? `memo-${memoId}` : "new"}
           memoId={memoId}
+          closeRef={closeMemoScreen}
           onClose={closeMemo}
         />
       )}
