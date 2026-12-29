@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MemoDoc } from "@/types";
 import { createMemoDraft, useMemos } from "@/data/memos";
 import { useDialog } from "@/hooks/useDialog";
@@ -13,6 +13,53 @@ interface MemoDetailScreenProps {
   /** 열 메모. 없으면 빈 메모를 하나 만들어 편집한다. */
   memoId?: string;
   onClose: () => void;
+}
+
+/** iOS 는 키보드가 떠도 fixed 화면이 줄지 않는다. 키보드에 가린 만큼 안쪽을 줄이고 커서를 보이게 한다. */
+function useKeyboardInsets() {
+  const shell = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [insets, setInsets] = useState({ top: 0, bottom: 0 });
+
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      let top = 0;
+      let bottom = 0;
+      const bounds = shell.current?.getBoundingClientRect();
+      // 손가락으로 확대한 상태는 키보드가 아니다.
+      if (bounds && Math.abs(viewport.scale - 1) < 0.01) {
+        top = Math.max(0, Math.round(viewport.offsetTop - bounds.top));
+        bottom = Math.max(0, Math.round(bounds.bottom - viewport.offsetTop - viewport.height));
+        if (top + bottom <= 40) top = bottom = 0;
+      }
+      setInsets((prev) => prev.top === top && prev.bottom === bottom ? prev : { top, bottom });
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const active = document.activeElement;
+    const scroller = body.current;
+    if (insets.bottom === 0 || !scroller || !(active instanceof HTMLElement) || !scroller.contains(active)) return;
+    // 본문은 화면보다 길 수 있어 칸이 아니라 커서 위치를 기준으로 맞춘다.
+    const selection = active.isContentEditable ? window.getSelection() : null;
+    const node = selection?.focusNode;
+    const line = node instanceof HTMLElement ? node : node?.parentElement;
+    const caret = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
+    const target = caret?.height ? caret : (line ?? active).getBoundingClientRect();
+    const hidden = target.bottom + 16 - scroller.getBoundingClientRect().bottom;
+    if (hidden > 0) scroller.scrollTop += hidden;
+  }, [insets.bottom]);
+
+  return { shell, body, insets };
 }
 
 /** 모바일 메모 편집 화면 — PC 와 같은 MemoEditor 를 전체 화면으로 띄운다. */
@@ -34,6 +81,7 @@ export const MemoDetailScreen = ({ memoId, onClose }: MemoDetailScreenProps) => 
     if (saved && flush === flushEditor.current && dialog.current) onClose();
   };
   const dialog = useDialog(true, close, "panel");
+  const { shell, body, insets } = useKeyboardInsets();
   // StrictMode 의 effect 이중 실행에서 메모가 두 개 생기지 않게 막는다.
   const created = useRef(false);
   const memo = memoId ? all.find(({ id }) => String(id) === memoId) : newMemo;
@@ -59,38 +107,40 @@ export const MemoDetailScreen = ({ memoId, onClose }: MemoDetailScreenProps) => 
   }, [memoId, create]);
 
   return (
-    <div
-      ref={dialog}
-      className={styles.screen}
-      role="dialog"
-      aria-modal="true"
-      aria-label="메모 편집"
-      tabIndex={-1}
-    >
-      <SubHeader title={memoId ? "메모" : "새 메모"} onBack={close} />
-      <div className={styles.body}>
-        {memo ? (
-          <MemoEditor memo={memo} onDeleted={onClose} flushBeforeLeave={flushEditor} />
-        ) : memoId ? (
-          <MobileListState
-            status={status}
-            loading="메모를 불러오고 있어요…"
-            error="메모를 불러오지 못했어요"
-            empty={{
-              title: "메모를 찾을 수 없어요",
-              description: "삭제되었거나 이 계정에서 볼 수 없는 메모예요.",
-            }}
-          />
-        ) : failed ? (
-          <MobileScreenState
-            tone="error"
-            title="새 메모를 만들지 못했어요"
-            description="연결을 확인하고 다시 시도해 주세요."
-            onRetry={() => void create()}
-          />
-        ) : (
-          <MobileScreenState tone="status" title="새 메모를 준비하고 있어요…" />
-        )}
+    <div ref={shell} className={styles.screen} style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <div
+        ref={dialog}
+        className={styles.panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label="메모 편집"
+        tabIndex={-1}
+      >
+        <SubHeader title={memoId ? "메모" : "새 메모"} onBack={close} />
+        <div ref={body} className={styles.body}>
+          {memo ? (
+            <MemoEditor compact memo={memo} onDeleted={onClose} flushBeforeLeave={flushEditor} />
+          ) : memoId ? (
+            <MobileListState
+              status={status}
+              loading="메모를 불러오고 있어요…"
+              error="메모를 불러오지 못했어요"
+              empty={{
+                title: "메모를 찾을 수 없어요",
+                description: "삭제되었거나 이 계정에서 볼 수 없는 메모예요.",
+              }}
+            />
+          ) : failed ? (
+            <MobileScreenState
+              tone="error"
+              title="새 메모를 만들지 못했어요"
+              description="연결을 확인하고 다시 시도해 주세요."
+              onRetry={() => void create()}
+            />
+          ) : (
+            <MobileScreenState tone="status" title="새 메모를 준비하고 있어요…" />
+          )}
+        </div>
       </div>
     </div>
   );

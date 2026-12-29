@@ -3,10 +3,21 @@
   position: fixed;
   inset: 0;
   z-index: 40;
-  display: flex;
-  flex-direction: column;
   background: var(--paper);
   color: var(--ink);
+}
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+/* 공용 머리줄은 본문 여백 안에 놓인다. 이 화면은 여백이 없어 직접 준다. */
+.panel > header {
+  flex: none;
+  margin: 0;
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4) var(--space-2);
 }
 
 .body {
@@ -14,5 +25,7 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  /* 위에 붙은 서식 줄에 가리지 않게 한다. */
+  scroll-padding-top: 68px;
   padding-bottom: env(safe-area-inset-bottom);
 }

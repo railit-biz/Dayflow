@@ -19,6 +19,8 @@ import styles from "./MemoEditor.module.css";
 
 import type { MemoEditorProps } from "./MemoEditor";
 
+const COMPACT_CARET = { top: 68, right: 0, bottom: 16, left: 0 };
+
 export default function RichTextEditor({
   memo,
   onClose,
@@ -26,6 +28,7 @@ export default function RichTextEditor({
   onSaved,
   flushBeforeLeave,
   onPendingChange,
+  compact = false,
   className,
 }: MemoEditorProps) {
   const { all, upsert, remove } = useMemos();
@@ -114,6 +117,8 @@ export default function RichTextEditor({
     ],
     content: active.body,
     editorProps: {
+      // 위에 붙어 있는 서식 줄(60px)에 커서가 가리지 않게 한다.
+      ...(compact && { scrollThreshold: COMPACT_CARET, scrollMargin: COMPACT_CARET }),
       attributes: {
         class: styles.body,
         spellcheck: "false",
@@ -304,6 +309,28 @@ export default function RichTextEditor({
 
   // ── 정보 팝오버 ──
   const [infoOpen, setInfoOpen] = useState(false);
+  const infoButton = useRef<HTMLButtonElement>(null);
+  const infoPanel = useRef<HTMLDivElement>(null);
+  const closeInfo = () => {
+    setInfoOpen(false);
+    infoButton.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!infoOpen) return;
+    infoPanel.current?.focus({ preventScroll: true });
+    // 모바일 편집 화면(useDialog)이 document 에서 Esc 를 받아 메모를 닫으므로 캡처 단계에서 먼저 처리한다.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+      // 위에 다른 모달이 열려 있으면 그 모달이 먼저 닫힌다.
+      const modal = event.target instanceof Element ? event.target.closest('[aria-modal="true"]') : null;
+      if (modal && !modal.contains(infoPanel.current)) return;
+      event.preventDefault();
+      setInfoOpen(false);
+      infoButton.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, [infoOpen]);
   const infoId = useId();
   const folderSelectId = useId();
 
@@ -323,7 +350,7 @@ export default function RichTextEditor({
       ];
 
   return (
-    <div inert={deletePending} className={`${styles.editor}${className ? ` ${className}` : ""}`}>
+    <div inert={deletePending} className={`${styles.editor}${compact ? ` ${styles.compact}` : ""}${className ? ` ${className}` : ""}`}>
       <div className={styles.head}>
         <div className={styles.meta}>
           <label htmlFor={folderSelectId} className={styles.srOnly}>
@@ -372,6 +399,7 @@ export default function RichTextEditor({
             <Icon name={active.starred ? "starFilled" : "star"} size={16} />
           </IconButton>
           <IconButton
+            ref={infoButton}
             size="sm"
             variant="ghost"
             aria-label="메모 정보"
@@ -424,9 +452,9 @@ export default function RichTextEditor({
               type="button"
               className={styles.infoScrim}
               aria-label="메모 정보 닫기"
-              onClick={() => setInfoOpen(false)}
+              onClick={closeInfo}
             />
-            <div id={infoId} className={styles.info} role="dialog" aria-label="메모 정보">
+            <div ref={infoPanel} id={infoId} tabIndex={-1} className={styles.info} role="dialog" aria-label="메모 정보">
               <p className={styles.infoTitle}>이 메모 정보</p>
               <dl className={styles.infoList}>
                 <dt>마지막 편집</dt>
@@ -451,38 +479,42 @@ export default function RichTextEditor({
         )}
       </div>
 
-      <div className={styles.toolbar} role="toolbar" aria-label="서식">
-        {tools.map((t) =>
-          t.sep ? (
-            <span key={t.key} className={styles.tbSep} aria-hidden="true" />
-          ) : (
-            <button
-              key={t.key}
-              type="button"
-              className={styles.tool}
-              title={t.label}
-              aria-label={t.label}
-              aria-pressed={t.key === "img" ? undefined : t.on}
-              onClick={t.run}
-            >
-              <Icon name={t.icon} size={16} />
-            </button>
-          ),
-        )}
-        <span className={styles.saveStatus} role="status">
-          {saveStatus === "error" ? "저장 실패" : pending
-            ? "저장 중…" : saveStatus === "saved" ? "저장했어요" : "자동 저장"}
-        </span>
-      </div>
-      {saveStatus === "error" && (
-        <div className={styles.saveError}>
-          <span role="alert">{SAVE_FAILED}</span>
-          <Button size="sm" variant="secondary" onClick={() => void flushEdits()}>
-            다시 저장
-          </Button>
+      <div className={styles.bar}>
+        <div className={styles.toolbar}>
+          <div className={styles.tools} role="toolbar" aria-label="서식">
+            {tools.map((t) =>
+              t.sep ? (
+                <span key={t.key} className={styles.tbSep} aria-hidden="true" />
+              ) : (
+                <button
+                  key={t.key}
+                  type="button"
+                  className={styles.tool}
+                  title={t.label}
+                  aria-label={t.label}
+                  aria-pressed={t.key === "img" ? undefined : t.on}
+                  onClick={t.run}
+                >
+                  <Icon name={t.icon} size={16} />
+                </button>
+              ),
+            )}
+          </div>
+          <span className={styles.saveStatus} role="status">
+            {saveStatus === "error" ? "저장 실패" : pending
+              ? "저장 중…" : saveStatus === "saved" ? "저장했어요" : "자동 저장"}
+          </span>
         </div>
-      )}
-      {deleteError && <p className={styles.saveError} role="alert">{deleteError}</p>}
+        {saveStatus === "error" && (
+          <div className={styles.saveError}>
+            <span role="alert">{SAVE_FAILED}</span>
+            <Button size="sm" variant="secondary" onClick={() => void flushEdits()}>
+              다시 저장
+            </Button>
+          </div>
+        )}
+        {deleteError && <p className={styles.saveError} role="alert">{deleteError}</p>}
+      </div>
 
       <div className={styles.paper}>
         <input

@@ -341,6 +341,28 @@
   }
 }
 
+/* 태블릿: 누르는 자리 44px */
+@media (pointer: coarse) {
+  .folderItem,
+  .tagPill {
+    min-height: 44px;
+  }
+  .tagPill {
+    padding: 0 var(--space-3);
+  }
+  .memoStar,
+  .memoTrash {
+    width: 44px;
+    height: 44px;
+  }
+  .memoStar {
+    right: 48px;
+  }
+  .memoMain {
+    padding-right: 96px;
+  }
+}
+
 /* 사이드바와 본문 여백을 뺀 뒤에도 편집기에 440px 이상 남긴다. */
 @container memo-page (width < 1040px) {
   .layout {
