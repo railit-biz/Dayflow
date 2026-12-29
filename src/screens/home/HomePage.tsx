@@ -11,6 +11,7 @@ import { preferredPayday } from "@/lib/payday";
 import type { SetPreference } from "@/data/preferences";
 import type { EventDraft, Tweaks, Txn } from "@/types";
 import { computeHomeBudget } from "@/lib/home-budget";
+import { monthProgress } from "@/lib/month-progress";
 import { BudgetHero, budgetHeadline } from "./BudgetHero";
 import { Upcoming } from "./Upcoming";
 import { RecentTxns } from "./RecentTxns";
@@ -18,7 +19,6 @@ import { Checklist } from "./Checklist";
 import { DeskBoard } from "./StickyNotes";
 import { MiniCalendar } from "./MiniCalendar";
 import { FocusTimer } from "./FocusTimer";
-import { monthProgress } from "./monthProgress";
 import styles from "./HomePage.module.css";
 
 // 홈 카드 배치는 docs/redesign-2026-12.md §5.2 참고.

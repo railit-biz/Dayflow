@@ -100,7 +100,7 @@ test("내 보드의 자주 쓰는 정보는 간격이 좁고 키보드 편집 �
   await expect(row.getByRole("button", { name: /복사$/ })).toBeFocused();
 });
 
-test("예산 아래에 내 보드가 보이고 최근 거래로 키보드 이동이 이어진다", async ({ page }) => {
+test("예산 아래에 내 보드가 보이고 키보드 이동이 화면 순서를 따른다", async ({ page }) => {
   await page.goto("/dashboard");
   const main = page.getByRole("main");
   const budget = main.getByRole("heading", { name: /^\d+월 예산$/ });
@@ -118,7 +118,26 @@ test("예산 아래에 내 보드가 보이고 최근 거래로 키보드 이동
   }
 
   const pins = main.getByRole("region", { name: "자주 쓰는 정보", exact: true });
-  await pins.getByRole("button", { name: /삭제$/ }).last().focus();
+  const lastPin = pins.getByRole("button", { name: /삭제$/ }).last();
+  const tasks = main.getByRole("heading", { name: "오늘 할 일", exact: true });
+  const top = (heading: typeof tasks) => heading.evaluate((node) => node.getBoundingClientRect().top);
+
+  // 좁은 창은 위젯 순서 그대로 한 줄이라 내 보드 다음이 오늘 할 일이다.
+  expect(await top(board)).toBeLessThan(await top(tasks));
+  expect(await top(tasks)).toBeLessThan(await top(recent));
+  const newTask = main.getByRole("textbox", { name: "새 할 일", exact: true });
+  await lastPin.focus();
+  await page.keyboard.press("Tab");
+  await expect(newTask).toBeFocused();
+
+  // 창을 넓혀 두 칸으로 나뉘어도 적던 글과 포커스가 남는다.
+  await newTask.fill("적던 할 일");
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const left = (heading: typeof tasks) => heading.evaluate((node) => node.getBoundingClientRect().left);
+  await expect.poll(async () => (await left(tasks)) - (await left(board))).toBeGreaterThan(300);
+  await expect(newTask).toHaveValue("적던 할 일");
+  await expect(newTask).toBeFocused();
+  await lastPin.focus();
   await page.keyboard.press("Tab");
   await expect(main.getByRole("link", { name: "전체 거래", exact: true })).toBeFocused();
 });
