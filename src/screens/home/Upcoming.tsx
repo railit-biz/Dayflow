@@ -1,148 +1,47 @@
-"use client";
-
-import { useMemo } from "react";
-import Link from "next/link";
-import { Amount, Badge, Button, Card, EmptyState } from "@/components/ui";
-import { useEvents } from "@/data/events";
-import { expandEvents } from "@/lib/event-occurrences";
-import { nextBillingDate, useSubscriptions } from "@/data/subscriptions";
-import type { CalendarEvent, EventDraft, Subscription } from "@/types";
-import { daysBetween, startOfDay } from "@/lib/home-budget";
-import { toLocalYmd as toYmd } from "@/lib/date";
+import { useId } from "react";
+import { Amount, Badge, Button, Card, EmptyState, TextLink } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
+import accessibility from "@/components/ui/visuallyHidden.module.css";
+import type { EventDraft } from "@/types";
+import type { UpcomingItem } from "./upcomingItems";
 import styles from "./Upcoming.module.css";
 
-// docs/redesign-2026-12.md §5.2 — 다가오는 일.
-// 앞으로 14일의 일정 + 구독 결제일 + 다음 급여일을 날짜순으로 최대 6줄, 날짜별로 묶는다.
-
-const WINDOW_DAYS = 14;
-const MAX_ROWS = 6;
-const DOW = ["일", "월", "화", "수", "목", "금", "토"];
-
-type UpcomingItem =
-  | { kind: "event"; key: string; date: Date; event: CalendarEvent }
-  | { kind: "sub"; key: string; date: Date; sub: Subscription }
-  | { kind: "payday"; key: string; date: Date; amount: number };
-
-function parseYmd(s: string): Date {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, (m || 1) - 1, d || 1);
-}
-
-function dayLabel(date: Date, today: Date): string {
-  const base = `${date.getDate()}일 ${DOW[date.getDay()]}`;
-  const diff = daysBetween(today, date);
-  if (diff === 0) return `오늘 · ${base}`;
-  if (diff === 1) return `내일 · ${base}`;
-  if (date.getMonth() !== today.getMonth())
-    return `${date.getMonth() + 1}월 ${base}`;
-  return base;
-}
-
 export interface UpcomingProps {
-  /** 다음 급여일. 급여 기록이 없으면 null (행을 만들지 않는다) */
-  nextPayday: Date | null;
-  /** 다음 급여 예상 금액 (가장 최근 급여 입금액) */
-  payAmount: number;
+  /** upcomingItems 결과 */
+  items: readonly UpcomingItem[];
+  /** 오늘 "YYYY-MM-DD" — 빈 화면에서 추가할 일정의 날짜 */
+  today: string;
+  /** 다음 급여일 전까지 나갈 구독료. 0 이면 아래 줄을 그리지 않는다. */
   reserved: number;
   onEditEvent: (draft?: EventDraft) => void;
-  className?: string;
 }
 
-export function Upcoming({
-  nextPayday,
-  payAmount,
-  reserved,
-  onEditEvent,
-  className,
-}: UpcomingProps) {
-  const { data: events } = useEvents();
-  const { all: subs } = useSubscriptions();
-  const today = startOfDay(new Date());
-  const todayKey = toYmd(today);
-  const paydayKey = nextPayday ? toYmd(nextPayday) : "";
-
-  const groups = useMemo(() => {
-    const start = parseYmd(todayKey);
-    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + WINDOW_DAYS);
-    const items: UpcomingItem[] = [];
-
-    // 반복 일정은 이 기간 안의 발생일로 펼친다 (end 는 포함하지 않음)
-    const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
-    for (const o of expandEvents(events, todayKey, toYmd(lastDay))) {
-      items.push({ kind: "event", key: `e-${o.event.id}-${o.date}`, date: parseYmd(o.date), event: o.event });
-    }
-    const payday = paydayKey ? parseYmd(paydayKey) : null;
-    for (const s of subs) {
-      if (s.status !== "active") continue;
-      const d = nextBillingDate(s, start);
-      if (!d) continue;
-      if (d < end) items.push({ kind: "sub", key: `s-${s.id}`, date: d, sub: s });
-    }
-    if (payday) items.push({ kind: "payday", key: "payday", date: payday, amount: payAmount });
-
-    const rank = (it: UpcomingItem) => (it.kind === "payday" ? 0 : it.kind === "sub" ? 1 : 2);
-    items.sort((a, b) => {
-      const d = a.date.getTime() - b.date.getTime();
-      if (d !== 0) return d;
-      const r = rank(a) - rank(b);
-      if (r !== 0) return r;
-      if (a.kind === "event" && b.kind === "event")
-        return (a.event.startTime ?? "").localeCompare(b.event.startTime ?? "");
-      return 0;
-    });
-
-    const out: { key: string; label: string; items: UpcomingItem[] }[] = [];
-    for (const it of items.slice(0, MAX_ROWS)) {
-      const key = toYmd(it.date);
-      const last = out[out.length - 1];
-      if (last && last.key === key) last.items.push(it);
-      else out.push({ key, label: dayLabel(it.date, start), items: [it] });
-    }
-    return out;
-  }, [events, subs, todayKey, paydayKey, payAmount]);
-
+/** 홈 "다가오는 일" */
+export function Upcoming({ items, today, reserved, onEditEvent }: UpcomingProps) {
   return (
     <Card
       as="section"
       heading="다가오는 일"
-      actions={
-        <Link href="/dashboard/calendar" className={styles.link}>
-          캘린더
-        </Link>
-      }
-      className={`${styles.card} ${className ?? ""}`}
+      actions={<TextLink href="/dashboard/calendar">캘린더</TextLink>}
+      className={styles.card}
     >
-      {groups.length === 0 ? (
+      {items.length === 0 ? (
         <EmptyState
           compact
           title="앞으로 2주 동안 예정된 일이 없어요"
           description="일정을 추가하면 여기에서 먼저 보여드려요."
           action={
-            <Button size="sm" onClick={() => onEditEvent({ date: todayKey })}>
+            <Button size="sm" onClick={() => onEditEvent({ date: today })}>
               일정 추가
             </Button>
           }
         />
       ) : (
-        <div className={styles.groups}>
-          {groups.map((g) => (
-            <div key={g.key} className={styles.group}>
-              <p className={styles.dayLabel}>
-                <time dateTime={g.key}>{g.label}</time>
-              </p>
-              <ul className={styles.list}>
-                {g.items.map((it) => (
-                  <li key={it.key}>
-                    <UpcomingRow item={it} onEditEvent={onEditEvent} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+        <ul className={styles.list}>
+          {items.map((item) => <UpcomingRow key={item.key} item={item} today={today} onEditEvent={onEditEvent} />)}
+        </ul>
       )}
-
-      {nextPayday && reserved > 0 && (
+      {reserved > 0 && (
         <p className={styles.footer}>
           예정 구독료 <b><Amount value={reserved} /></b>
         </p>
@@ -151,49 +50,44 @@ export function Upcoming({
   );
 }
 
-function UpcomingRow({
-  item,
-  onEditEvent,
-}: {
+function UpcomingRow({ item, today, onEditEvent }: {
   item: UpcomingItem;
-  onEditEvent: (draft?: EventDraft) => void;
+  today: string;
+  onEditEvent: UpcomingProps["onEditEvent"];
 }) {
-  if (item.kind === "event") {
-    const e = item.event;
-    const time = e.allDay ? "종일" : (e.startTime ?? "");
-    return (
-      <button
-        type="button"
-        className={`${styles.row} ${styles.rowButton}`}
-        onClick={() => onEditEvent(e)}
-        aria-label={`${e.title} 일정 수정`}
-      >
-        <Badge className={styles.badge}>일정</Badge>
-        <span className={styles.title}>{e.title}</span>
-        <span className={styles.meta}>{time}</span>
-      </button>
-    );
-  }
-  if (item.kind === "sub") {
-    return (
-      <div className={styles.row}>
-        <Badge className={styles.badge}>결제</Badge>
-        <span className={styles.title}>{item.sub.name}</span>
-        <Amount value={item.sub.price} className={styles.amount} />
-      </div>
-    );
-  }
+  const id = useId();
   return (
-    <div className={styles.row}>
-      <Badge tone="income" className={styles.badge}>
-        입금
-      </Badge>
-      <span className={styles.title}>월급 (예상)</span>
-      {item.amount > 0 ? (
-        <Amount value={item.amount} type="in" className={styles.amount} />
+    <li className={styles.row}>
+      <span className={cx(styles.day, item.date === today && styles.today)}>
+        <time id={`${id}-day`} dateTime={item.date} className={item.firstOfDay ? undefined : accessibility.visuallyHidden}>
+          {item.dayLabel}
+        </time>
+      </span>
+      {item.kind === "event" ? (
+        <button
+          type="button"
+          className={cx(styles.body, styles.button)}
+          onClick={() => onEditEvent(item.event)}
+          aria-label={`${item.event.title} 일정 수정`}
+          aria-describedby={`${id}-day ${id}-time`}
+        >
+          <Badge>일정</Badge>
+          <span className={styles.title}>{item.event.title}</span>
+          <span id={`${id}-time`} className={styles.meta}>{item.event.allDay ? "종일" : item.event.startTime}</span>
+        </button>
+      ) : item.kind === "sub" ? (
+        <div className={styles.body}>
+          <Badge>결제</Badge>
+          <span className={styles.title}>{item.sub.name}</span>
+          <Amount value={item.sub.price} />
+        </div>
       ) : (
-        <span />
+        <div className={styles.body}>
+          <Badge tone="income">입금</Badge>
+          <span className={styles.title}>월급 (예상)</span>
+          {item.amount > 0 && <Amount value={item.amount} type="in" />}
+        </div>
       )}
-    </div>
+    </li>
   );
 }

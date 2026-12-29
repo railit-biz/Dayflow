@@ -1,102 +1,54 @@
-/* RecentTxns — docs/redesign-2026-12.md §5.2 (홈 2행, 최근 거래) */
+/* 홈 — 최근 거래. 표의 줄 높이·구분선은 공용 Table 이 맡는다. */
 
-/* Card 는 padding="none". 여백은 머리줄·표 감싸개가 나눠 갖는다 (감싸개 12 + 표 칸 12 = 카드 안쪽 24) */
 .card {
+  display: flex;
+  flex-direction: column;
   font-size: var(--text-base);
-  line-height: var(--leading-normal);
 }
-/* Card 머리줄을 표 칸 안쪽 여백에 맞춘다 */
 .card > :first-child {
-  padding: var(--space-6) var(--space-6) 0;
-  margin-bottom: var(--space-2);
+  margin: 0;
+  padding: var(--space-5) var(--space-6) var(--space-2);
 }
-
-.link {
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* 옆 캘린더가 길면 표가 남는 높이를 나눠 갖는다 */
+.card > :last-child {
+  flex: 1;
 }
-.link:hover {
-  color: var(--ink);
-}
-
-.scroll {
-  overflow-x: auto;
-  padding: 0 var(--space-3) var(--space-2);
-}
-
 .table {
-  width: 100%;
-  min-width: 480px;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: var(--text-base);
-}
-.table th,
-.table td {
-  height: 52px;
-  padding: 0 var(--space-3);
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-}
-.table thead th {
-  height: 36px;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-3);
-}
-.table tbody tr:last-child td,
-.table tbody tr:last-child th {
-  border-bottom: 0;
-}
-.table tbody tr:hover {
-  background: var(--sunken);
+  height: 100%;
 }
 
 .colDate {
-  width: 14%;
+  width: 15%;
 }
 .colLabel {
-  width: 48%;
+  width: 45%;
 }
 .colCat {
-  width: 16%;
+  width: 14%;
 }
 .colAmount {
   width: 18%;
 }
-.colEdit {
-  width: 44px;
-}
 
+/* position: 화면 밖 날짜가 표 안에 머물게 한다 */
+.date {
+  position: relative;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
 .label {
   max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: var(--weight-medium);
-  color: var(--ink);
+  white-space: nowrap;
 }
 .note {
   font-weight: var(--weight-regular);
   color: var(--ink-3);
 }
-.muted {
-  color: var(--ink-2);
-}
-.table .num {
-  text-align: right;
-}
 .table .edit {
-  padding: 0 var(--space-1);
+  position: relative;
+  width: 8%;
+  padding: 0 var(--space-4) 0 0;
   text-align: right;
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

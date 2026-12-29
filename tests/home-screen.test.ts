@@ -1,49 +1,46 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { homeLayout, moveWidget } from "@/lib/home-widgets";
-import { neighborTask, splitTasks } from "@/screens/home/checklistOrder";
-import { homeRows } from "@/screens/home/homeRows";
+import { hasVisibleWidget, homeLayout, moveWidget, toggleWidget, visibleWidgets } from "@/lib/home-widgets";
+import { neighborTask, splitTasks, taskInHash } from "@/screens/home/checklistOrder";
+import { homeCells } from "@/screens/home/homeCells";
 import { monthProgress } from "@/lib/month-progress";
 import { keepFocus } from "@/screens/home/keepFocus";
 import type { ChecklistTask } from "@/types";
 
-const top = { kind: "split", left: ["budget"], right: ["upcoming"], stretch: true };
+const sizes = (ids: Parameters<typeof homeCells>[0]) => homeCells(ids).map(({ id, size }) => `${id} ${size}`);
 
-test("기본 홈은 첫 줄과 두 열을 2:1 로 나눈다", () => {
-  assert.deepEqual(homeRows(homeLayout(false).order), [
-    top,
-    { kind: "split", left: ["board", "recent"], right: ["tasks", "calendar"], stretch: false },
+test("기본 홈은 세 줄을 모두 2:1 로 나눈다", () => {
+  assert.deepEqual(sizes(homeLayout(false).order), [
+    "budget wide", "upcoming narrow", "board wide", "tasks narrow", "recent wide", "calendar narrow",
   ]);
 });
 
-test("위젯 하나를 옮기거나 숨겨도 나머지의 2:1 배치는 그대로다", () => {
-  const moved = moveWidget(moveWidget(homeLayout(false), "recent", -1), "recent", -1);
-  assert.deepEqual(homeRows(moved.order), [
-    top,
-    { kind: "split", left: ["recent", "board"], right: ["tasks", "calendar"], stretch: false },
-  ]);
-  assert.deepEqual(homeRows(["budget", "upcoming", "board", "tasks", "recent"]), [
-    top,
-    { kind: "split", left: ["board", "recent"], right: ["tasks"], stretch: false },
-  ]);
-  assert.deepEqual(homeRows(["budget", "board", "tasks"]), [
-    { kind: "split", left: ["budget", "board"], right: ["tasks"], stretch: false },
-  ]);
+test("위젯 하나를 옮기거나 숨겨도 이웃한 넓은 카드와 좁은 카드는 2:1 로 묶인다", () => {
+  assert.deepEqual(sizes(moveWidget(homeLayout(false), "budget", 1).order).slice(0, 2), ["upcoming narrow", "budget wide"]);
+  assert.deepEqual(sizes(["budget", "upcoming", "board", "tasks", "recent"]).at(-1), "recent full");
+  assert.deepEqual(sizes(["budget", "board", "tasks"]), ["budget full", "board wide", "tasks narrow"]);
 });
 
-test("한쪽 칸에만 위젯이 남으면 빈 칸을 두지 않는다", () => {
-  assert.deepEqual(homeRows(["budget", "upcoming", "tasks", "calendar"]), [
-    top,
-    { kind: "fill", ids: ["tasks", "calendar"] },
-  ]);
-  assert.deepEqual(homeRows(["board"]), [{ kind: "fill", ids: ["board"] }]);
-  assert.deepEqual(homeRows([]), []);
+test("좁은 카드끼리는 반반, 짝이 없으면 한 줄을 채운다", () => {
+  assert.deepEqual(sizes(["upcoming", "tasks", "calendar"]), ["upcoming half", "tasks half", "calendar full"]);
+  assert.deepEqual(sizes(["board"]), ["board full"]);
+  assert.deepEqual(sizes([]), []);
 });
 
-test("좁은 창에서는 사용자가 정한 순서 그대로 한 줄로 쌓는다", () => {
-  const order = ["tasks", "budget", "upcoming", "board", "recent", "calendar"] as const;
-  assert.deepEqual(homeRows(order, true), [{ kind: "stack", ids: [...order] }]);
-  assert.deepEqual(homeRows([], true), []);
+test("위젯은 켜 두고 그릴 수도 있을 때만 화면에 나온다", () => {
+  const layout = toggleWidget(homeLayout(false), "budget");
+  const canShow = (id: string) => id !== "calendar";
+  assert.deepEqual(visibleWidgets(layout, canShow), ["upcoming", "board", "tasks", "recent"]);
+  assert.deepEqual(toggleWidget(layout, "budget").hidden, []);
+  assert.equal(hasVisibleWidget({ ...layout, hidden: layout.order.filter((id) => id !== "calendar") }, canShow), false);
+});
+
+test("주소의 # 가 가리키는 할 일을 찾는다", () => {
+  const tasks: ChecklistTask[] = [{ id: 3, text: "메일", done: true }, { id: "a-b", text: "운동", done: true }];
+  assert.equal(taskInHash("#todo-3", tasks)?.text, "메일");
+  assert.equal(taskInHash("#todo-a-b", tasks)?.text, "운동");
+  assert.equal(taskInHash("#sticky-3", tasks), undefined);
+  assert.equal(taskInHash("", tasks), undefined);
 });
 
 test("예산 막대의 오늘 표시는 이번 달 안에서 센다", () => {

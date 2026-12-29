@@ -1,7 +1,13 @@
-/* ===== 미니 달력 — docs/redesign-2026-12.md §5.2 (책상 줄) ===== */
+/* 홈 — 미니 캘린더 */
 
-.calCard {
-  min-width: 0;
+.calCard.calCard {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-3);
+}
+/* 화살표 버튼의 안쪽 여백만큼 머리줄을 당긴다 */
+.calCard > :first-child {
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) var(--space-2) 0;
 }
 
 .count {
@@ -12,12 +18,12 @@
 
 .calGrid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .dow {
-  padding: var(--space-1) 0;
+  height: 28px;
   font-size: var(--text-xs);
+  line-height: 28px;
   font-weight: var(--weight-semibold);
   color: var(--ink-3);
   text-align: center;
@@ -27,7 +33,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: 36px;
+  height: 38px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -78,8 +84,20 @@ button.calDay.today:hover {
 .events {
   display: flex;
   flex-direction: column;
-  margin-top: var(--space-3);
-  padding-top: var(--space-2);
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list > li {
+  min-height: 48px;
+}
+.list > li + li,
+.selHead + .list {
   border-top: 1px solid var(--line);
 }
 
@@ -88,6 +106,7 @@ button.calDay.today:hover {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-height: 44px;
   font-size: var(--text-sm);
   color: var(--ink-2);
 }
@@ -99,7 +118,7 @@ button.calDay.today:hover {
 
 .empty {
   margin: 0;
-  padding: var(--space-2) 0;
+  padding: var(--space-3) 0;
   font-size: var(--text-sm);
   color: var(--ink-3);
 }
