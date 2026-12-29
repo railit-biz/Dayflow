@@ -1,0 +1,32 @@
+/* 빠르게 적기 + 채우기. 오류 문구가 생겨도 버튼은 입력칸 옆에 남는다. */
+.quick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.quick input {
+  min-height: 46px;
+}
+.quick > button {
+  min-height: 48px;
+  margin-top: calc(var(--text-xs) * var(--leading-snug) + var(--space-2));
+}
+
+/* 반 칸 폭에서도 "시간 지정"이 한 줄에 들어가게 한다 */
+.pair .timeMode button {
+  padding: 0 var(--space-1);
+}
+
+.cats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.cats > button {
+  gap: 6px;
+  min-width: 0;
+  padding: 0 var(--space-1);
+}
+.cats > .wide {
+  grid-column: span 2;
+}

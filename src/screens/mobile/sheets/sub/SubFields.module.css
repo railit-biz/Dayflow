@@ -1,0 +1,34 @@
+.divider {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--line);
+}
+
+/* 매월: 주기와 결제일이 한 줄 · 매년: 주기 한 줄, 결제 월과 결제일 한 줄 */
+.billing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.billing > .full {
+  grid-column: 1 / -1;
+}
+
+/* 화살표를 칸 위에 겹쳐 칸 전체를 눌러도 목록이 열리게 한다 */
+.select select {
+  min-height: 48px;
+  margin-right: calc(-1 * var(--space-6));
+  padding-right: var(--space-6);
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.arrow {
+  display: inline-flex;
+  pointer-events: none;
+}
+.select span:has(> .arrow) {
+  pointer-events: none;
+}
