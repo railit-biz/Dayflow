@@ -18,6 +18,7 @@ import {
   monthlyTotal,
   subscriptionColor,
   subscriptionInitial,
+  subscriptionInk,
   useSubscriptions,
 } from "@/data/subscriptions";
 import type { Subscription } from "@/types";
@@ -163,7 +164,7 @@ function SubsPage() {
         <>
           <Card className={styles.hero}>
             <div className={styles.heroMain}>
-              <div className={styles.label}>매달 나가는 돈</div>
+              <div className={styles.label}>매달 나가는 돈 (월 환산)</div>
               <Amount value={perMonth} size="2xl" className={styles.heroValue} />
               <div className={styles.heroSub}>
                 1년이면 <b>{formatWon(perYear)}</b>
@@ -196,7 +197,7 @@ function SubsPage() {
                         <span
                           key={s.id}
                           className={styles.pill}
-                          style={{ background: subscriptionColor(s) }}
+                          style={{ background: subscriptionColor(s), color: subscriptionInk(s) }}
                           title={s.name}
                         >
                           {subscriptionInitial(s)}
@@ -240,11 +241,10 @@ function SubsPage() {
                         styles.row + (paused ? ` ${styles.rowPaused}` : "")
                       }
                       onClick={() => setForm({ mode: "edit", sub })}
-                      aria-label={`${sub.name} 수정`}
                     >
                       <span
                         className={styles.mark}
-                        style={{ background: subscriptionColor(sub) }}
+                        style={{ background: subscriptionColor(sub), color: subscriptionInk(sub) }}
                         aria-hidden="true"
                       >
                         {subscriptionInitial(sub)}
@@ -252,6 +252,9 @@ function SubsPage() {
                       <span className={styles.rowText}>
                         <span className={styles.rowName}>
                           {sub.name}
+                          {(paused || (due !== null && due <= SOON_DAYS)) && (
+                            <span className={styles.srOnly}>, </span>
+                          )}
                           {paused && <Badge>일시정지</Badge>}
                           {!paused && due !== null && due <= SOON_DAYS && (
                             <Badge tone="highlight">
@@ -259,17 +262,20 @@ function SubsPage() {
                             </Badge>
                           )}
                         </span>
+                        <span className={styles.srOnly}>, </span>
                         <span className={styles.rowMeta}>
                           {sub.cat} · {formatBillingRule(sub)}
                           {sub.started && <> · {formatStarted(sub)}부터</>}
                         </span>
                       </span>
+                      <span className={styles.srOnly}>, </span>
                       <span className={styles.rowPrice}>
-                        <Amount value={sub.price} size="md" />
+                        <Amount value={sub.price} size="md" />{" "}
                         <span className={styles.rowCycle}>
                           {sub.cycle === "월" ? "매월" : "매년"}
                         </span>
                       </span>
+                      <span className={styles.srOnly}>, 수정</span>
                     </button>
                   </li>
                 );

@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  SUB_CATEGORY_OPTIONS,
+  SUBSCRIPTION_SEEDS,
   daysUntilBilling,
   formatBillingRule,
+  monthlyCost,
+  monthlyTotal,
   nextBillingDate,
+  subscriptionColor,
+  subscriptionInk,
 } from "@/data/subscriptions";
+import { computeHomeBudget } from "@/lib/home-budget";
 import { toDomain, toRow } from "@/data/source/mappers/subscriptions";
 import { billingAnchor, billingDayLimit } from "@/lib/subscription-billing";
 import { toLocalYmd } from "@/lib/date";
@@ -98,4 +105,33 @@ test("결제 알림에는 오늘부터 3일 이내의 활성 구독만 날짜순
     status: day === 1 ? "paused" as const : "active" as const,
   }));
   assert.deepEqual(billingReminders(rows, new Date(2026, 11, 31)).map((r) => r.days), [0, 2, 3]);
+});
+
+test("구독 합계는 연 결제를 12로 나눠 넣고 홈 고정비와 같다", () => {
+  const base = { id: 1, name: "음악", cat: "음악", status: "active" as const };
+  const subs = [
+    { ...base, cycle: "월" as const, price: 5000 },
+    { ...base, cycle: "년" as const, price: 22000 },
+    { ...base, cycle: "년" as const, price: 22000 },
+    { ...base, cycle: "월" as const, price: 9000, status: "paused" as const },
+  ];
+  assert.equal(monthlyCost(subs[1]), 1833);
+  assert.equal(monthlyTotal(subs), 8666);
+  // 분류별로 나눠 더해도 전체 합계와 어긋나지 않도록 구독마다 반올림한다.
+  assert.equal(monthlyTotal(subs.slice(0, 2)) + monthlyTotal(subs.slice(2)), monthlyTotal(subs));
+  assert.equal(computeHomeBudget([], subs, new Date(2026, 11, 21)).fixedCost, monthlyTotal(subs));
+});
+
+test("구독 머리글자는 분류색 위에서 4.5:1 이상으로 읽힌다", () => {
+  const luminance = (hex: string) => [1, 3, 5].reduce((sum, start, i) => {
+    const c = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  for (const sub of [...SUB_CATEGORY_OPTIONS.map(({ id }) => ({ cat: id })), ...SUBSCRIPTION_SEEDS]) {
+    const back = luminance(subscriptionColor(sub));
+    const ink = subscriptionInk(sub);
+    const ratio = ink === "white" ? 1.05 / (back + 0.05) : (back + 0.05) / 0.05;
+    assert.ok(["white", "black"].includes(ink) && ratio >= 4.5, `${sub.cat} ${ink} ${ratio.toFixed(2)}`);
+  }
+  assert.equal(subscriptionInk({ cat: "목록에 없는 분류" }), "var(--on-ink)");
 });

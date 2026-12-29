@@ -6,6 +6,7 @@ import {
   inferPayday,
   type CategoryShare,
 } from "@/data/transactions";
+import { monthlyTotal } from "@/data/subscriptions";
 import type { Subscription, Txn } from "@/types";
 // docs/redesign-2026-12.md §5.2 — 홈 1행의 남은 예산 카드.
 // 예산 = 이번 달 급여 실수령(payday 입금 합). 남은 예산 = 예산 − 이번 달 지출.
@@ -59,16 +60,6 @@ export function dateInMonth(year: number, month: number, day: number): Date {
 
 export function daysBetween(from: Date, to: Date): number {
   return Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / DAY_MS);
-}
-
-/** 활성 구독의 월 환산 합 (연 결제는 12로 나눈다) */
-export function monthlyFixedCost(subs: readonly Subscription[]): number {
-  let total = 0;
-  for (const s of subs) {
-    if (s.status !== "active") continue;
-    total += s.cycle === "년" ? Math.round(s.price / 12) : s.price;
-  }
-  return total;
 }
 
 // 남은 예산에 이미 반영한 거래 한 건은 같은 결제 한 건과만 짝짓는다.
@@ -190,7 +181,7 @@ export function computeHomeBudget(
     reserved,
     lastPayAmount: lastPay?.amount ?? 0,
     categories: categoryShare(txns, "expense", today).slice(0, TOP_CATEGORIES),
-    fixedCost: monthlyFixedCost(subs),
+    fixedCost: monthlyTotal(subs),
     tone,
   };
 }
