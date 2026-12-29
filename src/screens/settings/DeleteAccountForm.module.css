@@ -1,0 +1,18 @@
+.text,
+.note,
+.error {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.text {
+  color: var(--ink-2);
+}
+.note {
+  color: var(--ink-3);
+}
+.error {
+  color: var(--alert);
+}

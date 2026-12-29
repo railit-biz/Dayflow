@@ -74,8 +74,7 @@ test("어두운 구역은 다크 모드와 같은 색과 별칭을 쓴다", () =
 test("스위치와 입력칸, 폴더 선택의 경계는 대비를 확인한 --control-line 을 쓴다", () => {
   const controls: Array<[string, string, string]> = [
     ["src/components/ui/Switch.module.css", ".switch", "border"],
-    ["src/screens/settings/SettingsPage.module.css", ".setInput", "border"],
-    ["src/screens/settings/SettingsPage.module.css", ".search", "border"],
+    ["src/components/ui/Field.module.css", ".box", "border"],
     ["src/screens/memo/MemoEditor.module.css", ".folderSelect select", "border"],
     ["src/screens/memo/MemoEditor.module.css", ".tagAdd", "border"],
   ];
