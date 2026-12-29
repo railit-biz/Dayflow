@@ -347,18 +347,18 @@ Vercel 프로젝트마다 환경 변수에 `NEXT_PUBLIC_SUPABASE_*` 와 결제 �
 - **Auth → URL Configuration**: Site URL 을 `https://www.dayflow.cloud` 로. Redirect URLs 에 `https://www.dayflow.cloud/**`, 로컬 개발 주소(`http://localhost:3000/**`), Preview 주소 패턴을 추가. Google 로그인 후 `https://www.dayflow.cloud/auth/callback`과 `?next=…`가 붙은 복귀 주소가 허용되는지 확인한다. [허용되지 않은 주소](https://supabase.com/docs/guides/auth/redirect-urls)는 사이트 루트로 돌아올 수 있다. 이때 프록시가 랜딩을 렌더링하기 전에 인증 코드를 콜백으로 전달한다. 원래 경로가 누락되면 대시보드로 이동한다.
 - **Auth → SMTP**: 기본 메일러는 프로젝트 전체에 시간당 몇 통만 보낸다. 가입 확인·비밀번호 재설정 메일을 쓰려면 SMTP 를 연결한다.
 - **Auth → Email Templates** (권장): 링크를 `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` (재설정), `…&type=signup` (가입 확인) 형태로 바꾸면 메일을 다른 브라우저에서 열어도 동작한다.
-- **마이그레이션**: `supabase/migrations/` 의 새 파일은 자동 적용되지 않는다. `supabase db push` 또는 SQL Editor 로 적용한다. `0013_protect_profile_plan.sql` 은 사용자가 자기 플랜을 직접 바꾸지 못하게 막으므로 결제를 열기 전에 반드시 적용한다.
+- **마이그레이션**: `supabase/migrations/` 의 새 파일은 자동 적용되지 않는다. SQL Editor 또는 `psql` 로 개발 프로젝트에 먼저, 운영은 배포 전에 적용한다(개발 프로젝트는 CLI 이력이 없어 `supabase db push` 를 쓰지 않는다. [DB](./docs/wiki/database.md#마이그레이션-추가하기)). `0013_protect_profile_plan.sql` 은 사용자가 자기 플랜을 직접 바꾸지 못하게 막으므로 결제를 열기 전에 반드시 적용한다.
 
 ## 문서
 
-작업 규칙은 [`CLAUDE.md`](./CLAUDE.md), 상세는 `docs/` 참고:
+**처음이라면 [개발 위키](./docs/wiki/README.md)부터 본다.** 작업 규칙 요약은 [`CLAUDE.md`](./CLAUDE.md).
 
 - [운영 · 개발 환경 런북](./docs/dev-environment.md) — 개발 서버 최초 설정, 환경 변수, 브랜치·스키마 흐름
 - `docs/redesign-2026-12.md` — UI 스펙(토큰 · 공용 컴포넌트 · 화면별 규칙 · 진행 상황)
-- [프론트엔드 구조와 UI 품질 점검](./docs/frontend-ui-audit.md) — 화면별 변경, 초기 리소스 비교, 공개 전 확인 항목
-- `docs/supabase-plan.md` / `docs/schema-alignment.md` — DB 스키마 · 도메인 매핑
+- [DB](./docs/wiki/database.md) / `docs/schema-alignment.md` — DB 스키마 · 도메인 매핑
 - `docs/supabase-e2e-checklist.md` — Supabase 연동 수동 점검표
 - `docs/monetization-plan.md` — 수익화 기획
+- [`docs/archive/`](./docs/archive/README.md) — 지난 단계의 계획·인계·점검 기록
 
 ### Supabase 가용성 점검
 

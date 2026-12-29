@@ -209,7 +209,7 @@ node_modules/.bin/tsc --noEmit --incremental false --noImplicitAny -p tsconfig.j
 |---|---|
 | 미사용 disable 주석 4건 정리 — `MemoPage.tsx:472`, `PdfEditor.tsx:76`, `app/tools/{pdf,crop}/page.tsx:48` | §2 `--report-unused-disable-directives` 결과 |
 | 메모 폴더 `li` 키보드 접근을 내부 button 으로 전환 | `src/screens/memo/MemoPage.tsx:169` 주석 "내부 button 전환 리팩토링에서 처리 예정" |
-| `no-explicit-any` 단계적 강화 (현재 off, 켜면 66건) | `.eslintrc.cjs` 주석 "TS 도입 후 단계적 강화", `CLAUDE.md` "`: any` 는 마이그레이션 잔재용으로만 허용 … 신규 코드는 실 타입", `docs/ux-audit-2026-07-11.md` C10 "라운드별 `any` 정리 spike" |
+| `no-explicit-any` 단계적 강화 (현재 off, 켜면 66건) | `.eslintrc.cjs` 주석 "TS 도입 후 단계적 강화", `CLAUDE.md` "`: any` 는 마이그레이션 잔재용으로만 허용 … 신규 코드는 실 타입", `docs/archive/ux-audit-2026-07-11.md` C10 "라운드별 `any` 정리 spike" |
 | `PdfEditor` 언마운트 시 object URL revoke 가 실제로 되는지 확인 | §4.2 주의 — `src/screens/tools/PdfEditor.tsx:29,69,79-85` |
 
 `noImplicitAny` 활성화 계획은 코드·문서 어디에도 없다. §4.4 숫자는 현황 측정으로만 둔다.
