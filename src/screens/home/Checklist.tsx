@@ -7,6 +7,7 @@ import { useChecklist } from "@/data/checklist";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import type { ChecklistTask } from "@/types";
 import { neighborTask, splitTasks } from "./checklistOrder";
+import { keepFocus } from "./keepFocus";
 import styles from "./Checklist.module.css";
 
 export interface ChecklistProps {
@@ -52,26 +53,15 @@ export function Checklist({ className }: ChecklistProps) {
   const rowOf = (t: ChecklistTask) =>
     listRef.current?.querySelector<HTMLElement>(`[id="todo-${t.id}"]`) ?? null;
 
-  /**
-   * 항목이 옮겨지거나 사라진 뒤의 포커스를 정한다. 그 항목에 있던 포커스만 옮기고,
-   * 저장하는 사이 사용자가 다른 곳으로 갔으면 건드리지 않는다.
-   */
-  const keepFocus = (t: ChecklistTask, next: ChecklistTask | undefined) => {
-    const row = rowOf(t);
-    if (!row?.contains(document.activeElement)) return undefined;
-    return () => {
-      const active = document.activeElement;
-      if (active && active !== document.body && !row.contains(active)) return;
-      const target = (next && rowOf(next)?.querySelector("input")) ?? inputRef.current;
-      target?.focus();
-    };
-  };
+  /** 옮기거나 지운 뒤 next 의 체크 칸으로, 없으면 입력칸으로 포커스를 보낸다. */
+  const focusAfter = (t: ChecklistTask, next: ChecklistTask | undefined) =>
+    keepFocus(rowOf(t), () => (next && rowOf(next)?.querySelector("input")) ?? inputRef.current);
 
   const toggle = (t: ChecklistTask) => {
     const nextDone = !t.done;
     // 끝낸 항목은 아래로 내려가므로 다음 할 일로 간다. 되돌린 항목과 마지막 할 일은 그 자리에 둔다.
     const next = nextDone ? (neighborTask(pending, t.id) ?? t) : t;
-    const focusNext = keepFocus(t, next);
+    const focusNext = focusAfter(t, next);
     void run(() => upsert({
       ...t,
       done: nextDone,
@@ -83,7 +73,7 @@ export function Checklist({ className }: ChecklistProps) {
   };
 
   const del = (t: ChecklistTask) => {
-    const focusNext = keepFocus(t, neighborTask(ordered, t.id));
+    const focusNext = focusAfter(t, neighborTask(ordered, t.id));
     void run(() => remove(t.id), DELETE_FAILED, () => {
       setAnnouncement(`"${t.text}" 삭제했어요`);
       focusNext?.();
