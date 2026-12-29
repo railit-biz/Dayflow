@@ -24,15 +24,15 @@ interface LegalInfo {
 }
 
 export const LEGAL_INFO: LegalInfo = {
-  company: null,
-  representative: null,
-  businessNumber: null,
-  mailOrderNumber: null,
-  address: null,
+  company: "레일릿",
+  representative: "김상헌",
+  businessNumber: "491-12-02435",
+  mailOrderNumber: "2026-성남수정-0751",
+  address: "경기도 성남시 수정구 남문로 113번길 4-1, 101호",
   phone: null,
-  email: null,
-  privacyOfficer: null,
-  databaseCountry: null,
+  email: "railit.biz@gmail.com",
+  privacyOfficer: "김상헌",
+  databaseCountry: "대한민국(서울)",
   effectiveDate: null,
 };
 

@@ -1,7 +1,7 @@
 import "@/styles/landing.css";
 import { Fragment } from "react";
 import Link from "next/link";
-import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
+import { LEGAL_INFO, LEGAL_LABEL, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 import { InteractiveDemo } from "./InteractiveDemo";
 import { LandingNav } from "./LandingNav";
@@ -485,6 +485,9 @@ function CtaBand() {
 
 // ---------- FOOTER ----------
 // 실제로 열리는 곳만 링크한다. 고객센터는 창구가 생기면 추가.
+// 전자상거래법에 따라 첫 화면에 보여 주는 사업자 정보.
+const BUSINESS_FIELDS = ["company", "representative", "businessNumber", "mailOrderNumber", "address", "phone", "email"] as const;
+
 function Footer() {
   return (
     <footer className="footer">
@@ -523,7 +526,12 @@ function Footer() {
         </div>
       </div>
       <div className="footer-bot">
-        <span>© 2026 Dayflow</span>
+        <span style={{ whiteSpace: "nowrap", marginRight: 24 }}>© 2026 Dayflow</span>
+        <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontFamily: "var(--sans)" }}>
+          {BUSINESS_FIELDS.filter((key) => LEGAL_INFO[key]).map((key) => (
+            <span key={key}>{LEGAL_LABEL[key]} {LEGAL_INFO[key]}</span>
+          ))}
+        </span>
       </div>
     </footer>
   );

@@ -7,7 +7,7 @@ import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
 import { usePlanAccess, usePlanCheckout } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
-import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
+import { PRIVACY_PATH, TERMS_PATH, legalValue } from "@/lib/legal";
 import { pricePerPeriodLabel, TRIAL_DAYS } from "@/lib/payments/pricing";
 import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
@@ -21,7 +21,7 @@ import { useDataModeStore } from "@/store/dataMode";
 import styles from "./Profile.module.css";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0";
-const SUPPORT_EMAIL = "help@dayflow.app";
+const SUPPORT_EMAIL = legalValue("email");
 const DAY_MS = 86_400_000;
 
 export interface ProfileScreenProps {
