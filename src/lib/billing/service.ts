@@ -293,6 +293,31 @@ export function createBillingService(deps: BillingDeps) {
     return refund.full ? { kind: "refunded" } : { kind: "paid", orderId, patch };
   }
 
+  /**
+   * 발급받은 카드를 조건부로 저장한다. 저장하지 못했으면 새 빌링키를 토스에서 지운다.
+   * 같은 등록 주소가 겹쳐 열리면 두 요청이 같은 빌링키를 받는다. 다른 요청이 이미 저장한 키는 지우지 않는다(duplicate).
+   */
+  async function saveCard(
+    sub: BillingSubscription,
+    patch: SubscriptionPatch & { billingKey: string },
+    guard: UpdateGuard,
+  ): Promise<{ kind: "saved" } | { kind: "duplicate" | "lost"; current: BillingSubscription | null }> {
+    const updated = await store.update(sub.userId, patch, guard).catch(() => null);
+    if (updated) return { kind: "saved" };
+    let current: BillingSubscription | null;
+    try {
+      current = await store.get(sub.userId);
+    } catch {
+      // 저장됐는지 알 수 없다. 저장된 카드를 지우는 것보다 쓰지 않는 키가 토스에 남는 편이 낫다.
+      console.warn(`[billing] 카드 저장 여부 확인 실패 (user=${sub.userId})`);
+      return { kind: "lost", current: null };
+    }
+    // 오류(null)가 났는데 새 키가 들어 있으면 저장은 됐고 응답만 잃은 것이다.
+    if (current?.billingKey === patch.billingKey) return updated === null ? { kind: "saved" } : { kind: "duplicate", current };
+    await dropKey(patch.billingKey);
+    return { kind: "lost", current };
+  }
+
   type RenewResult = "paid" | "failed" | "expired" | "unknown" | "busy" | "retry" | "halt";
 
   /** 청구 작업 한 건과 결과 반영. */
@@ -353,6 +378,9 @@ export function createBillingService(deps: BillingDeps) {
 
       const issued = await toss.issueBillingKey(input.authKey, input.customerKey, { timeoutMs: CONFIRM_ISSUE_TIMEOUT_MS });
       if (!issued.ok) {
+        // 같은 주소를 먼저 연 요청이 그사이 등록을 마쳤을 수 있다.
+        const current = await store.get(sub.userId).catch(() => null);
+        if (current && isRenewing(current.status)) return { ok: false, reason: "already_subscribed" };
         return issued.kind === "rejected"
           ? { ok: false, reason: "card_rejected", code: issued.code, message: issued.message }
           : { ok: false, reason: "toss_unavailable" };
@@ -361,31 +389,29 @@ export function createBillingService(deps: BillingDeps) {
       const plan = planRegistration(sub, input.billing, deps.now());
       const guard: UpdateGuard = { pendingOrderId: null, status: sub.status, billingKey: sub.billingKey };
 
+      const at = deps.now();
+      const saved = await saveCard(sub, { ...plan.patch, ...card }, guard);
+      if (saved.kind === "duplicate") {
+        // 겹쳐 열린 다른 요청이 먼저 등록했다. 그 요청이 아직 청구하고 있으면 결과를 기다린다.
+        return { ok: false, reason: saved.current && isRenewing(saved.current.status) ? "already_subscribed" : "pending" };
+      }
+      if (saved.kind === "lost") return { ok: false, reason: "store_error" };
       if (!plan.chargeNow) {
-        const at = deps.now();
-        if (!(await store.update(sub.userId, { ...plan.patch, ...card }, guard))) {
-          await dropKey(card.billingKey);
-          return { ok: false, reason: "store_error" };
-        }
         await setPlan(sub.userId, "pro", at);
         return { ok: true, status: plan.patch.status ?? sub.status };
       }
 
       // 체험을 이미 쓴 재가입: 지금 청구하고, 실패하면 카드를 지운다.
-      if (!(await store.update(sub.userId, { ...plan.patch, ...card }, guard))) {
-        await dropKey(card.billingKey);
-        return { ok: false, reason: "store_error" };
-      }
       const outcome = await charge({ ...sub, ...plan.patch, ...card }, CONFIRM_CHARGE_TIMEOUT_MS);
       if (outcome.kind === "refunded") return { ok: false, reason: "charge_failed", code: "CANCELED_PAYMENT", message: "" };
       if (outcome.kind === "paid") {
-        const at = deps.now();
+        const paidAt = deps.now();
         if (!(await store.update(sub.userId, outcome.patch, { pendingOrderId: outcome.orderId }))) {
           // 청구는 됐다. pending_order_id 가 남아 있으면 다음 청구 작업이 같은 주문으로 반영한다.
           console.error(`[billing] 즉시 청구 반영 실패 (order=${outcome.orderId})`);
           return { ok: false, reason: "pending" };
         }
-        await setPlan(sub.userId, "pro", at);
+        await setPlan(sub.userId, "pro", paidAt);
         return { ok: true, status: "active" };
       }
       if (outcome.kind === "declined" || outcome.kind === "retry") {

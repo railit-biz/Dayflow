@@ -646,16 +646,45 @@ test("같은 주문이 처리 중이라는 응답(ALREADY_PROCESSING_REQUEST)이
   assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
 });
 
-test("등록 완료 주소가 겹쳐 열려도 방금 등록한 카드를 지우지 않는다", {
-  todo: "service.ts confirm(): 같은 authKey 는 같은 빌링키를 돌려받는데, 늦은 요청이 저장에 실패하면 먼저 저장된 그 키를 토스에서 지운다",
-}, async () => {
+// ── 겹친 카드 등록 ──────────────────────────────────────────────
+
+test("등록 완료 주소가 겹쳐 열려도 방금 등록한 카드를 지우지 않는다", async () => {
   const env = setup();
   await env.service.prepare(account, "month");
   const input = { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" as const };
   const results = await Promise.all([env.service.confirm(account, input), env.service.confirm(account, input)]);
   assert.equal(results.filter((result) => result.ok).length, 1);
+  assert.deepEqual(results.find((result) => !result.ok), { ok: false, reason: "already_subscribed" });
   assert.equal(env.row().billingKey, "billing-key-1");
   assert.deepEqual(env.toss.deleted, []);
+});
+
+test("재가입 등록 주소가 겹쳐 열려도 카드를 지우지 않고 한 번만 청구한다", async () => {
+  const env = trialUsed();
+  const input = { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" as const };
+  const results = await Promise.all([env.service.confirm(account, input), env.service.confirm(account, input)]);
+  assert.deepEqual(results.filter((result) => result.ok), [{ ok: true, status: "active" }]);
+  assert.deepEqual(results.find((result) => !result.ok), { ok: false, reason: "pending" });
+  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+  assert.deepEqual(env.toss.deleted, []);
+  assert.equal(env.row().billingKey, "billing-key-1");
+});
+
+test("카드를 저장하지 못하면 새 카드를 지우고, 저장은 됐는데 응답만 잃었으면 등록을 마친다", async () => {
+  for (const committed of [false, true]) {
+    const env = setup();
+    await env.service.prepare(account, "month");
+    const update = env.store.update;
+    env.store.update = async (...args) => {
+      env.store.update = update;
+      if (committed) await update(...args);
+      throw new Error("db down");
+    };
+    const result = await env.service.confirm(account, { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" });
+    assert.deepEqual(result, committed ? { ok: true, status: "trialing" } : { ok: false, reason: "store_error" });
+    assert.deepEqual(env.toss.deleted, committed ? [] : ["billing-key-1"]);
+    assert.equal(env.plan.tier, committed ? "pro" : "free");
+  }
 });
 
 test("만료할 때 플랜 반영이 한 번 실패해도 다음 실행이 Pro 를 끈다", {
