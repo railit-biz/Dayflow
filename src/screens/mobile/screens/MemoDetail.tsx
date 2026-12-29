@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { MemoDoc } from "@/types";
 import { createMemoDraft, useMemos } from "@/data/memos";
 import { useDialog } from "@/hooks/useDialog";
+import { keyboardInsets } from "@/screens/memo/keyboardInsets";
 import { MemoEditor } from "@/screens/memo/MemoEditor";
 import { MobileListState, MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
@@ -19,22 +20,16 @@ interface MemoDetailScreenProps {
 function useKeyboardInsets() {
   const shell = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const [insets, setInsets] = useState({ top: 0, bottom: 0 });
+  const [insets, setInsets] = useState({ top: 0, bottom: 0, covered: 0 });
 
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const update = () => {
-      let top = 0;
-      let bottom = 0;
       const bounds = shell.current?.getBoundingClientRect();
-      // 손가락으로 확대한 상태는 키보드가 아니다.
-      if (bounds && Math.abs(viewport.scale - 1) < 0.01) {
-        top = Math.max(0, Math.round(viewport.offsetTop - bounds.top));
-        bottom = Math.max(0, Math.round(bounds.bottom - viewport.offsetTop - viewport.height));
-        if (top + bottom <= 40) top = bottom = 0;
-      }
-      setInsets((prev) => prev.top === top && prev.bottom === bottom ? prev : { top, bottom });
+      if (!bounds) return;
+      const next = keyboardInsets(bounds, viewport);
+      setInsets((prev) => prev.top === next.top && prev.bottom === next.bottom ? prev : next);
     };
     update();
     viewport.addEventListener("resize", update);
@@ -45,10 +40,11 @@ function useKeyboardInsets() {
     };
   }, []);
 
+  // 화면이 밀리기만 할 때(covered 그대로)는 위쪽을 읽는 사용자를 커서로 끌고 가지 않는다.
   useEffect(() => {
     const active = document.activeElement;
     const scroller = body.current;
-    if (insets.bottom === 0 || !scroller || !(active instanceof HTMLElement) || !scroller.contains(active)) return;
+    if (insets.covered === 0 || !scroller || !(active instanceof HTMLElement) || !scroller.contains(active)) return;
     // 본문은 화면보다 길 수 있어 칸이 아니라 커서 위치를 기준으로 맞춘다.
     const selection = active.isContentEditable ? window.getSelection() : null;
     const node = selection?.focusNode;
@@ -57,7 +53,7 @@ function useKeyboardInsets() {
     const target = caret?.height ? caret : (line ?? active).getBoundingClientRect();
     const hidden = target.bottom + 16 - scroller.getBoundingClientRect().bottom;
     if (hidden > 0) scroller.scrollTop += hidden;
-  }, [insets.bottom]);
+  }, [insets.covered]);
 
   return { shell, body, insets };
 }

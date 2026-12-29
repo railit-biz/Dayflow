@@ -24,6 +24,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* 끝까지 밀어도 화면 전체가 따라 움직이지 않게 한다. */
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   /* 위에 붙은 서식 줄에 가리지 않게 한다. */
   scroll-padding-top: 68px;
