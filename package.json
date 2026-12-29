@@ -15,7 +15,8 @@
     "test:db": "bash scripts/test-db.sh",
     "test": "node --import tsx --test tests/*.test.ts && node --conditions react-server --import tsx --test tests/server/*.test.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
-    "verify:pricing": "node --env-file-if-exists=.env --import tsx scripts/verify-pricing.ts"
+    "verify:pricing": "node --env-file-if-exists=.env --import tsx scripts/verify-pricing.ts",
+    "billing:refund": "node --conditions react-server --import tsx scripts/refund.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "^10.65.0",
