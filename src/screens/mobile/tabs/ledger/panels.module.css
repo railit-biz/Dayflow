@@ -1,0 +1,219 @@
+/* 모바일 거래 · 예산 / 저축 목표 / 반복·자동 분류 */
+
+/* 줄의 눌림 바탕이 둥근 모서리 밖으로 나가지 않게 */
+.panel {
+  overflow: hidden;
+}
+.panel b {
+  font-weight: var(--weight-semibold);
+}
+.head {
+  padding: var(--space-5) var(--space-4) var(--space-4);
+}
+.head h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.head h2:focus:not(:focus-visible) {
+  outline: none;
+}
+.head p,
+.placeholder,
+.status {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.placeholder,
+.status {
+  margin: 0;
+  padding: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.status {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* ── 목록 ── */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.item[data-tight] {
+  gap: var(--space-2);
+}
+.item[data-editing],
+.compact[data-editing] {
+  background: var(--paper);
+}
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.name > b,
+.goalName,
+.rest,
+.over {
+  min-width: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.over {
+  color: var(--alert);
+}
+.numbers,
+.caption {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.numbers {
+  color: var(--ink-2);
+}
+.numbers b {
+  color: var(--ink);
+}
+.caption {
+  color: var(--ink-3);
+}
+.lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.goalHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.panel .percent,
+.panel .storedPercent {
+  flex: none;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-xl);
+  line-height: var(--leading-snug);
+}
+.storedPercent {
+  color: var(--ink-2);
+}
+
+/* ── 정기결제 후보 · 자동 분류의 한 줄 ── */
+.compact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 44px;
+}
+.line > .lines {
+  flex: 1 1 88px;
+}
+.arrow {
+  display: inline-flex;
+  color: var(--ink-3);
+}
+.methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.methods > button {
+  flex: 1 0 auto;
+}
+
+/* ── 버튼 ── 공용 작은 버튼은 36px 라 손가락으로 누를 높이까지 키운다 */
+.actions button,
+.line .touch {
+  min-height: 44px;
+}
+.actions > div > span {
+  width: 100%;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* ── 카드 끝 ── */
+.foot {
+  border-top: 1px solid var(--line);
+}
+.add {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.notice {
+  padding: 0 var(--space-4) var(--space-3);
+}
+.panel .limit {
+  padding: var(--space-3) var(--space-4);
+}
+.limitText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: var(--weight-regular);
+  word-break: keep-all;
+}
+.limitText > span {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* ── 폼 ── */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+/* 카드 끝에 펼친 추가 폼. 항목 안의 수정 폼은 항목이 여백을 갖고 있다. */
+.panel > .form,
+.foot > .form {
+  padding: var(--space-4);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.error {
+  margin: 0;
+  color: var(--alert);
+  font-size: var(--text-sm);
+}
