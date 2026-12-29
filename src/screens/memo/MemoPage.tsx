@@ -18,6 +18,7 @@ import {
 } from "@/data/memos";
 import { getDataSource } from "@/data/source";
 import type { MemoDoc } from "@/types";
+import { saveFailure } from "@/data/source/save-error";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import { MemoEditor } from "./MemoEditor";
 import { MemoListPane } from "./MemoListPane";
@@ -68,8 +69,8 @@ function MemoPage() {
     setError("");
     try {
       if (await (flushEditor.current?.() ?? true)) await work();
-    } catch {
-      setError(failure);
+    } catch (reason) {
+      setError(saveFailure(reason, failure));
     } finally {
       actionPending.current = false;
       setBusy(false);

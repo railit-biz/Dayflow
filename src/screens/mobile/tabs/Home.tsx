@@ -1,5 +1,6 @@
 import { HomeWidgets } from "@/screens/home/HomeWidgets";
 import { BillingReminders } from "@/components/BillingReminders";
+import { monthProgress } from "@/lib/month-progress";
 import { useToday } from "@/hooks/useToday";
 import { useMemo, useRef, useState } from "react";
 import { useTransactions, recent as selectRecent } from "@/data/transactions";
@@ -161,8 +162,8 @@ export const MobileHome = ({
     try {
       await upsertTodo({ text, done: false });
       setNewTodo((current) => current === newTodo ? "" : current);
-    } catch {
-      showSaveError();
+    } catch (reason) {
+      showSaveError(reason);
     } finally {
       todoPending.current = false;
       setAddingTodo(false);
@@ -177,6 +178,8 @@ export const MobileHome = ({
     }).catch(showSaveError);
   };
   const barPct = Math.min(100, Math.max(0, budget.usedPct));
+  // 쓴 돈이 이번 달 합계라 눈금도 급여 주기가 아니라 이번 달을 기준으로 둔다.
+  const monthPct = monthProgress(today);
   const over = budget.usedPct >= 100;
   const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
 
@@ -212,9 +215,7 @@ export const MobileHome = ({
               <div
                 className={styles.meter}
                 role="img"
-                aria-label={`예산의 ${budget.usedPct}% 사용, ${
-                  budget.paydayKnown ? "급여 주기" : "이번 달"
-                }는 ${budget.elapsedPct}% 지났어요`}
+                aria-label={`예산의 ${budget.usedPct}% 사용, 이번 달은 ${monthPct}% 지났어요`}
               >
                 <div
                   className={`${styles.meterFill} ${over ? styles.meterOver : ""}`}
@@ -222,7 +223,7 @@ export const MobileHome = ({
                 />
                 <div
                   className={styles.meterToday}
-                  style={{ left: `${budget.elapsedPct}%` }}
+                  style={{ left: `${monthPct}%` }}
                 />
               </div>
               <div className={styles.budgetFoot}>

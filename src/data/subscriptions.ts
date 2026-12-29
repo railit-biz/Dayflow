@@ -238,6 +238,15 @@ export function monthlyTotal(subs: readonly Subscription[]): number {
   return total;
 }
 
+/** 활성 구독의 분류별 월 환산 합. 큰 금액부터 놓고, 모두 더하면 monthlyTotal 과 같다. */
+export function monthlyByCategory(subs: readonly Subscription[]): [cat: string, amount: number][] {
+  const byCat = new Map<string, number>();
+  for (const s of subs) {
+    if (s.status === "active") byCat.set(s.cat, (byCat.get(s.cat) ?? 0) + monthlyCost(s));
+  }
+  return [...byCat].sort((a, b) => b[1] - a[1]);
+}
+
 // ─────────────────────────────────────────────
 // Hook
 // ─────────────────────────────────────────────

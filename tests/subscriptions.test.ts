@@ -9,6 +9,7 @@ import {
   monthlyTotal,
   nextBillingDate,
   subscriptionColor,
+  monthlyByCategory,
   subscriptionInk,
 } from "@/data/subscriptions";
 import { computeHomeBudget } from "@/lib/home-budget";
@@ -134,4 +135,16 @@ test("구독 머리글자는 분류색 위에서 4.5:1 이상으로 읽힌다", 
     assert.ok(["white", "black"].includes(ink) && ratio >= 4.5, `${sub.cat} ${ink} ${ratio.toFixed(2)}`);
   }
   assert.equal(subscriptionInk({ cat: "목록에 없는 분류" }), "var(--on-ink)");
+});
+
+test("분류별 구독료는 연 결제를 월로 환산해 더하고 합계와 맞는다", () => {
+  const base = { id: 1, name: "구독", status: "active" as const };
+  const subs = [
+    { ...base, cat: "음악", cycle: "월" as const, price: 5000 },
+    { ...base, cat: "음악", cycle: "년" as const, price: 60000 },
+    { ...base, cat: "기타", cycle: "년" as const, price: 240000 },
+    { ...base, cat: "쇼핑", cycle: "월" as const, price: 9000, status: "paused" as const },
+  ];
+  assert.deepEqual(monthlyByCategory(subs), [["기타", 20000], ["음악", 10000]]);
+  assert.equal(monthlyByCategory(subs).reduce((sum, [, price]) => sum + price, 0), monthlyTotal(subs));
 });

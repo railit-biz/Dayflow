@@ -151,7 +151,7 @@ function StickyCard({ note, onRemove, onPatch, addButton }: StickyCardProps) {
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [removing, setRemoving] = useState(false);
   const deleting = useRef(false);
-  const { save, saving, failed, isWriting } = useQueuedPatch(async (patch: StickyDraft) => {
+  const { save, saving, failed, reason, isWriting } = useQueuedPatch(async (patch: StickyDraft) => {
     await onPatch(note.id, patch);
     setDraft((current) => {
       const next = { ...current };
@@ -247,7 +247,7 @@ function StickyCard({ note, onRemove, onPatch, addButton }: StickyCardProps) {
         aria-label="스티커 내용"
         rows={3}
       />
-      {failed && <SaveError onRetry={() => { if (!deleting.current) void save(draft); }} />}
+      {failed && <SaveError reason={reason} onRetry={() => { if (!deleting.current) void save(draft); }} />}
       {deleteFailed && <p className={styles.saveError} role="alert">{DELETE_FAILED}</p>}
       <div className={styles.stickyFoot}>
         <span>{stickyAuthorLabel(note)}</span>

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
-import { SaveLimitError, toSaveError } from "@/data/source/save-error";
+import { saveFailure, SaveLimitError, toSaveError } from "@/data/source/save-error";
 import { createSupabaseSource } from "@/data/source/supabase";
 
 const violation = (table: string, constraint: string) => ({
@@ -58,4 +58,12 @@ test("칸 이름표는 마이그레이션의 제약과 짝이 맞는다", () => 
   const labels = [...readFileSync("src/data/source/save-error.ts", "utf8").matchAll(/^ {2}(\w+): "/gm)].map(([, name]) => name);
   assert.ok(labels.length > 10);
   for (const name of labels) assert.ok(columns.includes(name) || sql.includes(`${name}_size`), name);
+});
+
+test("화면에는 크기 제한 이유만 그대로 보여 주고 다른 오류는 기존 문구를 쓴다", () => {
+  const limit = toSaveError(violation("notes", "notes_body_size"));
+  assert.match(saveFailure(limit, "기본 문구"), /메모 본문의 글자 수/);
+  for (const error of [new Error("offline"), { message: "TypeError: Failed to fetch" }, undefined]) {
+    assert.equal(saveFailure(error, "기본 문구"), "기본 문구");
+  }
 });

@@ -14,7 +14,9 @@ import { Button, IconButton } from "@/components/ui";
 import { memoFolderLabel, MEMO_REAL_FOLDERS, useMemos, memoUpdatedLabel } from "@/data/memos";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import { getDataSource } from "@/data/source";
+import { saveFailure } from "@/data/source/save-error";
 import { createMemoEdits } from "./memoEdits";
+import { IMAGE_URL_ONLY, memoImageUrl } from "./memoImage";
 import styles from "./MemoEditor.module.css";
 
 import type { MemoEditorProps } from "./MemoEditor";
@@ -53,7 +55,7 @@ export default function RichTextEditor({
       if (mounted.current) onSavedRef.current?.(saved);
     });
   });
-  const { patch, dirty, status: saveStatus } = useSyncExternalStore(
+  const { patch, dirty, status: saveStatus, reason: saveReason } = useSyncExternalStore(
     edits.subscribe, edits.getSnapshot, edits.getSnapshot,
   );
   const active = { ...stored, ...patch };
@@ -184,10 +186,17 @@ export default function RichTextEditor({
   const isActive = (name: string, attrs?: Record<string, unknown>) =>
     editor ? editor.isActive(name, attrs) : false;
 
+  const [imageError, setImageError] = useState("");
   const cmdImage = () => {
     if (!editor) return;
-    const src = window.prompt("이미지 URL을 입력하세요");
-    if (!src) return;
+    setImageError("");
+    const input = window.prompt("이미지 URL을 입력하세요");
+    if (!input?.trim()) return;
+    const src = memoImageUrl(input);
+    if (!src) {
+      setImageError(IMAGE_URL_ONLY);
+      return;
+    }
     editor.chain().focus().setImage({ src }).run();
   };
   const cmdLink = () => {
@@ -541,12 +550,13 @@ export default function RichTextEditor({
         </div>
         {saveStatus === "error" && (
           <div className={styles.saveError}>
-            <span role="alert">{SAVE_FAILED}</span>
+            <span role="alert">{saveFailure(saveReason, SAVE_FAILED)}</span>
             <Button size="sm" variant="secondary" onClick={() => void flushEdits()}>
               다시 저장
             </Button>
           </div>
         )}
+        {imageError && <p className={styles.saveError} role="alert">{imageError}</p>}
         {deleteError && <p className={styles.saveError} role="alert">{deleteError}</p>}
       </div>
 

@@ -35,8 +35,6 @@ export interface HomeBudget {
   paydayKnown: boolean;
   nextPayday: Date;
   daysToPayday: number;
-  /** 급여 주기(또는 이번 달) 경과율 0–100 */
-  elapsedPct: number;
   /** 다음 급여일까지 하루에 쓸 수 있는 금액 (넘었으면 0) */
   perDay: number;
   reserved: number;
@@ -126,7 +124,6 @@ export function computeHomeBudget(
   const payDay =
     paydaySetting ?? (lastPay ? Number(lastPay.date.slice(8, 10)) || 1 : null);
   let nextPayday: Date;
-  let prevPayday: Date;
   if (payDay != null) {
     const thisPay = dateInMonth(y, m, payDay);
     const paidToday = lastPay != null && lastPay.date >= toYmd(thisPay);
@@ -135,21 +132,10 @@ export function computeHomeBudget(
       today < thisPay || (today.getTime() === thisPay.getTime() && !paidToday)
         ? thisPay
         : dateInMonth(y, m + 1, payDay);
-    prevPayday = dateInMonth(
-      nextPayday.getFullYear(),
-      nextPayday.getMonth() - 1,
-      payDay,
-    );
   } else {
     nextPayday = new Date(y, m + 1, 0);
-    prevPayday = new Date(y, m, 0);
   }
   const daysToPayday = Math.max(0, daysBetween(today, nextPayday));
-  const span = Math.max(1, daysBetween(prevPayday, nextPayday));
-  const elapsedPct = Math.min(
-    100,
-    Math.max(0, Math.round((daysBetween(prevPayday, today) / span) * 100)),
-  );
   // 급여일 전날까지, 급여일을 모르면 말일까지. 오늘이 급여일이면 오늘 하루만 계산한다.
   const days = Math.max(1, daysToPayday + Number(payDay == null));
   const reserved = pendingBills(subs, txns, today, new Date(y, m, today.getDate() + days));
@@ -176,7 +162,6 @@ export function computeHomeBudget(
     paydayKnown: payDay != null,
     nextPayday,
     daysToPayday,
-    elapsedPct,
     perDay,
     reserved,
     lastPayAmount: lastPay?.amount ?? 0,

@@ -3,7 +3,9 @@ import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui";
 import styles from "@/screens/settings/SettingsPage.module.css";
 import { useAuth } from "@/data/auth";
+import { useBillingSummary } from "@/data/plan/useUserPlan";
 import { formatProviderLabel, useAuthMethods } from "@/lib/auth/hasPassword";
+import { deletionNotice } from "@/lib/billing/messages";
 
 const CONFIRM_WORD = "삭제";
 
@@ -24,7 +26,9 @@ export const DeleteAccountModal = ({
   onClose: () => void;
   onDeleted: () => void;
 }) => {
-  const { reauthenticate, deleteAccount } = useAuth();
+  const { status, user, reauthenticate, deleteAccount } = useAuth();
+  // 안내에만 쓴다. 조회 중이거나 실패해도 탈퇴는 막지 않는다.
+  const billingNotice = deletionNotice(useBillingSummary({ status, user }));
   const { hasPassword, providers, loading } = useAuthMethods();
   const [password, setPassword] = useState("");
   const [confirmText, setConfirmText] = useState("");
@@ -83,6 +87,8 @@ export const DeleteAccountModal = ({
           없어요. 계속하려면 아래에 <b>{CONFIRM_WORD}</b> 를 입력
           {oauthOnly ? "해 주세요." : "하고 현재 비밀번호로 본인 확인을 해 주세요."}
         </p>
+
+        {billingNotice && <p className={styles.modalText} role="status">{billingNotice}</p>}
 
         {oauthOnly && (
           <p className={styles.modalNote}>

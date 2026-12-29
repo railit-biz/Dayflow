@@ -19,7 +19,7 @@ export function eventSummary(event: CalendarEvent) {
 }
 
 export function matchesTransaction(query: string, txn: Txn) {
-  return matches(query, txn.label, txn.cat, txn.note, txn.memo, txn.pay, txn.counterparty, txn.date, Math.abs(txn.amount)) ||
+  return matches(query, txn.label, txn.cat, txn.note, txn.memo, txn.counterparty, txn.date, Math.abs(txn.amount)) ||
     (/[₩,+−]/.test(query) && matches(query, transactionSummary(txn)));
 }
 

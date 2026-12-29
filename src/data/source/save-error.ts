@@ -42,3 +42,8 @@ export function toSaveError(error: { code?: string; message: string }): unknown 
     { cause: error },
   );
 }
+
+/** 화면에 보여 줄 저장 실패 문구. 크기 제한이면 그 이유를, 다른 오류는 화면의 기본 문구를 쓴다. */
+export function saveFailure(reason: unknown, fallback: string): string {
+  return reason instanceof SaveLimitError ? reason.message : fallback;
+}
