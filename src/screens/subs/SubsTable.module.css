@@ -1,0 +1,122 @@
+/* 구독 목록 표 */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6) var(--space-3);
+}
+.heading {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+.colName {
+  width: 25%;
+}
+.colCat,
+.colPrice {
+  width: 14%;
+}
+.colRule {
+  width: 13%;
+}
+.colNext {
+  width: 19%;
+}
+.colStart {
+  width: 9%;
+}
+.colEdit {
+  width: 6%;
+}
+.table tbody :is(th, td) {
+  height: 56px;
+}
+.table tr > :last-child {
+  padding-right: var(--space-4);
+}
+
+/* 줄 전체를 누를 수 있게 수정 버튼의 ::after 가 줄을 덮는다. */
+.row {
+  position: relative;
+  scroll-margin: var(--space-6);
+}
+.row:hover > * {
+  background: var(--paper);
+}
+.row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.edit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.edit:focus-visible {
+  outline: none;
+}
+.edit:focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.editCell {
+  text-align: right;
+}
+
+.service {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+.name {
+  min-width: 0;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+.sub {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.next {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  white-space: nowrap;
+}
+.started,
+.later {
+  color: var(--ink-3);
+}
+.priceNote {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+}
+.priceNote > span {
+  font-weight: inherit;
+}
+.paused .name,
+.paused .price {
+  color: var(--ink-3);
+}
