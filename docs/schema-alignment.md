@@ -1,338 +1,146 @@
-# Schema 정합성 — 도메인 타입 ↔ Supabase 컬럼
+# 도메인 타입 ↔ Supabase 컬럼
 
-> 전면 재작성: 2026-12-14 · 기준: 소스 코드 (커밋 33a7cf4 + 작업 브랜치)
->
-> 도메인 타입 필드가 어느 테이블·컬럼에 대응하고 어느 파일에서 변환되는지 찾는 참조표. `supabase/migrations/` 나 `src/data/source/mappers/` 를 바꾸면 같이 고친다.
-> 2026-12-16에 ID, DB 타입, 플랜 조회 경로를 갱신했다. 그 외 항목과 줄 번호는 기존 기준일의 기록이다.
+화면이 쓰는 타입의 필드가 어느 컬럼에 저장되고 어디서 바뀌는지 찾는 표다. 마이그레이션이나 `src/data/source/mappers/` 를 바꾸면 함께 고친다. 테이블 정의는 [개발 위키 DB](wiki/database.md)에 있다.
 
-## 0. 범례
+## 변환 경로
 
-| 표기 | 뜻 |
-|---|---|
-| `=` | 이름·값 그대로 |
-| C | 이름·표현만 다름 — 매퍼에서 변환 |
-| B | 저장하지 않고 다른 값에서 파생 (매퍼 또는 셀렉터) |
-| A(NNNN) | 정합성 때문에 컬럼을 추가해 해결 — 마이그레이션 번호 |
-| 미저장 | 타입에 있으나 DB 에 쓰지 않음 |
-| 미매핑 | DB 에 있으나 도메인 타입에 없음 |
-
-## 1. 변환 경로
-
-```
-쓰기      컴포넌트 → useXxx().upsert → SupabaseSource repo → mapper.toRow → upsert → mapper.toDomain → store
-읽기(클라) repo.init → select → mapper.toDomain → store → useSyncExternalStore
+```mermaid
+flowchart LR
+  C["화면"] -- "upsert" --> R["toRow"] --> T[("테이블")]
+  T -- "select" --> D["toDomain"] --> S["저장소"] --> C
 ```
 
-| 도메인 타입 (정의) | 테이블 | 매퍼 (`src/data/source/mappers/`) | 클라 select · 정렬 (`src/data/source/supabase.ts`) |
-|---|---|---|---|
-| `Txn` (`src/types.ts`) | `transactions` | `transactions.ts` | `*, categories(name, color), accounts(name)` · occurred_at desc |
-| `CalendarEvent` (`src/types.ts`) | `calendar_events` | `events.ts` | `*` · starts_at asc |
-| `MemoDoc` (`src/types.ts`) | `notes` | `memos.ts` | `*` · created_at desc |
-| `StickyNote` (`src/types.ts`) | `sticky_notes` | `sticky-notes.ts` | `*` · created_at asc |
-| `ChecklistTask` (`src/types.ts`) | `checklist_items` | `checklist.ts` | `*` · position asc |
-| `Subscription` (`src/types.ts`) | `subscriptions` | `subscriptions.ts` | `*, categories(name, color)` · id asc |
-| `DailyLog` (`src/data/daily-log.ts`) | `daily_logs` | `daily-log.ts` | `*` · date desc |
-| `PinnedInfo` (`src/data/pinned-info.ts`) | `pinned_info` | `pinned-info.ts` | `*` · position asc |
-| `Tweaks` (`src/types.ts`) | `profiles.preferences` | 없음 — `src/data/preferences.ts` + `src/data/source/preferences-remote.ts` | — |
-| `UserPlan` (`src/data/plan/types.ts`) | `profiles.plan`, `plan_updated_at` | `parsePlanRow` (`src/data/plan/types.ts`) | `useUserPlan` (`src/data/plan/useUserPlan.ts`) |
+| 도메인 타입 | 테이블 | 매퍼 (`src/data/source/mappers/`) | 불러오는 순서 |
+| --- | --- | --- | --- |
+| `Txn` | `transactions` | `transactions.ts` | `occurred_at` 최신순 |
+| `CalendarEvent` | `calendar_events` | `events.ts` | `starts_at` 오름차순 |
+| `MemoDoc` | `notes` | `memos.ts` | `created_at` 최신순 |
+| `StickyNote` | `sticky_notes` | `sticky-notes.ts` | `created_at` 오름차순 |
+| `ChecklistTask` | `checklist_items` | `checklist.ts` | `position` 오름차순 |
+| `Subscription` | `subscriptions` | `subscriptions.ts` | `id` |
+| `DailyLog` | `daily_logs` | `daily-log.ts` | `date` 최신순 |
+| `PinnedInfo` | `pinned_info` | `pinned-info.ts` | `position` 오름차순 |
+| `Tweaks` | `profiles.preferences` | 없음. `src/data/preferences.ts` | — |
+| `UserPlan` | `profiles.plan`, `plan_updated_at` | `parsePlanRow` (`src/data/plan/types.ts`) | — |
+| `LedgerRule` | `ledger_rules` | 없음. `src/data/LedgerProvider.tsx` | `created_at`, `id` |
+| `CategoryRule` | `category_rules` | 없음. `src/data/useCategoryRules.ts` | `created_at`, `id` |
+| `SavingsGoal` | `savings_goals` | 없음. `src/data/useSavingsGoals.ts` | `created_at`, `id` |
+| `BillingSubscription`, `StoredPayment` | `billing_subscriptions`, `billing_payments` | `src/lib/billing/store.ts` (서버) | — |
 
-- 카테고리 이름 ↔ `category_id` 는 `mappers/categories.ts` 가 처리한다. 사용자 categories 를 캐시해 두고 이름으로 id 를 찾으며, 없으면 그 자리에서 insert 한다(lazy create). `createSupabaseSource` 가 시작할 때 캐시를 채운다.
-- 기록 화면은 `useRepositoryQuery`가 구독하는 저장소에서 읽는다. 플랜 조회만 TanStack Query의 `userPlan` 키를 사용한다.
-- mock 모드(`src/data/source/mock.ts`)는 매퍼를 거치지 않고 도메인 객체를 그대로 보관한다. 그래서 아래 '미저장' 필드도 mock 에서는 남아 있다.
-- 도메인 테이블은 클라이언트 저장소가 읽고 쓴다. profiles는 §3.9, §3.10 참고.
+타입은 `src/types.ts` 와 각 도메인 파일에 있다. 순서가 같은 행은 `id` 로 순서를 고정한다. 데모 모드는 매퍼를 거치지 않으므로 아래에서 "저장 안 함" 인 필드도 새로고침 전까지 남아 있다.
 
-## 2. 공통 규칙
-
-| 항목 | 동작 | 근거 |
-|---|---|---|
-| id | 문자열 UUID를 그대로 유지한다. 숫자 시드 ID는 저장 시 생략해 DB가 UUID를 발급한다. | `mappers/*.ts` |
-| id 예외 | `DailyLog.id` 는 `date`("YYYY-MM-DD")다. DB uuid 는 노출하지도 보내지도 않는다. upsert 는 `onConflict: "user_id,date"`, 삭제는 `user_id + date` 조건 | `mappers/daily-log.ts`, `supabase.ts:241-278` |
-| user_id | 모든 toRow 가 세션 userId 로 채운다. RLS 는 `(select auth.uid()) = user_id` | `0006_rls_initplan_fix.sql` |
-| 부분 컬럼 | toRow 에 없는 컬럼은 insert 때 DB 기본값을 받고, 기존 행 upsert 때는 값이 유지된다(PostgREST upsert 는 보낸 컬럼만 갱신). toRow 가 `null` 로 채우는 컬럼은 저장할 때마다 덮어쓴다 | `supabase.ts` `makeRepo` |
-| created_at | 어떤 매퍼도 쓰지 않는다. 정렬 키나 `Subscription.started` 원천으로만 읽는다 | |
-| updated_at | 도메인 테이블 중에서는 `notes`·`sticky_notes`·`daily_logs` 에만 있고, `0003` 의 트리거가 `set_updated_at()` 으로 갱신한다. 이 함수의 정의는 저장소 마이그레이션에 없다. `profiles.updated_at` 도 있지만(`db.types.ts`) 그 DDL·트리거는 저장소에 없다 | `0003_records.sql:22-23,42-43,79-80`, `db.types.ts:288` |
-| 삭제 | 모든 도메인이 hard delete 한다. soft delete 컬럼은 없다 | `supabase.ts` |
-| 시간 쓰기 | `transactions.occurred_at`·`calendar_events.starts_at/ends_at` 은 `new Date("YYYY-MM-DDTHH:MM:00").toISOString()` 로 쓴다(실행 환경 로컬 → UTC). `checklist_items.completed_at` 은 UI 가 만든 ISO 를 그대로 쓴다. 읽기 방식은 매퍼마다 다르다(§3.1, §3.2) | `mappers/transactions.ts`, `mappers/events.ts`, `src/screens/home/Checklist.tsx` |
-| 타입 검사 | 브라우저, 서버, 관리자 클라이언트에 `Database`를 적용한다. 공용 저장소는 테이블별 행과 입력 타입을 매퍼에 연결한다. | `src/lib/supabase/`, `src/data/source/supabase.ts` |
-
-## 3. 도메인별 필드 매핑
-
-### 3.1 `Txn` ↔ `transactions`
-
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 (`mappers/transactions.ts`) |
-|---|---|---|---|
-| `id: number \| string` | `id uuid` | C | string 만 보냄 |
-| `date` + `time?` | `occurred_at timestamptz` | C | 쓰기: `${date}T${time ?? "00:00"}:00` 로컬→UTC. `date` 가 없으면 `toISOString().slice(0,10)`(UTC 기준 오늘). 읽기: 응답 문자열을 `slice(0,10)` / `slice(11,16)` 로 자름. 로컬 변환 없음(§6-1) |
-| `type: "in" \| "out"` | `kind: income/expense/transfer` | C | in↔income, out→expense. 읽을 때 income 이 아니면 전부 out(transfer 포함). transfer 는 쓰지 않음 |
-| `amount` (부호 있음) | `amount numeric(14,2)` (양수) | C | 쓰기 `Math.abs`, 읽기는 out 이면 음수. DB 에 부호 CHECK 가 없어서(`0004:50`) 양수 저장은 매퍼의 `Math.abs`(`:52`)로만 보장된다 |
-| `label` | `description` | A(0005) + C | 읽기 null → `""` |
-| `note?` | `memo` | C | 쓰기 우선순위 `note → memo → null` |
-| `memo?` | `memo` | C | 읽을 때 `note` 와 같은 값. 한 컬럼에 필드 두 개 |
-| `cat?` | `category_id` → `categories.name` | C | 쓰기: `resolveCategoryId(name, income\|expense)`. 읽기: join 이름 |
-| `pay?` | `account_id` → `accounts.name` | 미저장 | 읽기 join 만 있다. toRow 가 `account_id: null` 을 보내서 저장할 때마다 null 로 덮는다. accounts 행을 만드는 코드도 없다 |
-| `icon?` | — | B | `inferIcon` (`src/data/transactions.ts`): label 정규식 → cat → `"wallet"` |
-| `payday?` | — | B | `inferPayday`: `type==="in"` 이고 label 이 `/월급\|급여/` 이거나 cat 이 `급여` |
-| — | `created_at` | 미매핑 | |
-| — | join `categories.color` | 미매핑 | select 는 하지만 매퍼가 쓰지 않음 |
-
-쓰기 진입점: `app/dashboard/layout.tsx` → `TxnModal` (`src/screens/ledger/TxnModal.tsx`).
-- TxnEdit 의 날짜·시간·결제수단은 비제어 입력이라 저장 payload 에 들어가지 않는다. 날짜·시간은 `...editing` 의 기존 값이 유지된다.
-- TxnQuick·TxnDetailed 는 `time` 없이 보내므로 00:00 으로 저장된다.
-- TxnQuick(`today`, `:255`)·TxnDetailed(`:394`)가 보내는 `date` 는 `new Date().toISOString().slice(0,10)`, 곧 UTC 날짜다. KST 00:00~08:59 에 기록하면 전날 날짜로 저장된다(§6-1 과 같은 시간대 축의 문제). TxnEdit 날짜 입력의 기본값(`:141`)과 TxnDetailed 날짜 입력(`:511`)도 같은 식이지만, 비제어 입력이라 저장 payload 에는 들어가지 않는다.
-- 모바일 `AddTxnSheet` 의 저장 버튼은 `onClose` 만 호출한다.
-- 수입 UI 목록(월급/보너스/부수입/환급/기타, `TxnModal.tsx:12`, `:73`, `:400`) 가운데 가입 시드(급여/부수입/환불, `0004:110-113`)에 있는 것은 부수입뿐이다. 월급·보너스·환급·기타(income)는 처음 저장할 때 categories 행이 새로 생긴다. 매칭이 없을 때 TxnQuick 의 수입 기본값은 `"월급"`(`:15`)이다.
-
-### 3.2 `CalendarEvent` ↔ `calendar_events`
-
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 (`mappers/events.ts`) |
-|---|---|---|---|
-| `id: string` | `id uuid` | C | string 을 그대로 보냄(§6-2) |
-| `date` + `startTime?` | `starts_at` | C | 쓰기: 종일이거나 시간이 없으면 00:00, 로컬→UTC. 읽기: `toLocalYmd`/`toLocalHm` (`src/lib/date.ts`). 종일이 아니고 00:00 이며 `ends_at` 이 null 이면 "시간 없음"으로 복원 |
-| `endTime?` | `ends_at` | C | 종일이 아니고 endTime 이 있을 때만 같은 date 기준으로 기록, 아니면 null |
-| `allDay?` | `all_day` | `=` | 기본 false |
-| `cat?` | `cat` | A(0010) | |
-| `color?` | `color` | `=` | CSS 토큰(`var(--red)`) 또는 HEX 문자열 그대로 |
-| `place?` | `place` | A(0010) | |
-| `memo?` | `description` | C | |
-| `alarm?: number \| null` | `alarm integer` | A(0010) + C | `Number()` 결과가 0·NaN·음수면 null |
-| `repeat?` | `recurrence_rule text` | C | `"none"` → null. 나머지는 `"매일"/"매주"/"매월"` 문자열 그대로 저장한다(RRULE 아님). 달력과 홈은 `src/lib/event-occurrences.ts`의 `expandEvents`로 조회 기간 내 발생일을 계산한다 |
-| — | `created_at` | 미매핑 | |
-
-쓰기 진입점: `app/dashboard/layout.tsx` → `EventModal` (`src/screens/calendar/EventModal.tsx`), 모바일 `AddEventSheet`.
-
-### 3.3 `MemoDoc` ↔ `notes`
-
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 (`mappers/memos.ts`) |
-|---|---|---|---|
-| `id: RecordId` | `id uuid` | C | UUID 문자열 유지 |
-| `title` | `title` | `=` | 읽기 null → `""` |
-| `body` | `body` | `=` | 읽기 null → `""`. 본문은 HTML(신규) 또는 markdown(레거시) — `memoPlainText` 주석 |
-| `folder` | `folder` | A(0005) + C | null ↔ `"all"`. 저장되는 값은 work/personal/study. `"starred"`·`"trash"` 는 `useMemos` 의 필터일 뿐이고, trash 는 항상 빈 배열을 돌려준다 |
-| `tags` | `tags text[]` | `=` | |
-| `starred` | `starred` | A(0005) | |
-| `pinned` | `pinned` | `=` | |
-| `updated` | `updated_at` | 미저장 (읽기 전용) | ISO 그대로 넣는다. 표시는 `memoUpdatedLabel` → `"오늘 HH:MM"` / `"M월 D일 HH:MM"` |
-| `word` | — | 미저장 | 매퍼가 0 을 넣는다(§6-4) |
-| `excerpt?` | — | B | 매퍼가 채우지 않는다. `memoExcerpt` 가 body 평문 앞 140자를 쓴다 |
-| — | `created_at` | 미매핑 | 정렬 키 |
-
-### 3.4 `StickyNote` ↔ `sticky_notes`
-
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 (`mappers/sticky-notes.ts`) |
-|---|---|---|---|
-| `id: RecordId` | `id uuid` | C | UUID 문자열 유지 |
-| `color` | `color` (check yellow/pink/blue, `0003`) | `=` | 타입과 같은 3개 값 |
-| `title` | `title` | C | 읽기·쓰기 모두 NFC 정규화. 빈 값 → null |
-| `text` | `body` | C | NFC, 빈 값 → null |
-| `emoji?` | `emoji` | A(0005) | |
-| `date` | `updated_at` | 미저장 (읽기 전용) | ISO 그대로 넣는다. 표시는 `stickyDateLabel` → `"M월 D일 HH:MM"` |
-| `author?` | — | 미저장 | `StickyNotes.tsx` 가 `stickyAuthorLabel(note)` 를 프로필 이름 인자 없이 호출해서 결과는 `"나"` |
-| — | `position` | 미매핑 | 정렬은 DB created_at asc. 훅의 id 숫자 정렬은 uuid 에서는 효과가 없다 |
-| — | `created_at` | 미매핑 | 정렬 키 |
-
-최대 3개 제한은 클라 훅(`useStickyNotes`의 `MAX_STICKY`)에만 있고 DB 제약은 없다.
-
-### 3.5 `ChecklistTask` ↔ `checklist_items`
-
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 (`mappers/checklist.ts`) |
-|---|---|---|---|
-| `id: RecordId` | `id uuid` | C | UUID 문자열 유지 |
-| `text` | `content` | C | 기본 `""` |
-| `done` | `done` | `=` | |
-| `time?` | `due_at` | 미저장 (읽기 전용) | 읽기: `formatKoreanTime` → `"오전/오후 h:mm"`. 쓰기는 하지 않는다(매퍼 주석: 시간 picker 예정). UI 가 보내는 `time: "지금"` 은 버려지므로 live 에서는 time 이 늘 비어 있다 |
-| `completedAt?` | `completed_at` | A(0008) + C | undefined ↔ null. 0008 이 기존 완료 행을 created_at 으로 backfill |
-| — | `date` (default current_date) | 미매핑 | 조회 필터에도 쓰지 않아서 날짜와 상관없이 전체 행을 불러온다 |
-| — | `position` | 미매핑 | 정렬 키인데 아무도 쓰지 않아 모두 0 이다 |
-| — | `created_at` | 미매핑 | |
-
-쓰기 진입점: PC `src/screens/home/Checklist.tsx` (토글 시 completedAt 설정), 모바일 `src/screens/mobile/tabs/Home.tsx` (토글 때 `done` 만 바꿈, §6-7).
-
-### 3.6 `Subscription` ↔ `subscriptions`
-
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 (`mappers/subscriptions.ts`) |
-|---|---|---|---|
-| `id: number \| string` | `id uuid` | C | |
-| `name` | `name` | `=` | |
-| `price` | `amount numeric(14,2)` | C | DB 에 부호 CHECK 가 없고(`0004:68`) 매퍼도 부호를 다루지 않는다 |
-| `cycle: "월" \| "년"` | `cycle: monthly/yearly/weekly` | C | weekly 는 `"월"` 로 읽힌다. 그대로 다시 저장하면 monthly 가 된다 |
-| `day?` (1~31) | `next_billing_at date` | C | 기준 날짜에서 일을 읽는다. 월간은 2000년 1월, 연간은 2000년의 선택 월을 쓴다. |
-| `status` | `active boolean` | C | active ↔ true |
-| `cat` | `category_id` → `categories.name` | C | 쓰기: `resolveCategoryId(name, "subscription")`. 읽기: join 이름, 없으면 `"기타"`. |
-| `color?` | join `categories.color` | 미저장 | 쓰지 않는다. lazy 생성된 카테고리는 color 가 null → `subscriptionColor` 가 `SUBS_CATEGORIES`(`src/lib/categories.ts`) → `"var(--ink-soft)"` 순으로 대신 정한다 |
-| `initial?` | — | B | `subscriptionInitial`: name 첫 글자를 대문자로. AddSubSheet 가 보내는 값은 버려진다 |
-| `next?` | `next_billing_at` | C | 연간만 기준 월과 일을 합쳐 `MM.DD`로 복원한다. |
-| `started?` | `created_at` | B | 매퍼가 `created_at.slice(0,7)` → `"YYYY.MM"`. `formatStarted` 는 그 값을 그대로 쓴다 |
-| — | `account_id` | 미매핑 | toRow 에 없어서 기존 값이 유지된다. 이 컬럼을 쓰는 코드는 없다 |
-
-- `SubscriptionUsage` (`src/data/subscriptions.ts`)는 테이블이 없다. `SUBSCRIPTION_USAGE_SEEDS` 정적값을 쓴다.
-- 쓰기 진입점은 모바일 `AddSubSheet` 하나이고 생성만 한다. PC `SubsPage` 의 `SubEditModal` 은 저장·삭제 버튼 모두 `onClose` 만 호출해서, 구독을 수정·삭제해도 저장되지 않는다.
-- AddSubSheet 카테고리(엔터/업무/유틸)는 시드 구독 카테고리와 이름이 달라 lazy insert 대상이다.
-
-### 3.7 `DailyLog` ↔ `daily_logs`
-
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 (`mappers/daily-log.ts`) |
-|---|---|---|---|
-| `id` (= date) | — | C | DB `id uuid` 는 노출하지 않음(§2) |
-| `date` | `date date` | `=` | toRow 에 date 가 없으면 UTC 오늘. `useDailyLog` 는 항상 로컬 날짜를 넘긴다 |
-| `mood` | `mood` (check 6개 값, `0003`) | `=` | 타입 `Mood` 와 같은 6개 값. null → `"calm"` |
-| `oneLine` | `one_line` | C | 읽기 null → `""` |
-| `updatedAt?` | `updated_at` | 읽기 전용 | |
-| — | `created_at` | 미매핑 | |
-
-`unique (user_id, date)` 로 하루에 한 행만 둔다.
-
-### 3.8 `PinnedInfo` ↔ `pinned_info`
-
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 (`mappers/pinned-info.ts`) |
-|---|---|---|---|
-| `id: number \| string` | `id uuid` | C | |
-| `label` / `value` | `label` / `value` (not null) | `=` | 기본 `""` |
-| `category?` | `category` | `=` | null ↔ undefined |
-| `isSecret?` | `is_secret` | C | 기본 false |
-| `position?` | `position` | `=` | 기본 0. UI 가 새로 추가할 때 position 을 보내지 않는다 |
-| — | `created_at` | 미매핑 | |
-
-### 3.9 `Tweaks` ↔ `profiles.preferences` (jsonb, `0009`)
+## 공통 규칙
 
 | 항목 | 동작 |
-|---|---|
-| 동기화 대상 | `Tweaks` 의 모든 키에서 `authed`·`forceMobile`·`authPreview`(`EPHEMERAL_KEYS`)만 뺀다. 인덱스 시그니처로 들어오는 키(예: Settings 가 쓰는 `currency`)도 포함된다 |
-| 로그인 시 | 서버 blob 이 비어 있지 않으면 로컬에 머지한다(서버 우선). 비어 있으면 로컬 값을 한 번 push 한다. 여기서 "비어 있음"에는 조회 에러와 행 없음도 들어간다 — `fetchRemotePreferences` 가 둘 다 null 을 돌려주고, `usePreferencesSync` 는 null 을 빈 blob 과 똑같이 다룬다 |
-| 그 뒤 | 로컬이 바뀌면 600ms debounce 후 blob 전체를 update 한다(덮어쓰기) |
-| 실패 | 조회 에러가 나도 localStorage 에만 머물지 않는다. 로컬 값을 update 로 push 하므로 서버에 있던 preferences 를 로컬 값으로 덮어쓴다(행이 없으면 update 대상이 없어 저장되지 않는다). Supabase 가 설정되지 않았거나 push 도 실패하면 localStorage(`dayflow.preferences`)만 남는다 |
-| 알림 설정 | `NotificationPrefs` 는 `notifications` 키 아래에 들어간다 |
+| --- | --- |
+| `id` | 문자열(UUID)일 때만 보낸다. 새 행은 DB 가 정한다. 예외: 거래 가져오기는 되돌리기를 위해 화면이 UUID 를 만든다 |
+| `DailyLog.id` | 날짜(`YYYY-MM-DD`)다. DB 의 uuid 는 쓰지 않고 `(user_id, date)` 로 덮어쓴다 |
+| `user_id` | 매퍼가 로그인한 사용자로 채운다. `ledger_rules`·`category_rules`·`savings_goals` 는 보내지 않고 DB 기본값 `auth.uid()` 를 쓴다 |
+| 보내지 않은 컬럼 | 새 행이면 DB 기본값, 고칠 때는 기존 값이 남는다. 매퍼가 `null` 로 채우는 컬럼은 저장할 때마다 덮어쓴다 |
+| 시각 | 기기 시간대로 입력받아 UTC 로 저장하고, 읽을 때 다시 기기 시간대로 바꾼다. 문자열을 잘라 쓰면 9시간 어긋난다 |
+| 삭제 | 바로 지운다. 휴지통용 컬럼은 없다 |
+| 분류 | 이름으로 `categories.id` 를 찾고 없으면 만든다. 다른 탭이 먼저 만들었으면 그 행을 쓴다(`mappers/categories.ts`) |
 
-근거: `src/data/preferences.ts`, `src/data/source/preferences-remote.ts`, `src/store/preferences.ts`.
+## 필드 대응
 
-### 3.10 `UserPlan` ↔ `profiles.plan` / `plan_updated_at` (`0011`)
+이름과 값이 그대로인 필드는 묶어 적었다.
 
-| 도메인 필드 | DB 컬럼 | 처리 | 변환 |
-|---|---|---|---|
-| `tier: "free" \| "pro"` | `plan text` (check free/pro, default free) | C | `parsePlanRow`: `PLAN_TIERS` 에 없는 값이나 null 이면 free |
-| `updatedAt` | `plan_updated_at timestamptz` | `=` | null 허용 |
+### `Txn` ↔ `transactions`
 
-- 쓰기: `setUserPlan` (`src/lib/payments/plan-sync.ts`, service-role). `plan_updated_at` 에는 결제사 이벤트 발생 시각(`eventAt`)을, 그 값이 없으면 now 를 넣는다. `eventAt` 이 있으면 `plan_updated_at is null or <= eventAt` 일 때만 UPDATE 한다(워터마크). 이 조건에서 0행이 갱신되면 한 번 더 조회해서 stale 인지 no_user 인지 가른다.
-- 의미 차이: `0011` 컬럼 코멘트는 "webhook 처리 시 now()" 라고 적혀 있지만, 코드는 이벤트 발생 시각을 넣는다. `src/data/plan/types.ts` 주석이 이 코멘트를 낡았다고 표시해 두었다.
-- 읽기: `useUserPlan` (`settings/sections/Account.tsx`, `mobile/screens/Profile.tsx`).
-- profiles 쓰기 권한: §6-10.
+| 필드 | 컬럼 | 변환 |
+| --- | --- | --- |
+| `date` + `time` | `occurred_at` | 시간이 없으면 00:00. 읽을 때는 항상 시각이 채워진다 |
+| `type` | `kind` | `in` ↔ `income`, `out` → `expense`. `transfer` 는 쓰지 않고 읽을 때 `out` 으로 본다 |
+| `amount` | `amount` | DB 는 양수, 화면은 지출이 음수 |
+| `label` | `description` | |
+| `counterparty` | `counterparty` | 앞뒤 공백을 지운다. 빈 값은 컬럼이 있는 것을 확인한 뒤에만 `null` 로 보낸다(`0014` 이전 DB 대비) |
+| `note`, `memo` | `memo` | 한 컬럼이다. 둘 다 있으면 `memo` 를 저장한다 |
+| `cat` | `category_id` | 분류 이름 |
+| `pay` | `account_id` | 읽기만 한다. 저장할 때는 기존 연결을 건드리지 않는다 |
+| `icon`, `payday` | 저장 안 함 | `inferIcon`, `inferPayday` 로 계산한다 |
 
-### 3.11 도메인 타입이 없는 테이블·컬럼
+### `CalendarEvent` ↔ `calendar_events`
 
-| 대상 | 쓰임 |
-|---|---|
-| `profiles.display_name` | 가입 때 `handle_new_user` 가 `coalesce(raw_user_meta_data->>'display_name', split_part(email,'@',1))` 로 insert 한다(`0004:107-108`, 트리거 연결은 §8). 그 뒤에는 `updateDisplayName` (`src/data/auth.ts`)이 auth metadata 와 함께 update 한다. 앱은 이 컬럼을 읽지 않는다. `AuthUser.displayName` 은 auth `user_metadata`(display_name → full_name → name)에서 온다 |
-| `profiles.avatar_url`, `theme`, `timezone`, `created_at`, `updated_at` | 앱 코드가 읽지도 쓰지도 않는다. `AuthUser.avatarUrl` 은 `user_metadata`(avatar_url → picture)에서 온다 |
-| `accounts` (전체) | transactions select 의 `accounts(name)` join 에만 쓰인다. 생성·수정 코드는 없다 |
-| `categories` | 도메인 타입이 없다(`mappers/categories.ts` 내부 캐시 `Tables<"categories">`). `kind:name` 으로 찾고, 없으면 `position = 캐시 크기` 로 insert 한다. `unique (user_id, kind, name)`(`0004:34`)이 걸려 있다(동시성 문제는 §6-11). `color` 는 구독 join 에만 쓰인다. `icon`·`parent_id` 는 쓰이지 않는다. 가입 때 21개를 시드한다(`0004` `handle_new_user`, 수입 3·지출 10·구독 8) |
-| `webhook_events` (`0012`) | 도메인 타입이 없다. `src/lib/webhooks/dedup.ts` 가 service-role 로 insert(선점)·delete(해제)한다. provider check 값은 `WebhookProvider` 타입과 같다. event_id 가 없으면 `sha256:<hex>`(raw body 해시)를 쓴다. 23505 면 duplicate, 42P01·PGRST205 면 테이블이 없다고 보고 멱등 없이 진행한다. 그 밖의 insert 에러도 모두 경고만 남기고 `"unavailable"` 로 돌려줘서 멱등 없이 진행한다(`dedup.ts:66-69`). RLS 는 켜져 있고 정책은 없다 |
+| 필드 | 컬럼 | 변환 |
+| --- | --- | --- |
+| `title`, `cat`, `color`, `place` | 같은 이름 | |
+| `date` + `startTime` | `starts_at` | 종일이거나 시간이 없으면 00:00. 종일이 아닌데 00:00 이고 종료가 없으면 "시간 없음" 으로 읽는다 |
+| `endTime` | `ends_at` | 같은 날짜 기준. 종일이거나 없으면 `null` |
+| `allDay` | `all_day` | |
+| `memo` | `description` | |
+| `alarm` | `alarm` | 분. 0 이하나 숫자가 아니면 `null` |
+| `repeat` | `recurrence_rule` | `매일`·`매주`·`매월` 문자열 그대로. 없음은 `null`. 펼치는 일은 `src/lib/event-occurrences.ts` 가 한다 |
 
-## 4. 요약 — 저장 안 되는 필드 / 타입에 없는 컬럼
+### `MemoDoc` ↔ `notes`
 
-### 4.1 타입에는 있는데 DB 에 쓰지 않는 필드
+| 필드 | 컬럼 | 변환 |
+| --- | --- | --- |
+| `title`, `body`, `tags`, `starred`, `pinned` | 같은 이름 | 본문은 HTML(새 메모) 또는 마크다운(옛 메모) |
+| `folder` | `folder` | `all` ↔ `null`. 즐겨찾기와 휴지통은 저장하지 않는 가상 폴더다 |
+| `updated` | `updated_at` | 읽기만 한다. DB 트리거가 갱신한다 |
+| `word`, `excerpt` | 저장 안 함 | 매퍼가 `word` 를 0 으로 채운다. 발췌는 `memoExcerpt` 가 본문에서 만든다 |
 
-| 타입.필드 | live 에서 읽히는 값 |
-|---|---|
-| `Txn.icon` | `inferIcon` |
-| `Txn.payday` | `inferPayday` |
-| `Txn.pay` | `accounts.name` join — account_id 가 늘 null 이라 비어 있음 |
-| `MemoDoc.updated` | `updated_at` (트리거) |
-| `MemoDoc.word` | 0 |
-| `MemoDoc.excerpt` | 없음 → `memoExcerpt` |
-| `StickyNote.date` | `updated_at` (트리거) |
-| `StickyNote.author` | 없음 → `"나"` |
-| `ChecklistTask.time` | `due_at` — 쓰지 않으니 늘 비어 있음 |
-| `Subscription.next` | 없음 → `formatNextBilling` |
-| `Subscription.color` | `categories.color` join |
-| `Subscription.initial` | 없음 → `subscriptionInitial` |
-| `Subscription.started` | `created_at` |
-| `DailyLog.updatedAt` | `updated_at` (트리거) |
-| `Tweaks.authed` / `forceMobile` / `authPreview` | localStorage 에만 저장(의도적 제외) |
-| `SubscriptionUsage` 전체 | 정적 시드 |
+### `StickyNote` ↔ `sticky_notes`
 
-### 4.2 DB 에 있는데 도메인 타입에 없는 컬럼 (`user_id` 제외)
+| 필드 | 컬럼 | 변환 |
+| --- | --- | --- |
+| `color`, `emoji` | 같은 이름 | 색은 yellow·pink·blue |
+| `title`, `text` | `title`, `body` | 한글 자모가 나뉘지 않게 NFC 로 합친다. 빈 값은 `null` |
+| `date` | `updated_at` | 읽기만 한다 |
+| `author` | 저장 안 함 | 화면에는 "나" |
 
-| 테이블 | 컬럼 |
-|---|---|
-| `transactions` | `account_id`(join 으로 name 만 읽음), `created_at` |
-| `calendar_events` | `created_at` |
-| `notes` | `created_at` |
-| `sticky_notes` | `position`, `created_at` |
-| `checklist_items` | `due_at`(time 으로 읽기만), `date`, `position`, `created_at` |
-| `subscriptions` | `account_id`, `next_billing_at`(결제 기준일), `created_at`(started로 읽음) |
-| `daily_logs` | `id`, `created_at` |
-| `pinned_info` | `created_at` |
-| `profiles` | `display_name`, `avatar_url`, `theme`, `timezone`, `created_at`, `updated_at` |
-| `accounts` / `categories` / `webhook_events` | 테이블 전체 (§3.11) |
+크기는 이 테이블이 아니라 `profiles.preferences.stickySizes` 에 둔다.
 
-## 5. 스키마 출처 — 마이그레이션 ↔ `db.types.ts`
+### `ChecklistTask` ↔ `checklist_items`
 
-저장소의 마이그레이션은 `0003`~`0012` 10개다. `0001`·`0002` 는 없다.
+| 필드 | 컬럼 | 변환 |
+| --- | --- | --- |
+| `text` | `content` | |
+| `done` | `done` | |
+| `completedAt` | `completed_at` | 완료를 풀면 `null` |
+| `time` | `due_at` | 읽기만 한다. 쓰는 화면이 없어 늘 비어 있다 |
 
-| 테이블 | 생성 | 이후 컬럼 변경 | `src/data/source/db.types.ts` |
-|---|---|---|---|
-| `profiles` | 저장소에 없음 | `0009` preferences, `0011` plan·plan_updated_at | 반영 |
-| `sticky_notes` | `0003` | `0005` emoji | 반영 |
-| `notes` | `0003` | `0005` folder·starred | 반영 |
-| `checklist_items` | `0003` | `0008` completed_at | 반영 |
-| `daily_logs` | `0003` | — | 반영 |
-| `pinned_info` | `0003` | — | 반영 |
-| `accounts` | `0004` | — | 반영 |
-| `categories` | `0004` | — | 반영 |
-| `transactions` | `0004` | `0005` description | 반영 |
-| `subscriptions` | `0004` | 기존 날짜 컬럼 사용 | 반영 |
-| `calendar_events` | `0004` | `0010` cat·place·alarm | 반영(커밋 2400889 에서 0010 과 함께 추가) |
-| `webhook_events` | `0012` | — | 반영 |
+### `Subscription` ↔ `subscriptions`
 
-- `0006` 은 RLS 정책을 `(select auth.uid())` 로 다시 만든다. 대상은 profiles 4개 정책과 테이블 10개다(주석에는 "9개"라고 적혀 있음).
-- `0007` 은 FK 단독 인덱스 5개를 추가한다.
-- `db.types.ts`는 저장소 마이그레이션을 반영한 타입 스냅샷이다. 운영 DB와의 일치 여부는 별도로 확인한다.
+앱 이용료가 아니라 사용자가 기록하는 정기구독이다. Pro 결제는 `billing_*` 테이블을 쓴다.
 
-## 6. 현재 불일치 — 소스로 확인한 동작
+| 필드 | 컬럼 | 변환 |
+| --- | --- | --- |
+| `name` | `name` | |
+| `price` | `amount` | |
+| `cycle` | `cycle` | `월` ↔ `monthly`, `년` ↔ `yearly`. `weekly` 는 `월` 로 읽는다 |
+| `day`, `next` | `next_billing_at` | 윤년인 2000년을 기준으로 월·일만 담는다. 월간 `2000-01-DD`, 연간 `2000-MM-DD`. 실제 결제일은 `src/lib/subscription-billing.ts` 가 계산하므로 오늘 날짜와 직접 비교하지 않는다 |
+| `status` | `active` | `active` ↔ `true` |
+| `cat` | `category_id` | 분류 이름. 없으면 "기타" |
+| `color` | 저장 안 함 | 분류의 색, 없으면 `subscriptionColor` |
+| `started` | `created_at` | 읽기만 한다. `YYYY.MM` |
+| `initial` | 저장 안 함 | 이름의 첫 글자 |
 
-| # | 현상 | 근거 |
-|---|---|---|
-| 1 | transactions 는 로컬→UTC 로 쓰고, 읽을 때는 응답 문자열을 자르기만 한다. 응답 오프셋이 `+00:00` 이면 KST 에서 날짜·시간이 9시간 밀린다. 예: 2026-05-07 에 시간 없이 저장한 거래는 2026-05-06 15:00 으로 읽힌다. events 매퍼는 같은 문제를 로컬 변환으로 고쳤다(2400889) | `mappers/transactions.ts:19-21,48-50`, `mappers/events.ts:13-14` |
-| 2 | 모바일 `AddEventSheet` 가 `id: "ev-<timestamp>"` 로 upsert 하고, 매퍼는 string id 를 그대로 보낸다. uuid 형식이 아니므로 live 모드에서 DB 가 거부한다 | `src/screens/mobile/sheets/AddEventSheet.tsx:63`, `mappers/events.ts:48` |
-| 3 | 수정됨. 월간은 선택일이 없는 달을 건너뛰고 연간은 해당 월 말일로 조정한다. 윤년 기준일로 연간 선택일을 보존한다. | `mappers/subscriptions.ts`, `tests/subscriptions.test.ts` |
-| 4 | 매퍼가 `word: 0` 을 넣는데, `memoWordCount` 는 word 가 number 면 그 값을 그대로 돌려준다. 그래서 live 메모 편집 헤더의 메타 칩(`memoWordCount`)은 늘 "0자"다. 같은 화면의 하단 통계와 "이 메모 정보" 팝오버는 TipTap `CharacterCount` 기반이라 실제 값을 보여 준다. 새 메모(`MemoPage` `newMemo`)도 `word: 0` 으로 만든다 | `mappers/memos.ts:21`, `src/data/memos.ts:247-250`, `MemoPage.tsx:548,563,748,795` |
-| 5 | `Txn.pay` 를 저장할 방법이 없다. 거래를 저장할 때마다 `account_id` 를 null 로 덮는다 | `mappers/transactions.ts:56`, `supabase.ts:124-133` |
-| 7 | 모바일 체크리스트 토글은 `completedAt` 을 바꾸지 않는다. 그래서 완료해도 completed_at 이 새로 기록되지 않고, 완료를 풀어도 이전 값이 남는다 | `src/screens/mobile/tabs/Home.tsx:65` |
-| 8 | UI 카테고리 이름(수입: 월급/보너스/환급/기타, 구독: 엔터/업무/유틸)이 가입 시드와 달라, 처음 쓸 때 color 가 없는 categories 행이 새로 생긴다. 수입 UI 목록은 월급/보너스/부수입/환급/기타이고 시드 income 은 급여/부수입/환불이라, 겹치는 것은 부수입뿐이다(§3.1) | `TxnModal.tsx:12-15,73,400`, `AddSubSheet.tsx:39-43`, `0004:110-113` |
-| 10 | 저장소 마이그레이션만 보면 profiles 쓰기 정책은 `0006` 의 `profiles_insert_own`·`profiles_update_own`·`profiles_delete_own` 이고 모두 행 단위(`id = auth.uid()`)다. `plan` 컬럼을 막는 컬럼 권한·트리거가 저장소에 없어서, 로그인 사용자가 anon 키로 자기 행의 `plan` 을 update 로 바꿀 수 있고, 행을 지운 뒤 `plan='pro'` 로 다시 insert 하는 것도 정책상 막혀 있지 않다. `0011` 주석도 "0006 이 행 단위로 보호하므로 별도 정책 불필요"라고 적었다 | `0006:21-26`, `0011:8` |
-| 11 | categories 에 `unique (user_id, kind, name)` 이 있는데, 카테고리 캐시는 사용자별로 시작 시 한 번만 로드한다. 그 뒤 다른 기기·세션이 같은 이름을 만들면 이 세션의 lazy insert 가 23505 로 실패하고, `resolveCategoryId` 가 throw 하므로 거래·구독 저장도 실패한다 | `0004:34`, `mappers/categories.ts:25,61-62,71`, `supabase.ts:96` |
+### `DailyLog` ↔ `daily_logs`, `PinnedInfo` ↔ `pinned_info`
 
-## 7. 남은 일 (근거 있는 것만)
+| 필드 | 컬럼 | 변환 |
+| --- | --- | --- |
+| `mood` | `mood` | 여섯 값. 비어 있으면 `calm` |
+| `oneLine` | `one_line` | |
+| `updatedAt` | `updated_at` | 읽기만 한다 |
+| `label`, `value`, `category`, `position` | 같은 이름 | 고정 정보. 화면은 `value` 한 줄만 쓰고 저장할 때 `label` 을 비운다 |
+| `isSecret` | `is_secret` | 화면이 쓰지 않는다. `value` 는 평문이다 |
 
-| 항목 | 근거 |
-|---|---|
-| 도메인 타입에서 B 필드 제거(`Txn.icon`, `Subscription.color/initial/next/started`, `MemoDoc.excerpt/word/updated`, `StickyNote.date/author`). 아직 하지 않았고, 모두 `src/types.ts` 에 남아 있다 | 이전 문서 Phase 4b 목표 (2026-05-06) |
-| `StickyNote.date`·`MemoDoc.updated` 를 timestamp 로 교체. 타입 주석은 그대로인데(77 `StickyNote.date`: "추후 timestamp로 교체 예정", 91 `MemoDoc.updated`: "추후 ISO timestamp로 교체"), 매퍼는 이미 ISO 를 넣는다 | `src/types.ts:77`, `:91` |
-| checklist `due_at` 쓰기 (시간 picker) | `mappers/checklist.ts:40` |
-| `plan_updated_at` 컬럼 코멘트 갱신 | `src/data/plan/types.ts:16-17` |
-| `SubscriptionUsage` Supabase 연동 | `src/data/subscriptions.ts:252` "supabase swap point" |
-| Toss 체크아웃 발신부 구현 + 결제 metadata 에 `user_id` 싣기 | `app/api/webhooks/toss/route.ts:36-37` |
-| Toss `createdAt` 이 오프셋을 포함하는 형식인지 확인 | `app/api/webhooks/toss/route.ts:28-29` |
-| `webhook_events` 보존 정리 쿼리 주기 실행. 저장소에 스케줄러가 없다 | `0012:45-47` |
-| `transactions.kind = 'transfer'` 도메인 확장 — UI 를 추가할 때 | 이전 기록 결정 2 |
+### 환경설정과 플랜
 
-## 8. 저장소에서 확인 불가
+| 필드 | 컬럼 | 변환 |
+| --- | --- | --- |
+| `Tweaks` | `profiles.preferences` | 바꾼 뒤 0.6초에 서버 값을 읽어, 이 기기에서 바꾼 항목만 합쳐 저장한다. 서버를 읽지 못하면 쓰지 않는다. `authed`·`forceMobile`·`authPreview` 는 기기에만 둔다 |
+| `UserPlan.tier` | `profiles.plan` | 모르는 값은 `free`. 결제 화면은 추정하지 않고 오류로 본다(`requirePlanRow`) |
+| `UserPlan.updatedAt` | `profiles.plan_updated_at` | 지금 플랜을 만든 일이 일어난 시각 |
+| 표시 이름 | `profiles.display_name` | 쓰기만 한다. 화면은 Auth 의 사용자 정보에서 읽는다 |
 
-| 항목 | 저장소에서 알 수 있는 것 |
-|---|---|
-| 운영 DB 에 `0003`~`0012` 가 적용됐는지 | 커밋 메시지: 0010 "배포 전 원격 적용 필요"(2400889), 0012 "마이그레이션 승인 대기"(3fcb458). `dedup.ts` 는 0012 가 적용되지 않았으면 이를 감지하고 멱등 없이 진행한다 |
-| profiles 테이블 DDL, `set_updated_at()` 함수, `auth.users` → `handle_new_user` 트리거 연결 | 저장소 마이그레이션에 없다(`0003` 이 `set_updated_at()` 을 호출만 하고, `0004` 는 `handle_new_user` 함수 본문만 교체). profiles 컬럼은 `db.types.ts` 로만 알 수 있다 |
-| profiles 의 `auth.users` FK cascade (`delete-account` 가 의존) | 나머지 10개 테이블은 `0003`/`0004` 에서 `on delete cascade` 를 확인했다 |
-| DB 세션 TimeZone(timestamptz 응답 오프셋) | §6-1 이 실제로 생기는지가 여기에 달려 있다 |
-| profiles 컬럼 권한·트리거 | §6-10 |
-| env 값 (`NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY`, webhook secret) | 없으면 생기는 동작만 코드에 있다 |
+`profiles` 의 `avatar_url`·`timezone`·`theme` 는 앱이 읽지도 쓰지도 않는다.
 
-## 9. 이전 기록
+## 알아 둘 불일치
 
-원본 문서(2026-05-06, 커밋 4afae80)에서 아직 유효한 결정만 옮겼다.
-
-| 날짜 | 내용 |
-|---|---|
-| 2026-05-06 | 원칙: "DB가 정답(Source of Truth). 도메인 타입은 DB 스키마의 부분집합이거나 매핑 가능한 형태여야 한다." A/B/C 분류가 이 원칙에서 나왔다 |
-| 2026-05-06 | 결정 1 — `Txn.label` vs `Txn.note`: 당시 DB 에는 `memo` 컬럼 하나뿐이었다. 권장안은 "`description: text not null` 추가 → label 은 description, note 는 memo" 였다. `0005_schema_alignment.sql`(a5f2399, 같은 날)은 이를 nullable `description text` 로 반영했고, 그래서 매퍼는 label 을 읽을 때 null → `""` 로 바꾼다(`mappers/transactions.ts:27`) |
-| 2026-05-06 | 결정 2 — `transactions.kind = 'transfer'`: "일단 미사용. UI 추가 시 도메인 확장". 지금도 매퍼는 transfer 를 쓰지 않는다 |
-| 2026-05-06 | B 셀렉터는 처음에 `src/data/selectors/derived.ts` 로 만들었다가 같은 날 `src/features/<도메인>/selectors/derived.ts` 로 나눴고(f77770e), 다음 날(2026-05-07) 8a47498 의 `features/` → `src/data/` 평탄화에서 지금 위치로 합쳤다. 지금 위치: `src/data/transactions.ts`(inferIcon/inferPayday), `src/data/subscriptions.ts`(subscriptionColor/Initial, formatNextBilling/Started), `src/data/memos.ts`(memoExcerpt/WordCount/UpdatedLabel), `src/data/sticky-notes.ts`(stickyDateLabel/AuthorLabel) |
+| 내용 | 영향 |
+| --- | --- |
+| 체크리스트와 고정 정보의 `position` 을 화면이 보내지 않아 모두 0 이다 | 새로고침하면 만든 순서가 아니라 `id` 순서로 놓인다 |
+| `subscriptions.cycle` 의 `weekly` | 저장하면 `monthly` 로 바뀐다. 앱은 `weekly` 를 만들지 않는다 |
+| `Txn.pay` 를 저장할 방법이 없다 | 결제수단은 늘 비어 있다. 화면에서도 입력받지 않는다 |
