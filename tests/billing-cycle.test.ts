@@ -27,6 +27,7 @@ const base: BillingSubscription = {
   nextChargeAt: null,
   failedCount: 0,
   pendingOrderId: null,
+  planOffAt: null, cancelRequestedAt: null, updatedAt: "",
 };
 const iso = (offsetDays: number) => new Date(now.getTime() + offsetDays * DAY).toISOString();
 
@@ -98,6 +99,7 @@ test("청구에 실패하면 하루 뒤 다시 시도하고 연달아 실패하�
   assert.equal(last.patch.status, "expired");
   assert.equal(last.patch.billingKey, null);
   assert.equal(last.patch.nextChargeAt, null);
+  assert.equal(last.patch.planOffAt, now.toISOString(), "플랜을 내리지 못해도 다음 실행이 알 수 있게 끝난 시각을 남긴다");
 });
 
 test("해지하면 남은 기간까지 Pro 이고, 결제가 밀린 상태면 바로 끝난다", () => {
@@ -112,6 +114,8 @@ test("해지하면 남은 기간까지 Pro 이고, 결제가 밀린 상태면 �
   const pastDue = afterCancel({ ...active, status: "past_due", currentPeriodEnd: iso(-1) }, now);
   assert.equal(pastDue.endsNow, true);
   assert.equal(pastDue.patch.status, "expired");
+  assert.equal(pastDue.patch.planOffAt, now.toISOString());
+  assert.equal(kept.patch.planOffAt, undefined);
   // 체험 중 해지도 체험이 끝날 때까지 Pro 다.
   assert.equal(afterCancel({ ...active, status: "trialing", currentPeriodEnd: iso(2) }, now).endsNow, false);
 });

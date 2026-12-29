@@ -24,7 +24,7 @@ export function InteractiveDemo() {
             </div>
           </div>
           <div className="demo-tip">
-            <span>💡 Tip —</span>
+            <span>Tip —</span>
             할 일을 적고 <kbd>Enter</kbd>로 추가
           </div>
         </div>
@@ -73,7 +73,9 @@ function TodoDemo() {
 }
 
 function SpendDemo() {
-  const bars = [42, 65, 48, 72, 55, 80, 38];
+  // 요일별 금액의 합과 분류별 금액의 합이 모두 아래 759,100원이 되게 맞춘 예시다.
+  const days = [82400, 126300, 93800, 140500, 107200, 135900, 73000];
+  const max = Math.max(...days);
   const cats = [
     { color:'var(--pink)', name:'식비', amt:'₩ 384,200' },
     { color:'var(--blue)', name:'교통', amt:'₩ 92,400' },
@@ -84,11 +86,11 @@ function SpendDemo() {
     <>
       <div className="spend-stat">
         <b>₩ 759,100</b>
-        <span className="delta">▼ 전월比 32%</span>
+        <span className="delta">이번 달 지출 · 예시</span>
       </div>
       <div className="spend-bars">
-        {bars.map((h,i) => (
-          <div key={i} className={"b" + (i===bars.length-1?' hi':'')} style={{height: h+'%'}}>
+        {days.map((amount,i) => (
+          <div key={i} className={"b" + (i===days.length-1?' hi':'')} style={{height: amount/max*80+'%'}}>
             <span className="lbl">{['월','화','수','목','금','토','일'][i]}</span>
           </div>
         ))}
@@ -124,7 +126,7 @@ function MemoDemo() {
         <span>·</span>
         <span><b>{text.split(/\s+/).filter(Boolean).length}</b>단어</span>
         <span>·</span>
-        <span style={{marginLeft:'auto', color:'#4a8d5a'}}>● 앱에서는 자동 저장</span>
+        <span style={{marginLeft:'auto', color:'var(--success)'}}>● 앱에서는 자동 저장</span>
       </div>
     </>
   );

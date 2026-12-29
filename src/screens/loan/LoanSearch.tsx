@@ -74,6 +74,7 @@ function StepInput({
         className={styles.stepInput}
         id={id}
         type="number"
+        inputMode="numeric"
         min={min}
         max={max}
         value={value}
@@ -93,7 +94,8 @@ function LoanCalcPage() {
   const [showAll, setShowAll] = useState(false);
 
   const totalMonths = years * 12 + extraMonths;
-  const graceCapped = grace > maxGrace(totalMonths);
+  const appliedGrace = Math.min(grace, maxGrace(totalMonths));
+  const graceCapped = grace > appliedGrace;
   const r = useMemo(
     () =>
       calcLoan({
@@ -126,6 +128,7 @@ function LoanCalcPage() {
             <input
               id="loan-rate"
               type="number"
+              inputMode="decimal"
               step="0.1"
               min="0"
               max="30"
@@ -160,7 +163,7 @@ function LoanCalcPage() {
             onChange={setGrace}
             hint={
               graceCapped
-                ? `거치기간은 전체 기간보다 짧아야 해요. ${maxGrace(totalMonths)}개월로 계산했어요.`
+                ? `거치기간은 전체 기간보다 짧아야 해요. ${appliedGrace}개월로 계산했어요.`
                 : "거치기간 동안에는 이자만 내요"
             }
           />
@@ -187,7 +190,9 @@ function LoanCalcPage() {
                 ? "원금 상환 첫 회 납입액"
                 : type === "balloon"
                   ? "월 이자"
-                  : "거치 종료 후 고정 납입액"}
+                  : appliedGrace > 0
+                    ? "거치 종료 후 고정 납입액"
+                    : "매달 같은 납입액"}
             </div>
           </div>
           <div className={styles.loanStat}>
@@ -210,11 +215,7 @@ function LoanCalcPage() {
         <div className={styles.loanChips}>
           <Badge>연이율 {rate}%</Badge>
           <Badge>총 {totalMonths}개월</Badge>
-          {grace > 0 && totalMonths > 0 && (
-            <Badge>
-              거치 {Math.min(grace, maxGrace(totalMonths))}개월
-            </Badge>
-          )}
+          {appliedGrace > 0 && <Badge>거치 {appliedGrace}개월</Badge>}
         </div>
         <p className={styles.loanDisclaimer}>
           실제 금융기관 조건과 다를 수 있으니 참고용으로만 봐 주세요.

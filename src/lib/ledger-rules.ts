@@ -23,10 +23,12 @@ export function firstMonth(today: string, day: number) {
   return dueDate(month, day) < today ? toLocalYmd(new Date(y, m, 1)) : month + "-01";
 }
 
+/** 데모는 늘 무료 한도다. DB 의 post_due_ledger_rules() 처럼 한도를 넘는 규칙은 next_month 를 그대로 둔다. */
 export function postDemoRules(rules: LedgerRule[], rows: readonly Txn[], today: string) {
   const posted: Txn[] = [];
+  let position = 0;
   const updated = rules.map((rule) => {
-    if (rule.kind === "budget") return rule;
+    if (rule.kind === "budget" || ++position > FREE_RULES) return rule;
     let month = rule.next_month;
     while (month <= today) {
       const date = dueDate(month, rule.billing_day);

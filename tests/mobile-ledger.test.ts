@@ -66,3 +66,17 @@ test("filter counts and date totals use the same transaction categories", () => 
   assert.equal(groupLedgerHistory(txns, "uncat")[0].total, 200);
   assert.deepEqual(ledgerHistoryPage(groupLedgerHistory([], "all"), 1), { days: [], hasMore: false });
 });
+
+test("같은 날 안에서는 최근 시각이 위로 오고 시각 없는 기록은 아래에 둔다", () => {
+  const date = "2026-12-16";
+  const txns = [
+    txn(1, date, { time: "09:10" }),
+    txn(2, date),
+    txn(3, date, { time: "21:05" }),
+    txn(4, date, { time: "09:10" }),
+    txn(5, "2026-12-17", { time: "00:00" }),
+  ];
+  const history = groupLedgerHistory(txns, "all");
+  assert.deepEqual(history.map(({ items }) => items.map(({ id }) => id)), [[5], [3, 1, 4, 2]]);
+  assert.deepEqual(txns.map(({ id }) => id), [1, 2, 3, 4, 5]);
+});

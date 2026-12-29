@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import { BrandMark } from "@/screens/auth/BrandMark";
 import type { AuthLang } from "@/screens/auth/authText";
 
@@ -141,11 +142,10 @@ export const BrandPanel = ({ lang = "ko" }: { dark?: boolean; lang?: AuthLang })
               background: "#ffd84d",
               display: "grid",
               placeItems: "center",
-              fontSize: 22,
               color: "#1a1814",
             }}
           >
-            💰
+            <Icon name="wallet" size={22} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
@@ -155,7 +155,7 @@ export const BrandPanel = ({ lang = "ko" }: { dark?: boolean; lang?: AuthLang })
                 fontWeight: 600,
               }}
             >
-              {lang === "ko" ? "이번 달 예산" : "This month"}
+              {lang === "ko" ? "이번 달 예산 · 예시" : "This month · sample"}
             </div>
             <div
               style={{
@@ -173,7 +173,7 @@ export const BrandPanel = ({ lang = "ko" }: { dark?: boolean; lang?: AuthLang })
                   marginLeft: 6,
                 }}
               >
-                / 2.4M
+                / 2,400,000
               </span>
             </div>
             <div

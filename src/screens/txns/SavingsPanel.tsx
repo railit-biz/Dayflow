@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ConfirmActions } from "./ConfirmActions";
 import { Button, Field, formatAmount } from "@/components/ui";
 import { useSavingsGoals } from "@/data/useSavingsGoals";
 import { savingsProgress, type SavingsGoal } from "@/lib/savings";
@@ -7,14 +8,16 @@ import styles from "./LedgerTools.module.css";
 export function SavingsPanel() {
   const { goals, busy, error, save, today, pro } = useSavingsGoals();
   const [editing, setEditing] = useState<SavingsGoal>();
-  const [remove, setRemove] = useState("");
+  const heading = useRef<HTMLElement>(null);
   const [message, setMessage] = useState("");
   const full = !pro && goals.length > 0;
-  function reset() { setEditing(undefined); setRemove(""); setMessage(""); }
+  // 기한이 지난 목표도 모은 금액이나 이름만 고쳐 저장할 수 있게 원래 목표일까지는 허용한다.
+  const minDeadline = editing && editing.deadline < today ? editing.deadline : today;
+  function reset() { setEditing(undefined); setMessage(""); }
   return (
     <div className={styles.panel}>
-      <strong>저축 목표 · {goals.length}개</strong>
-      <p className={styles.hint}>현재까지 모은 금액을 직접 입력해요. 이번 달부터 목표일이 있는 달까지 남은 금액을 나눠 계산합니다.</p>
+      <strong ref={heading} tabIndex={-1}>저축 목표 · {goals.length}개</strong>
+      <p className={styles.hint}>현재까지 모은 금액을 직접 입력해요. 이번 달부터 목표일이 있는 달까지 남은 금액을 나눠 계산해요.</p>
       {error && <p role="alert" className={styles.alert}>{error} <Button size="sm" disabled={busy}
         onClick={async () => { if (await save()) reset(); }}>다시 확인</Button></p>}
       {goals.map((goal, index) => {
@@ -30,15 +33,13 @@ export function SavingsPanel() {
                 formatAmount(remaining) + " 남음 · 매월 " + formatAmount(monthly) + " 필요"}</span>
               {paused && <span>무료 한도 초과로 보관 중</span>}
             </div>
-            {remove === goal.id ? <>
-              <Button size="sm" disabled={busy} onClick={reset}>취소</Button>
-              <Button size="sm" variant="danger" disabled={busy} onClick={async () => {
-                if (await save({ goal })) reset();
-              }}>삭제 확정</Button>
-            </> : <>
-              <Button size="sm" disabled={busy || paused} onClick={() => { reset(); setEditing(goal); }}>목표 수정</Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { reset(); setRemove(goal.id); }}>삭제</Button>
-            </>}
+            <ConfirmActions name={goal.name} label="삭제" variant="ghost" busy={busy} onOpen={reset}
+              confirm={<Button size="sm" variant="danger" disabled={busy} aria-label={`${goal.name} 삭제 확정`} onClick={async () => {
+                if (await save({ goal })) { reset(); heading.current?.focus(); }
+              }}>삭제 확정</Button>}>
+              <Button size="sm" disabled={busy || paused} aria-label={`${goal.name} 목표 수정`}
+                onClick={() => { reset(); setEditing(goal); }}>목표 수정</Button>
+            </ConfirmActions>
           </div>
         );
       })}
@@ -59,7 +60,7 @@ export function SavingsPanel() {
           <Field label="목표 이름"><input required name="name" maxLength={60} defaultValue={editing?.name} placeholder="예: 여행 경비" /></Field>
           <Field label="목표 금액" trailing="원"><input required name="target" inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} defaultValue={editing?.target} /></Field>
           <Field label="모은 금액" trailing="원"><input name="saved" inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} defaultValue={editing?.saved} placeholder="0" /></Field>
-          <Field label="목표일"><input name="deadline" required type="date" min={today} max="9999-12-31" defaultValue={editing?.deadline} /></Field>
+          <Field label="목표일"><input name="deadline" required type="date" min={minDeadline} max="9999-12-31" defaultValue={editing?.deadline} /></Field>
           {message && <span role="alert">{message}</span>}
           {editing && <Button disabled={busy} onClick={reset}>취소</Button>}
           <Button disabled={busy || !!error} type="submit" variant="primary">{editing ? "목표 저장" : "목표 추가"}</Button>

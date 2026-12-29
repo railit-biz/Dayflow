@@ -21,6 +21,10 @@ export function EditProfileSheet({ open, onClose }: EditProfileSheetProps) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const close = () => {
+    if (!busy) onClose();
+  };
+
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
@@ -48,7 +52,7 @@ export function EditProfileSheet({ open, onClose }: EditProfileSheetProps) {
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title="이름 바꾸기"
       description="홈 인사와 프로필에 보이는 이름이에요"
       footer={

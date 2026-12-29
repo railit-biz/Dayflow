@@ -100,7 +100,7 @@ test("내 보드의 자주 쓰는 정보는 간격이 좁고 키보드 편집 �
   await expect(row.getByRole("button", { name: /복사$/ })).toBeFocused();
 });
 
-test("예산 아래에 내 보드가 보이고 최근 거래로 키보드 이동이 이어진다", async ({ page }) => {
+test("예산 아래에 내 보드가 보이고 키보드 이동이 화면 순서를 따른다", async ({ page }) => {
   await page.goto("/dashboard");
   const main = page.getByRole("main");
   const budget = main.getByRole("heading", { name: /^\d+월 예산$/ });
@@ -118,7 +118,26 @@ test("예산 아래에 내 보드가 보이고 최근 거래로 키보드 이동
   }
 
   const pins = main.getByRole("region", { name: "자주 쓰는 정보", exact: true });
-  await pins.getByRole("button", { name: /삭제$/ }).last().focus();
+  const lastPin = pins.getByRole("button", { name: /삭제$/ }).last();
+  const tasks = main.getByRole("heading", { name: "오늘 할 일", exact: true });
+  const top = (heading: typeof tasks) => heading.evaluate((node) => node.getBoundingClientRect().top);
+
+  // 좁은 창은 위젯 순서 그대로 한 줄이라 내 보드 다음이 오늘 할 일이다.
+  expect(await top(board)).toBeLessThan(await top(tasks));
+  expect(await top(tasks)).toBeLessThan(await top(recent));
+  const newTask = main.getByRole("textbox", { name: "새 할 일", exact: true });
+  await lastPin.focus();
+  await page.keyboard.press("Tab");
+  await expect(newTask).toBeFocused();
+
+  // 창을 넓혀 두 칸으로 나뉘어도 적던 글과 포커스가 남는다.
+  await newTask.fill("적던 할 일");
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const left = (heading: typeof tasks) => heading.evaluate((node) => node.getBoundingClientRect().left);
+  await expect.poll(async () => (await left(tasks)) - (await left(board))).toBeGreaterThan(300);
+  await expect(newTask).toHaveValue("적던 할 일");
+  await expect(newTask).toBeFocused();
+  await lastPin.focus();
   await page.keyboard.press("Tab");
   await expect(main.getByRole("link", { name: "전체 거래", exact: true })).toBeFocused();
 });
@@ -179,4 +198,42 @@ test("통합 검색에서 할 일을 고르면 홈의 해당 항목으로 이동
   await search.getByText("포모도로 1세션 — 카피 정리", { exact: true }).click();
   await expect(page).toHaveURL(/dashboard#todo-6$/);
   await expect(page.locator("#todo-6")).toBeInViewport();
+});
+
+for (const [place, remove] of [
+  ["목록", (page: Page) => page.getByRole("button", { name: "이번 분기 회고 메모 삭제", exact: true })],
+  ["편집기", (page: Page) => page.getByRole("region", { name: "메모 편집", exact: true })
+    .getByRole("button", { name: "메모 삭제", exact: true })],
+] as const) {
+  test(`${place}에서 메모를 지우면 그 자리에 온 메모로 포커스가 간다`, async ({ page }) => {
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.goto("/dashboard/memo?id=2");
+    await expect(page.getByRole("textbox", { name: "메모 제목", exact: true })).toHaveValue("이번 분기 회고");
+    const rows = page.getByRole("region", { name: "메모 목록" }).getByRole("listitem");
+    const next = await rows.nth(2).getByRole("button").first().textContent();
+
+    await remove(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(rows.filter({ hasText: "이번 분기 회고" })).toHaveCount(0);
+    const focused = rows.nth(1).getByRole("button").first();
+    await expect(focused).toBeFocused();
+    expect(await focused.textContent()).toBe(next);
+  });
+}
+
+test("메모 빠른 검색에서 화살표로 고른 결과를 알리고 Enter로 그 메모를 연다", async ({ page }) => {
+  await page.goto("/dashboard/memo?id=2");
+  const title = page.getByRole("textbox", { name: "메모 제목", exact: true });
+  await expect(title).toHaveValue("이번 분기 회고");
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("dialog", { name: "메모 빠른 검색", exact: true });
+  await expect(search.getByRole("textbox", { name: "메모 빠른 검색" })).toBeFocused();
+  const status = search.getByRole("status");
+  await expect(status).toHaveText(/^검색 결과 \d+개 중 1번째, /);
+  await page.keyboard.press("ArrowDown");
+  await expect(status).toHaveText(/^검색 결과 \d+개 중 2번째, /);
+  const picked = (await status.innerText()).replace(/^.*?번째, /, "");
+  await page.keyboard.press("Enter");
+  await expect(search).toBeHidden();
+  await expect(title).toHaveValue(picked);
 });

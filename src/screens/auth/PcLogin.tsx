@@ -44,7 +44,7 @@ export const PCLogin = ({
     (callbackError ? t.loginCallbackErrors[callbackError] : null);
 
   return (
-    <div className={styles.screen}>
+    <main className={styles.screen}>
       <BrandPanel dark={dark} lang={lang} />
       <div className={styles.formPanel}>
         <div
@@ -293,6 +293,6 @@ export const PCLogin = ({
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

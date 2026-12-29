@@ -5,12 +5,15 @@ import { createSaveQueue, type SaveStatus } from "@/lib/saveQueue";
 export function useQueuedPatch<Patch extends object>(persist: (patch: Patch) => Promise<void>) {
   const latest = useRef(persist);
   useLayoutEffect(() => { latest.current = persist; }, [persist]);
-  const [status, setStatus] = useState<SaveStatus>("idle");
-  const [queue] = useState(() => createSaveQueue<Patch>((patch) => latest.current(patch), setStatus));
+  const [{ status, reason }, setState] = useState<{ status: SaveStatus; reason?: unknown }>({ status: "idle" });
+  const [queue] = useState(() => createSaveQueue<Patch>((patch) => latest.current(patch),
+    (status, reason) => setState({ status, reason })));
   return {
     save: (patch?: Patch) => patch ? queue.save(patch) : queue.flush(),
     saving: status === "saving",
     failed: status === "error",
+    /** 저장하지 못한 이유. SaveError 에 넘긴다. */
+    reason,
     isWriting: queue.isWriting,
   };
 }

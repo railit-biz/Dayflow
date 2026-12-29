@@ -14,6 +14,7 @@ function memoryStore() {
   const rows = new Map<string, BillingSubscription>();
   // 다른 실행이 먼저 읽어 둔 목록을 흉내 낸다. 채워 두면 다음 due()/ending() 이 이 목록을 돌려준다.
   const stale: { due?: BillingSubscription[]; ending?: BillingSubscription[] } = {};
+  let version = 0;
   const payments = new Map<string, { status: string; code?: string; userId: string; amount: number }>();
   const store: BillingStore = {
     async get(userId) {
@@ -24,7 +25,7 @@ function memoryStore() {
       if (!rows.has(userId)) {
         rows.set(userId, {
           userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null,
+          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null, updatedAt: "v0",
         });
       }
       return { ...rows.get(userId)! };
@@ -35,7 +36,7 @@ function memoryStore() {
       for (const [field, value] of Object.entries(guard) as Array<[keyof UpdateGuard, unknown]>) {
         if (value !== undefined && row[field] !== value) return false;
       }
-      const next = { ...row, ...patch };
+      const next = { ...row, ...patch, updatedAt: `v${++version}` };
       // 0019 의 CHECK 제약과 같다.
       if (isRenewing(next.status) && !next.billingKey) throw new Error("billing_subscriptions_key_when_renewing");
       rows.set(userId, next);
@@ -59,7 +60,7 @@ function memoryStore() {
         return snapshot;
       }
       return [...rows.values()]
-        .filter((row) => row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now)
+        .filter((row) => row.planOffAt || (row.status === "canceled" && row.currentPeriodEnd && new Date(row.currentPeriodEnd) <= now))
         .slice(0, limit)
         .map((row) => ({ ...row }));
     },
@@ -72,6 +73,26 @@ function memoryStore() {
     },
     async email() {
       return "local@example.invalid";
+    },
+    // 환불은 billing-refund.test.ts 와 billing-refund-sweep.test.ts 에서 따로 확인한다.
+    async lastPaid() {
+      return null;
+    },
+    async unappliedRefunds() {
+      return [];
+    },
+    async payment() {
+      return null;
+    },
+    // 유예가 지난 구독은 billing-grace.test.ts 에서 따로 확인한다.
+    async firstAttemptAt() {
+      return null;
+    },
+    async recordRefunds() {
+      throw new Error("not used");
+    },
+    async markRefundApplied() {
+      throw new Error("not used");
     },
   };
   return { store, rows, payments, stale };
@@ -88,13 +109,22 @@ function fakeToss() {
     ok: true,
     data: { paymentKey: "pay_" + req.orderId, orderId: req.orderId, status: "DONE", totalAmount: req.amount, approvedAt: "2026-12-26T12:00:00+09:00" },
   });
+  const approved = new Map<string, ChargeReply>();
   const toss: TossClient = {
     async issueBillingKey(_authKey: string, customerKey: string) {
       return issue ?? { ok: true, data: { billingKey: "billing-key", customerKey, card: { number: "43301234****123*", issuerCode: "61", cardType: "신용" } } };
     },
     async chargeBillingKey(req) {
       charges.push(req);
-      return (replies.shift() ?? done)(req);
+      const reply = (replies.shift() ?? done)(req);
+      if (reply.ok) approved.set(reply.data.paymentKey, reply);
+      return reply;
+    },
+    async paymentByKey(key) {
+      return approved.get(key) ?? { ok: false, kind: "rejected", status: 404, code: "NOT_FOUND_PAYMENT", message: "" };
+    },
+    async cancelPayment() {
+      throw new Error("not used");
     },
     async paymentByOrderId() {
       return { ok: false, kind: "rejected", status: 404, code: "NOT_FOUND_PAYMENT", message: "" };
@@ -141,20 +171,22 @@ function setup() {
 async function subscribe(env: ReturnType<typeof setup>, billing: "month" | "year" = "month") {
   const prepared = await env.service.prepare(account, billing);
   assert.ok(prepared.ok);
-  return env.service.confirm(account, { authKey: "auth-key", customerKey: prepared.customerKey, billing });
+  return env.service.confirm(account, { authKey: "auth-key", customerKey: prepared.customerKey, billing, ticket: prepared.ticket });
 }
 
 test("카드를 등록하면 3일 체험으로 Pro 를 열고 청구하지 않는다", async () => {
   const env = setup();
   const prepared = await env.service.prepare(account, "month");
+  assert.ok(prepared.ok);
+  assert.match(prepared.ticket, /^[0-9a-f]{32}$/);
   assert.deepEqual(prepared, {
-    ok: true, customerKey: "customer-key-0000-0000-0000", trial: true, amount: 3900,
+    ok: true, ticket: prepared.ticket, customerKey: "customer-key-0000-0000-0000", trial: true, amount: 3900,
     firstChargeAt: new Date(start.getTime() + 3 * DAY).toISOString(),
   });
   // 고객 키는 한 번만 만든다.
   assert.equal((await env.service.prepare(account, "year")).ok && "customer-key-0000-0000-0000", "customer-key-0000-0000-0000");
 
-  assert.deepEqual(await env.service.confirm(account, { authKey: "a", customerKey: prepared.ok ? prepared.customerKey : "", billing: "month" }), {
+  assert.deepEqual(await env.service.confirm(account, { authKey: "a", customerKey: prepared.customerKey, billing: "month", ticket: prepared.ticket }), {
     ok: true, status: "trialing",
   });
   const row = env.rows.get("user-1")!;
@@ -169,11 +201,11 @@ test("카드를 등록하면 3일 체험으로 Pro 를 열고 청구하지 않�
 test("다른 사람의 고객 키나 거절된 카드로는 등록하지 않는다", async () => {
   const env = setup();
   await env.service.prepare(account, "month");
-  assert.deepEqual(await env.service.confirm(account, { authKey: "a", customerKey: "someone-else-key-000000", billing: "month" }), {
+  assert.deepEqual(await env.service.confirm(account, { authKey: "a", customerKey: "someone-else-key-000000", billing: "month", ticket: null }), {
     ok: false, reason: "customer_mismatch",
   });
   env.rejectIssue("INVALID_CARD_EXPIRATION");
-  const result = await env.service.confirm(account, { authKey: "a", customerKey: "customer-key-0000-0000-0000", billing: "month" });
+  const result = await env.service.confirm(account, { authKey: "a", customerKey: "customer-key-0000-0000-0000", billing: "month", ticket: null });
   assert.equal(result.ok, false);
   assert.equal(!result.ok && result.reason, "card_rejected");
   assert.equal(env.rows.get("user-1")!.status, "none");
@@ -189,7 +221,7 @@ test("체험이 끝나면 주문번호를 멱등키로 청구하고 다음 결�
   assert.equal((await env.service.runDue()).paid, 0);
   env.advance(2);
   assert.deepEqual(await env.service.runDue(), {
-    paid: 1, failed: 0, expired: 0, unknown: 0, busy: 0, retry: 0, ended: 0, skipped: 0, errors: 0, halted: false,
+    paid: 1, failed: 0, expired: 0, unknown: 0, busy: 0, retry: 0, ended: 0, refunded: 0, skipped: 0, errors: 0, halted: false,
   });
   assert.deepEqual(env.charges[0], {
     billingKey: "billing-key", customerKey: "customer-key-0000-0000-0000", amount: 3900, orderId: "pro_order_0001",

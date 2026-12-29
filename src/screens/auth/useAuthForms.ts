@@ -24,6 +24,9 @@ const FALLBACK_ERROR = "문제가 생겼어요. 잠시 후 다시 시도해 주�
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
+/** 로그인은 길이를 따지지 않는다. 최소 길이를 올리기 전에 만든 짧은 비밀번호도 쓸 수 있어야 한다. */
+export const canSubmitLogin = (email: string, pwd: string) => isEmail(email) && pwd.length > 0;
+
 function readRememberedEmail() {
   try {
     return typeof window === "undefined" ? "" : (window.localStorage.getItem(REMEMBER_KEY) ?? "");
@@ -132,7 +135,7 @@ export function useLoginForm({ remember: withRemember = false } = {}) {
   const [resending, setResending] = useState(false);
   const unconfirmed = unconfirmedEmail !== null && unconfirmedEmail === email.trim();
 
-  const canSubmit = isEmail(email) && pwd.length > 0 && !submitting && !resending;
+  const canSubmit = canSubmitLogin(email, pwd) && !submitting && !resending;
 
   const submit = async () => {
     if (!canSubmit || submitPending.current || resendPending.current) return;
@@ -202,6 +205,13 @@ export function useLoginForm({ remember: withRemember = false } = {}) {
 // ─────────────────────────────────────────────
 // 가입
 // ─────────────────────────────────────────────
+const SIGNUP_FIELDS = ["name", "email", "pwd", "agree"] as const;
+export type SignupField = (typeof SIGNUP_FIELDS)[number];
+
+/** 화면 순서대로 처음 잘못된 칸. 모두 맞으면 null. */
+export const firstInvalidField = (invalid: Record<SignupField, boolean>): SignupField | null =>
+  SIGNUP_FIELDS.find((field) => invalid[field]) ?? null;
+
 export function useSignupForm() {
   const { signUp, resendSignupConfirmation } = useAuth();
   const [name, setName] = useState("");
@@ -233,11 +243,13 @@ export function useSignupForm() {
     agree: attempted && invalid.agree,
   };
 
-  const submit = async () => {
-    if (submitPending.current) return;
+  /** 빠진 칸이 있으면 보내지 않고 그중 첫 칸을 돌려준다. */
+  const submit = async (): Promise<SignupField | null> => {
+    if (submitPending.current) return null;
     setAttempted(true);
     setError(null);
-    if (invalid.name || invalid.email || invalid.pwd || invalid.agree) return;
+    const missing = firstInvalidField(invalid);
+    if (missing) return missing;
     submitPending.current = true;
     setSubmitting(true);
     try {
@@ -249,7 +261,7 @@ export function useSignupForm() {
         cooldown.start();
       } else {
         // 세션이 바로 생긴 경우: 라우트가 대시보드로 보낸다.
-        return;
+        return null;
       }
     } catch (e) {
       console.error("[signup] signUp threw", e);
@@ -257,6 +269,7 @@ export function useSignupForm() {
     }
     submitPending.current = false;
     setSubmitting(false);
+    return null;
   };
 
   const resend = async () => {

@@ -24,3 +24,19 @@ test("메모 편집기는 중간 폭에서도 본문과 긴 태그의 삭제 버
   await remove.click();
   await expect(remove).toHaveCount(0);
 });
+
+test.describe("작은 폰", () => {
+  test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+
+  test("메모 서식 줄은 버튼이 더 있음을 표시하고 끝까지 밀면 표시를 감춘다", async ({ page }) => {
+    await page.goto("/dashboard/memo?id=1");
+    const tools = page.getByRole("dialog", { name: "메모 편집", exact: true })
+      .getByRole("toolbar", { name: "서식", exact: true });
+    const more = tools.locator("xpath=following-sibling::*[1]");
+    await expect(more).toBeVisible();
+    await tools.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+    await expect(more).toBeHidden();
+    await expect(tools.getByRole("button", { name: "링크", exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+});

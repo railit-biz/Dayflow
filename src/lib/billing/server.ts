@@ -6,23 +6,32 @@ import type { CheckoutBilling } from "@/lib/payments/types";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { newCustomerKey, newOrderId } from "./cycle";
-import { createBillingService, type BillingAccount, type BillingService } from "./service";
+import { createBillingService, type BillingAccount, type BillingDeps, type BillingService } from "./service";
 import { createSupabaseBillingStore } from "./store";
-import { tossClientFromEnv } from "./toss";
+import { tossClientFromEnv, type TossCallOptions } from "./toss";
 
-/** 토스 시크릿 키·서비스 역할 키·Supabase 주소가 모두 있어야 결제를 연다. */
-export function billingServiceFromEnv(): BillingService | null {
-  const toss = tossClientFromEnv();
+/** 토스 시크릿 키·서비스 역할 키·Supabase 주소가 모두 있어야 결제를 연다. 환불 반영(reconcile.ts)도 같은 값을 쓴다. */
+export function billingDepsFromEnv(options: TossCallOptions = {}): BillingDeps | null {
+  const toss = tossClientFromEnv(options);
   const admin = getAdminClient();
   if (!toss || !admin) return null;
-  return createBillingService({
+  return {
     store: createSupabaseBillingStore(admin),
     toss,
-    setPlan: async (userId, tier, at) => (await setUserPlan(userId, tier, at)).ok,
+    setPlan: async (userId, tier, at) => {
+      const result = await setUserPlan(userId, tier, at);
+      // 더 늦은 변경이 이미 있거나 탈퇴한 사용자면 다시 해도 바꿀 것이 없다.
+      return result.ok || result.reason === "stale" || result.reason === "no_user";
+    },
     now: () => new Date(),
     newOrderId,
     newCustomerKey,
-  });
+  };
+}
+
+export function billingServiceFromEnv(): BillingService | null {
+  const deps = billingDepsFromEnv();
+  return deps && createBillingService(deps);
 }
 
 export function supabaseConfigured(): boolean {

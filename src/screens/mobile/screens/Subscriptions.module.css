@@ -93,7 +93,11 @@
 .row:active {
   background: var(--sunken);
 }
+/* 글자를 흐리면 읽기 어려워 아이콘만 흐리게 한다. 상태는 '일시정지' 글자로 알린다. */
 .paused {
+  color: var(--ink-2);
+}
+.paused .avatar {
   opacity: 0.55;
 }
 
@@ -105,9 +109,9 @@
   height: 36px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  color: var(--on-highlight);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
+  /* 바탕은 분류색, 글자색은 subscriptionInk() 가 고른다. */
 }
 .avatarSm {
   width: 32px;

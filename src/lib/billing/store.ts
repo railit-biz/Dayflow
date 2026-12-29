@@ -4,11 +4,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import { BILLING_STATUSES, type BillingStatus, type BillingSubscription, type SubscriptionPatch } from "./cycle";
-import type { BillingStore } from "./service";
+import type { BillingStore, StoredPayment } from "./service";
 
 type Row = Database["public"]["Tables"]["billing_subscriptions"]["Row"];
 type Update = Database["public"]["Tables"]["billing_subscriptions"]["Update"];
+type PaymentRow = Database["public"]["Tables"]["billing_payments"]["Row"];
 
+/** 반영이 남은 환불을 찾을 때 읽는 행 수. 일부만 환불한 결제도 섞여 있어 넉넉하게 읽고 거른다. */
+const REFUND_SCAN = 500;
 const RENEWING: BillingStatus[] = ["trialing", "active", "past_due"];
 
 function toBilling(value: string | null): CheckoutBilling | null {
@@ -32,6 +35,27 @@ export function fromRow(row: Row): BillingSubscription {
     nextChargeAt: row.next_charge_at,
     failedCount: row.failed_count,
     pendingOrderId: row.pending_order_id,
+    planOffAt: row.plan_off_at,
+    cancelRequestedAt: row.cancel_requested_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function fromPaymentRow(row: PaymentRow): StoredPayment {
+  return {
+    orderId: row.order_id,
+    userId: row.user_id,
+    billing: row.billing === "year" ? "year" : "month",
+    amount: row.amount,
+    status: row.status === "done" || row.status === "failed" ? row.status : "pending",
+    paymentKey: row.payment_key,
+    approvedAt: row.approved_at,
+    periodEnd: row.period_end,
+    refundedAmount: row.refunded_amount,
+    refundedAt: row.refunded_at,
+    refundAppliedAt: row.refund_applied_at,
+    receiptUrl: row.receipt_url,
+    createdAt: row.created_at,
   };
 }
 
@@ -46,6 +70,8 @@ export function toUpdate(patch: SubscriptionPatch): Update {
   if (patch.nextChargeAt !== undefined) update.next_charge_at = patch.nextChargeAt;
   if (patch.failedCount !== undefined) update.failed_count = patch.failedCount;
   if (patch.pendingOrderId !== undefined) update.pending_order_id = patch.pendingOrderId;
+  if (patch.planOffAt !== undefined) update.plan_off_at = patch.planOffAt;
+  if (patch.cancelRequestedAt !== undefined) update.cancel_requested_at = patch.cancelRequestedAt;
   return update;
 }
 
@@ -81,6 +107,9 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
         status: guard.status,
         billing_key: guard.billingKey,
         next_charge_at: guard.nextChargeAt,
+        plan_off_at: guard.planOffAt,
+        cancel_requested_at: guard.cancelRequestedAt,
+        updated_at: guard.updatedAt,
       };
       for (const [column, value] of Object.entries(columns)) {
         if (value === undefined) continue;
@@ -106,29 +135,97 @@ export function createSupabaseBillingStore(admin: SupabaseClient<Database>): Bil
     async ending(now, limit) {
       const { data, error } = await table()
         .select("*")
-        .eq("status", "canceled")
-        .lte("current_period_end", now.toISOString())
+        .or(`and(status.eq.canceled,current_period_end.lte.${now.toISOString()}),plan_off_at.not.is.null`)
         .limit(limit);
       if (error) throw error;
       return (data ?? []).map(fromRow);
     },
 
     async logPayment({ orderId, userId, billing, amount }) {
-      const { error } = await admin.from("billing_payments").insert({ order_id: orderId, user_id: userId, billing, amount });
+      // 같은 주문을 다시 물을 때도 부르므로 이미 있으면 그대로 둔다.
+      const { error } = await admin.from("billing_payments")
+        .upsert({ order_id: orderId, user_id: userId, billing, amount }, { onConflict: "order_id", ignoreDuplicates: true });
       if (error) throw error;
     },
 
     async finishPayment(orderId, result) {
       const update = result.status === "done"
-        ? { status: "done", payment_key: result.paymentKey, approved_at: result.approvedAt, period_end: result.periodEnd }
+        ? {
+            status: "done",
+            payment_key: result.paymentKey,
+            approved_at: result.approvedAt,
+            period_end: result.periodEnd,
+            receipt_url: result.receiptUrl,
+          }
         : { status: "failed", failure_code: result.code, failure_message: result.message };
-      const { error } = await admin.from("billing_payments").update(update).eq("order_id", orderId);
+      const { error } = await admin.from("billing_payments").update(update).eq("order_id", orderId).neq("status", "done");
       if (error) throw error;
     },
 
     async email(userId) {
       const { data } = await admin.auth.admin.getUserById(userId);
       return data.user?.email ?? undefined;
+    },
+
+    async payment(orderId) {
+      const { data, error } = await admin.from("billing_payments").select("*").eq("order_id", orderId).maybeSingle();
+      if (error) throw error;
+      return data ? fromPaymentRow(data) : null;
+    },
+
+    async firstAttemptAt(userId, since) {
+      const { data, error } = await admin.from("billing_payments")
+        .select("created_at")
+        .eq("user_id", userId)
+        .gte("created_at", since.toISOString())
+        .order("created_at", { ascending: true })
+        .limit(1);
+      if (error) throw error;
+      return data?.[0]?.created_at ?? null;
+    },
+
+    async lastPaid(userId) {
+      const { data, error } = await admin.from("billing_payments")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("status", "done")
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (error) throw error;
+      return data?.[0] ? fromPaymentRow(data[0]) : null;
+    },
+
+    async unappliedRefunds(limit) {
+      // PostgREST 는 두 열을 서로 비교하지 못해 전액인지는 읽은 뒤에 거른다.
+      const { data, error } = await admin.from("billing_payments")
+        .select("order_id, amount, refunded_amount")
+        .gt("refunded_amount", 0)
+        .is("refund_applied_at", null)
+        .order("refunded_at", { ascending: false })
+        .limit(REFUND_SCAN);
+      if (error) throw error;
+      return (data ?? []).filter((row) => row.refunded_amount === row.amount).slice(0, limit).map((row) => row.order_id);
+    },
+
+    async recordRefunds(orderId, refunds) {
+      const { data, error } = await admin.rpc("billing_record_refunds", {
+        p_order_id: orderId,
+        p_refunds: refunds.map((refund) => ({
+          transaction_key: refund.transactionKey,
+          amount: refund.amount,
+          reason: refund.reason,
+          canceled_at: refund.canceledAt,
+        })),
+      });
+      if (error) throw error;
+      const row = data?.[0];
+      if (!row) throw new Error("billing_record_refunds returned nothing");
+      return { refundedAmount: row.refunded_amount, refundedAt: row.refunded_at, added: row.added };
+    },
+
+    async markRefundApplied(orderId, at) {
+      const { error } = await admin.from("billing_payments").update({ refund_applied_at: at.toISOString() }).eq("order_id", orderId);
+      if (error) throw error;
     },
   };
 }

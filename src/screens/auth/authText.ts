@@ -1,4 +1,4 @@
-import type { AuthCallbackError } from "@/lib/auth/flow";
+import { MIN_PASSWORD_LENGTH, type AuthCallbackError } from "@/lib/auth/flow";
 
 // 인증 화면 문구. 실제 라우트는 ko 만 쓰지만 en 도 같은 키를 유지한다
 // (AUTH_TEXT[lang] 이 두 객체의 합집합 타입이라, 한쪽에만 키를 넣으면 타입 오류).
@@ -26,14 +26,15 @@ export const AUTH_TEXT = {
     // signup
     signupEyebrow: "회원가입",
     signupTitle: "계정 만들기",
-    signupSub: "30초면 충분해요. 이름과 이메일만 있으면 시작합니다",
+    signupSub: "이름과 이메일, 비밀번호만 있으면 시작할 수 있어요",
     name: "이름",
     namePlaceholder: "홍길동",
     nameRequired: "이름을 입력해 주세요",
-    pwdPlaceholder: "8자 이상",
-    pwdTooShort: "8자 이상 입력해 주세요",
+    pwdPlaceholder: `${MIN_PASSWORD_LENGTH}자 이상`,
+    pwdTooShort: `${MIN_PASSWORD_LENGTH}자 이상 입력해 주세요`,
     emailInvalid: "이메일 형식을 확인해 주세요",
     required: "필수",
+    agreeRequired: "가입하려면 만 14세 이상 확인과 이용약관 동의가 필요해요. 체크해 주세요",
     create: "계정 만들기",
     creating: "계정을 만드는 중…",
     haveAccount: "이미 계정이 있으신가요?",
@@ -70,7 +71,7 @@ export const AUTH_TEXT = {
     fpCheckSpam:
       "메일이 안 보이면 스팸함을 확인해주세요. 가입하지 않은 주소라면 메일이 가지 않아요",
     fpResetTitle: "새 비밀번호 만들기",
-    fpResetSub: "8자 이상으로 정해 주세요. 영문·숫자·기호를 섞으면 더 안전해요",
+    fpResetSub: `${MIN_PASSWORD_LENGTH}자 이상으로 정해 주세요. 영문·숫자·기호를 섞으면 더 안전해요`,
     fpNewPwd: "새 비밀번호",
     fpNewPwd2: "비밀번호 확인",
     fpReset: "비밀번호 변경",
@@ -125,14 +126,15 @@ export const AUTH_TEXT = {
     hidePwd: "Hide password",
     signupEyebrow: "Sign up",
     signupTitle: "Create your account",
-    signupSub: "Takes 30 seconds. Just your name and email to start",
+    signupSub: "Just your name, email and a password to start",
     name: "Name",
     namePlaceholder: "Jane Doe",
     nameRequired: "Enter your name",
-    pwdPlaceholder: "8+ characters",
-    pwdTooShort: "Use at least 8 characters",
+    pwdPlaceholder: `${MIN_PASSWORD_LENGTH}+ characters`,
+    pwdTooShort: `Use at least ${MIN_PASSWORD_LENGTH} characters`,
     emailInvalid: "Check your email address",
     required: "required",
+    agreeRequired: "Confirm you are 14 or older and agree to the terms to continue",
     create: "Create account",
     creating: "Creating account…",
     haveAccount: "Already have an account?",
@@ -167,7 +169,7 @@ export const AUTH_TEXT = {
     fpCheckSpam:
       "Don't see it? Check your spam folder. Unregistered addresses don't get an email",
     fpResetTitle: "Set a new password",
-    fpResetSub: "At least 8 characters. Mixing letters, numbers and symbols is safer",
+    fpResetSub: `At least ${MIN_PASSWORD_LENGTH} characters. Mixing letters, numbers and symbols is safer`,
     fpNewPwd: "New password",
     fpNewPwd2: "Confirm password",
     fpReset: "Update password",

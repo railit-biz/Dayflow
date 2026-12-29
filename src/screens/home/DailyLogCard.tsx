@@ -22,7 +22,7 @@ export function DailyLogCard({ className, onBoard }: DailyLogCardProps) {
   const { data, upsert } = useRepositoryQuery(repository);
   const entry = data.find((log) => log.id === date);
   const [draft, setDraft] = useState<string>();
-  const { save, failed } = useQueuedPatch(async (patch: Partial<Pick<DailyLog, "mood" | "oneLine">>) => {
+  const { save, failed, reason } = useQueuedPatch(async (patch: Partial<Pick<DailyLog, "mood" | "oneLine">>) => {
     const latest = repository.store.getSnapshot().find((log) => log.id === date);
     await upsert({ id: date, date, mood: "calm", oneLine: "", ...latest, ...patch });
     if (patch.oneLine !== undefined) {
@@ -91,7 +91,7 @@ export function DailyLogCard({ className, onBoard }: DailyLogCardProps) {
           />
         </Field>
       )}
-      {failed && <SaveError onRetry={() => void save(draft === undefined ? undefined : { oneLine: draft })} />}
+      {failed && <SaveError reason={reason} onRetry={() => void save(draft === undefined ? undefined : { oneLine: draft })} />}
     </Panel>
   );
 }

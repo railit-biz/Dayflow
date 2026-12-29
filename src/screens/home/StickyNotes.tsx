@@ -1,7 +1,7 @@
 "use client";
 
 import { ResizableSticky } from "@/components/ResizableSticky";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
@@ -17,6 +17,7 @@ import { DELETE_FAILED } from "@/hooks/useFormAction";
 import { useQueuedPatch } from "@/hooks/useQueuedPatch";
 import { SaveError } from "./BoardPanel";
 import { DailyLogCard } from "./DailyLogCard";
+import { keepFocus, neighborRow } from "./keepFocus";
 import { PinnedInfoCard } from "./PinnedInfoCard";
 import styles from "./StickyNotes.module.css";
 
@@ -38,6 +39,7 @@ export function DeskBoard({ className }: DeskBoardProps) {
   const [creating, setCreating] = useState(false);
   const [addFailed, setAddFailed] = useState(false);
   const isFull = !quota.canAdd;
+  const addButton = useRef<HTMLButtonElement>(null);
 
   const addNote = async () => {
     if (adding.current || repository.store.getSnapshot().length >= quota.limit) return;
@@ -91,6 +93,7 @@ export function DeskBoard({ className }: DeskBoardProps) {
             ))}
           </div>
           <Button
+            ref={addButton}
             size="sm"
             onClick={addNote}
             disabled={creating || isFull}
@@ -113,7 +116,13 @@ export function DeskBoard({ className }: DeskBoardProps) {
         ) : (
           <ul className={styles.board}>
             {notes.map((n) => (
-              <StickyCard key={n.id} note={n} onRemove={remove} onPatch={patchNote} />
+              <StickyCard
+                key={n.id}
+                note={n}
+                onRemove={remove}
+                onPatch={patchNote}
+                addButton={addButton}
+              />
             ))}
           </ul>
         )}
@@ -132,15 +141,17 @@ interface StickyCardProps {
   note: StickyNote;
   onRemove: (id: StickyNote["id"]) => Promise<void>;
   onPatch: (id: StickyNote["id"], patch: StickyDraft) => Promise<void>;
+  /** 마지막 스티커를 뗀 뒤 포커스를 받을 버튼 */
+  addButton: RefObject<HTMLButtonElement | null>;
 }
 
 // 입력 중에는 로컬 draft만 갱신하고 blur 시점에 1회 commit. (IME 안전)
-function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
+function StickyCard({ note, onRemove, onPatch, addButton }: StickyCardProps) {
   const [draft, setDraft] = useState<StickyDraft>({});
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [removing, setRemoving] = useState(false);
   const deleting = useRef(false);
-  const { save, saving, failed, isWriting } = useQueuedPatch(async (patch: StickyDraft) => {
+  const { save, saving, failed, reason, isWriting } = useQueuedPatch(async (patch: StickyDraft) => {
     await onPatch(note.id, patch);
     setDraft((current) => {
       const next = { ...current };
@@ -152,13 +163,18 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
   const title = draft.title ?? note.title ?? "";
   const text = draft.text ?? note.text;
 
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const deleteNote = async () => {
     if (isWriting() || deleting.current) return;
     deleting.current = true;
     setRemoving(true);
     setDeleteFailed(false);
+    const card = textRef.current?.closest("li") ?? null;
+    const next = neighborRow(card);
+    const focusNext = keepFocus(card, () => (next?.isConnected ? next : addButton.current));
     try {
       await onRemove(note.id);
+      focusNext?.();
     } catch {
       setDeleteFailed(true);
     } finally {
@@ -168,7 +184,6 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
   };
 
   // 본문 높이를 내용에 맞춘다. 상한(max-height)을 넘으면 CSS 가 스크롤로 바꾼다.
-  const textRef = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = textRef.current;
     if (!el) return;
@@ -210,7 +225,7 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
           type="button"
           className={styles.stickyClose}
           onClick={deleteNote}
-          disabled={saving || removing}
+          aria-disabled={saving || removing || undefined}
           aria-label={`"${note.title || "제목 없음"}" 스티커 떼기`}
         >
           <Icon name="x" size={16} />
@@ -232,7 +247,7 @@ function StickyCard({ note, onRemove, onPatch }: StickyCardProps) {
         aria-label="스티커 내용"
         rows={3}
       />
-      {failed && <SaveError onRetry={() => { if (!deleting.current) void save(draft); }} />}
+      {failed && <SaveError reason={reason} onRetry={() => { if (!deleting.current) void save(draft); }} />}
       {deleteFailed && <p className={styles.saveError} role="alert">{DELETE_FAILED}</p>}
       <div className={styles.stickyFoot}>
         <span>{stickyAuthorLabel(note)}</span>

@@ -1,4 +1,11 @@
-import { PDFDocument, PageSizes } from "pdf-lib";
+import {
+  concatTransformationMatrix,
+  PDFDocument,
+  PageSizes,
+  popGraphicsState,
+  pushGraphicsState,
+} from "pdf-lib";
+import { orientationMatrix, readJpegOrientation, swapsSides } from "./jpeg-orientation";
 
 export interface PdfItem {
   id: string;
@@ -51,6 +58,9 @@ async function prepareEmbed(
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("canvas context unavailable");
+    // JPEG 에는 투명이 없어 그대로 바꾸면 투명한 부분이 검게 나온다.
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0);
     const blob: Blob = await new Promise((resolve, reject) =>
       canvas.toBlob(
@@ -74,17 +84,21 @@ export async function buildPdf(
   for (const it of items) {
     const { bytes, embedAs } = await prepareEmbed(it.file);
     const img = embedAs === "png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    // PDF 는 EXIF 방향을 보지 않는다. 미리보기처럼 서 보이도록 놓을 때 돌리고, 원본 화질은 그대로 둔다.
+    const orientation = embedAs === "jpg" ? readJpegOrientation(bytes) : 1;
+    const [iw, ih] = swapsSides(orientation) ? [img.height, img.width] : [img.width, img.height];
     const [pw, ph] = pageSizeFor(paper, orient, it);
     const page = doc.addPage([pw, ph]);
-    const scale = Math.min(pw / img.width, ph / img.height);
-    const w = img.width * scale;
-    const h = img.height * scale;
-    page.drawImage(img, {
-      x: (pw - w) / 2,
-      y: (ph - h) / 2,
-      width: w,
-      height: h,
-    });
+    const scale = Math.min(pw / iw, ph / ih);
+    const w = iw * scale;
+    const h = ih * scale;
+    const [a, b, c, d, e, f] = orientationMatrix(orientation, w, h);
+    page.pushOperators(
+      pushGraphicsState(),
+      concatTransformationMatrix(a, b, c, d, e + (pw - w) / 2, f + (ph - h) / 2),
+    );
+    page.drawImage(img, { x: 0, y: 0, width: 1, height: 1 });
+    page.pushOperators(popGraphicsState());
   }
   const bytes = await doc.save();
   // 정확한 Blob 시그니처를 위해 ArrayBuffer 로 옮긴 사본 사용

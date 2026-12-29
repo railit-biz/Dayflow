@@ -13,11 +13,11 @@ export const SignupScreen = ({
   const mute = "var(--ink-2)";
 
   return (
-    <div
+    <main
       style={{
         minHeight: "100dvh",
         background: "var(--paper)",
-        padding: "44px 24px 28px",
+        padding: "44px max(24px, env(safe-area-inset-right)) 28px max(24px, env(safe-area-inset-left))",
         display: "flex",
         flexDirection: "column",
         gap: 22,
@@ -64,6 +64,6 @@ export const SignupScreen = ({
           </button>
         </span>
       </div>
-    </div>
+    </main>
   );
 };

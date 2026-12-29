@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   return Response.json({
     customerKey: result.customerKey,
     customerEmail: account.email ?? null,
-    successUrl: `${origin}/api/billing/confirm?billing=${billing}`,
+    successUrl: `${origin}/api/billing/confirm?billing=${billing}&ticket=${result.ticket}`,
     // 토스가 code·message 를 덧붙인다.
     failUrl: `${origin}/dashboard?billing=failed`,
     trial: result.trial,

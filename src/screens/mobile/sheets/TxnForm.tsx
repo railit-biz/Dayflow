@@ -1,7 +1,9 @@
 "use client";
+import { useEffect } from "react";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
 import { Amount, Chip, Field } from "@/components/ui";
 import { useTxnForm } from "@/hooks/useTxnForm";
+import { useChanged } from "@/screens/mobile/sheets/useSheetAction";
 import type { TxnDraft } from "@/types";
 import f from "./forms.module.css";
 
@@ -12,25 +14,25 @@ export interface TxnFormProps {
   initial: TxnDraft;
   /** 기존 거래라면 id를 포함해 반환한다. */
   onSubmit: (draft: TxnDraft) => void;
-  onEdit?: () => void;
+  /** 처음 값에서 달라졌는지 알린다. 닫기 전 확인에 쓴다. */
+  onChangedChange?: (changed: boolean) => void;
 }
 
-export function TxnForm({ id, initial, onSubmit, onEdit }: TxnFormProps) {
+export function TxnForm({ id, initial, onSubmit, onChangedChange }: TxnFormProps) {
   const {
     type, changeType, cats, cat, setCat, label, setLabel,
     counterparty, setCounterparty, note, setNote,
     date, setDate, time, setTime, amount, setAmount, numeric, amountError, dateError, submit,
   } = useTxnForm(initial, onSubmit);
+  const changed = useChanged([type, amount, cat, label, counterparty, note, date, time]);
+  useEffect(() => onChangedChange?.(changed), [changed, onChangedChange]);
 
   return (
-    <form id={id} className={f.form} onSubmit={submit} onChange={onEdit} noValidate>
+    <form id={id} className={f.form} onSubmit={submit} noValidate>
       <TxnTypeSelector
         size="lg"
         value={type}
-        onChange={(next) => {
-          if (next !== type) onEdit?.();
-          changeType(next);
-        }}
+        onChange={changeType}
       />
 
       <Field
@@ -69,10 +71,7 @@ export function TxnForm({ id, initial, onSubmit, onEdit }: TxnFormProps) {
         </span>
         <div className={f.chips}>
           {cats.map((c) => (
-            <Chip key={c} selected={cat === c} onClick={() => {
-              if (c !== cat) onEdit?.();
-              setCat(c);
-            }}>
+            <Chip key={c} selected={cat === c} onClick={() => setCat(c)}>
               {c}
             </Chip>
           ))}

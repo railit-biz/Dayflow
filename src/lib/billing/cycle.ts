@@ -28,6 +28,18 @@ export interface BillingSubscription {
   failedCount: number;
   /** 결과를 아직 반영하지 못한 청구의 주문번호. */
   pendingOrderId: string | null;
+  /**
+   * Pro 가 끝난 시각(ISO). 프로필의 플랜을 아직 내리지 못했을 때만 값이 있고 내리면 비운다.
+   * 이 시각보다 늦게 바뀐 플랜(재가입, 다른 경로로 받은 Pro)은 내리지 않는다.
+   */
+  planOffAt: string | null;
+  /**
+   * 청구 결과를 확인하는 동안 해지를 예약한 시각(ISO). pendingOrderId 가 있을 때만 값이 있고,
+   * 결과를 반영하는 같은 갱신에서 해지까지 하고 비운다.
+   */
+  cancelRequestedAt: string | null;
+  /** 행이 마지막으로 바뀐 시각. DB 트리거가 갱신할 때마다 새로 적으므로 그사이 달라졌는지 알아보는 값으로만 쓴다. */
+  updatedAt: string;
 }
 
 /** 화면에 보내는 구독 상태. 빌링키와 고객 키는 빼고 보낸다. */
@@ -40,11 +52,13 @@ export interface BillingSummary {
   amount: number | null;
   /** 결과를 아직 확인하지 못한 청구가 있다. */
   pending: boolean;
+  /** 확인이 끝나면 해지하도록 예약했다. */
+  cancelRequested: boolean;
   /** 무료 체험을 쓴 적이 없다. false 면 카드를 등록하는 즉시 청구한다. */
   trialAvailable: boolean;
 }
 
-export type SubscriptionPatch = Partial<Omit<BillingSubscription, "userId" | "customerKey">>;
+export type SubscriptionPatch = Partial<Omit<BillingSubscription, "userId" | "customerKey" | "updatedAt">>;
 
 /** 이 횟수만큼 연달아 청구에 실패하면 만료한다. */
 export const MAX_CHARGE_FAILURES = 3;
@@ -58,9 +72,15 @@ const KST = 9 * HOUR;
 export const RETRY_DELAY_MS = 20 * HOUR;
 /**
  * 기간이 끝난 뒤에도 Pro 를 인정하는 여유. 재시도가 모두 끝나는 시간보다 넉넉하게 둔다.
- * 청구 작업이 멈춰도 이 이상 결제 없이 Pro 가 이어지지 않게 하는 상한이기도 하다.
+ * 결제가 계속 미뤄져도(일시 거절, 결과를 모름) 이 이상 결제 없이 Pro 가 이어지지 않게 하는 상한이기도 하다.
+ * 청구 작업이 그 청구를 해 본 뒤에 끝낸다(service.ts 의 endGrace).
  */
 export const GRACE_MS = (MAX_CHARGE_FAILURES + 1) * DAY;
+
+/** 유예까지 끝나는 시각(ISO). 이때부터는 결제 없이 Pro 를 주지 않는다. */
+export function graceEnd(currentPeriodEnd: string): string {
+  return new Date(Date.parse(currentPeriodEnd) + GRACE_MS).toISOString();
+}
 
 /** 청구를 이어 가는 상태. 이 상태에서는 새로 카드를 등록할 수 없다. */
 export function isRenewing(status: BillingStatus): boolean {
@@ -147,7 +167,7 @@ export function afterChargeSuccess(sub: BillingSubscription, billing: CheckoutBi
   let end = addPeriod(start, billing);
   if (end <= now) end = addPeriod(now, billing);
   const iso = end.toISOString();
-  return { status: "active", billing, currentPeriodEnd: iso, nextChargeAt: iso, failedCount: 0, pendingOrderId: null };
+  return { status: "active", billing, currentPeriodEnd: iso, nextChargeAt: iso, failedCount: 0, pendingOrderId: null, planOffAt: null };
 }
 
 /** 정기 청구에 실패한 뒤. 다음 날 청구 작업에서 다시 시도하고, 실패가 쌓이면 만료한다. */
@@ -156,7 +176,10 @@ export function afterChargeFailure(sub: BillingSubscription, now: Date): { expir
   if (failedCount >= MAX_CHARGE_FAILURES) {
     return {
       expired: true,
-      patch: { status: "expired", failedCount, nextChargeAt: null, billingKey: null, cardLabel: null, pendingOrderId: null },
+      patch: {
+        status: "expired", failedCount, nextChargeAt: null, billingKey: null, cardLabel: null, pendingOrderId: null,
+        planOffAt: now.toISOString(),
+      },
     };
   }
   return {
@@ -165,12 +188,53 @@ export function afterChargeFailure(sub: BillingSubscription, now: Date): { expir
   };
 }
 
+/**
+ * 환불로 구독을 바로 끝낸다. 해지와 달리 남은 기간도 없앤다.
+ * currentPeriodEnd 는 남긴다. 처리가 중간에 끊겼을 때 어느 결제의 기간이었는지 알아보는 데 쓰고,
+ * expired 에서는 Pro 로 보지 않는다.
+ */
+export function afterRefund(now: Date): SubscriptionPatch {
+  return {
+    status: "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0, pendingOrderId: null,
+    cancelRequestedAt: null, planOffAt: now.toISOString(),
+  };
+}
+
+/** 해지한 구독의 기간이 끝난 뒤. 청구 작업이 늦게 돌아도 Pro 는 기간이 끝난 때 끝난 것으로 본다. */
+export function afterPeriodEnd(sub: BillingSubscription, now: Date): SubscriptionPatch {
+  return { status: "expired", planOffAt: sub.currentPeriodEnd ?? now.toISOString() };
+}
+
+/** 유예가 끝날 때까지 결제하지 못한 구독. 청구 작업이 늦게 돌아도 Pro 는 유예가 끝난 때 끝난 것으로 본다. */
+export function afterGrace(currentPeriodEnd: string): SubscriptionPatch {
+  return { status: "expired", nextChargeAt: null, billingKey: null, cardLabel: null, planOffAt: graceEnd(currentPeriodEnd) };
+}
+
 /** 해지. 기간이 남았으면 끝까지 Pro, 결제가 밀린 상태면 바로 끝낸다. */
 export function afterCancel(sub: BillingSubscription, now: Date): { endsNow: boolean; patch: SubscriptionPatch } {
   const end = sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd) : null;
   const keep = sub.status !== "past_due" && !!end && end > now;
   return {
     endsNow: !keep,
-    patch: { status: keep ? "canceled" : "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0 },
+    patch: {
+      status: keep ? "canceled" : "expired", nextChargeAt: null, billingKey: null, cardLabel: null, failedCount: 0,
+      ...(keep ? {} : { planOffAt: now.toISOString() }),
+    },
+  };
+}
+
+/** 해지를 예약한 청구가 승인된 뒤. 결제한 기간은 그대로 주고 다음 청구 없이 그 끝에 해지한다. */
+export function afterReservedSuccess(paid: SubscriptionPatch): SubscriptionPatch {
+  return { ...paid, status: "canceled", nextChargeAt: null, billingKey: null, cardLabel: null, cancelRequestedAt: null };
+}
+
+/**
+ * 해지를 예약한 청구가 결제되지 않은 것으로 정해진 뒤. 다시 청구하지 않고 지금 해지한 것과 같게 한다.
+ * 재가입 즉시 청구였으면 이미 끝난 구독이라 등록한 카드만 지운다.
+ */
+export function afterReservedFailure(sub: BillingSubscription, now: Date): SubscriptionPatch {
+  return {
+    ...(isRenewing(sub.status) ? afterCancel(sub, now).patch : { billingKey: null, cardLabel: null }),
+    pendingOrderId: null, cancelRequestedAt: null,
   };
 }

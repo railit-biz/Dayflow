@@ -7,6 +7,7 @@ import { useUserPlan } from "@/data/plan/useUserPlan";
 import { useSubscriptions, monthlyTotal } from "@/data/subscriptions";
 import { formatWon } from "@/lib/format";
 import { usePreferences } from "@/data/preferences";
+import { ToggleSwitch } from "@/screens/settings/ToggleSwitch";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { useDataModeStore } from "@/store/dataMode";
 import type { Tweaks } from "@/types";
@@ -34,7 +35,7 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
   const avatarChar = (name[0] ?? "나").toUpperCase();
   const activeSubs = subs.filter((s) => s.status === "active").length;
   const subsSub = activeSubs
-    ? `${activeSubs}개 사용 중 · 매달 ${formatWon(monthlyTotal(subs))}`
+    ? `${activeSubs}개 사용 중 · 월 환산 ${formatWon(monthlyTotal(subs))}`
     : "구독을 추가해 보세요";
 
   const settings: { icon: string; title: string; sub: string; route: MenuRoute }[] = [
@@ -76,9 +77,11 @@ export const MobileMenu = ({ onNavigate, onProfile }: MobileMenuProps) => {
           ))}
           <li className={`${styles.row} ${styles.rowStatic}`}>
             <RowBody icon="bell" title="구독 결제 알림" sub="결제 3일 전부터 당일까지 홈에 표시" />
-            <input type="checkbox" role="switch" aria-label="정기 구독 결제 알림"
-              checked={!!prefs.billingReminders}
-              onChange={(e) => setTweak("billingReminders", e.target.checked)} />
+            <ToggleSwitch
+              label="정기 구독 결제 알림"
+              on={!!prefs.billingReminders}
+              onChange={(next) => setTweak("billingReminders", next)}
+            />
           </li>
           <PaydayRow />
         </ul>

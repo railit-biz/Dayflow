@@ -95,7 +95,7 @@ function ImageToolPage({ pdf }: { pdf: boolean }) {
   }
 
   const tips = pdf
-    ? ["여러 이미지를 한꺼번에 끌어다 놓아요", "페이지 순서를 바꿀 수 있어요", "용지 크기를 선택한 후 내보내요"]
+    ? ["여러 이미지를 한꺼번에 골라요", "페이지 순서를 바꿀 수 있어요", "용지 크기를 선택한 후 내보내요"]
     : ["드래그로 자를 영역을 선택해요", "원하는 비율을 골라 정렬해요", "원하는 포맷·크기로 내보내요"];
 
   return (
@@ -139,9 +139,13 @@ function ImageToolPage({ pdf }: { pdf: boolean }) {
             <SampleImg key={angle} aspect="3/4" w="120px" rotated={angle} />
           )) : <SampleImg aspect="4/3" w="160px" rotated={-3} />}
         </div>
-        <h2>여기로 이미지를 끌어다 놓으세요</h2>
+        {/* 화면 종류는 CSS 로 나눈다. 첫 렌더에서 기기를 읽으면 서버 화면과 달라진다. */}
+        <h2>
+          <span className={styles.mouseOnly}>여기로 이미지를 끌어다 놓으세요</span>
+          <span className={styles.touchOnly}>이미지를 골라 주세요</span>
+        </h2>
         <p>
-          또는{" "}
+          <span className={styles.mouseOnly}>또는</span>
           <button
             className={styles.dzLink}
             onClick={(e) => {
@@ -151,8 +155,8 @@ function ImageToolPage({ pdf }: { pdf: boolean }) {
             type="button"
           >
             파일 선택
-          </button>{" "}
-          · 클립보드 붙여넣기 (Ctrl/⌘ + V)도 지원해요
+          </button>
+          <span className={styles.mouseOnly}>클립보드 붙여넣기 (Ctrl/⌘ + V)도 지원해요</span>
         </p>
 
         <div className={styles.dzFormats}>

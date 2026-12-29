@@ -294,11 +294,13 @@ function EventForm({
 // ─────────────────────────────────────────────
 // 빠른 일정 — 한 줄로 적으면 해석해서 저장
 // ─────────────────────────────────────────────
-const QUICK_EXAMPLES = [
-  { label: "내일 오후 3시 팀 스탠드업", desc: "내일 일정" },
-  { label: "월요일 10시 디자인 리뷰", desc: "이번 주 월요일" },
-  { label: "금요일 7시 저녁 약속", desc: "이번 주 금요일" },
-];
+const QUICK_EXAMPLES = ["내일 오후 3시 팀 스탠드업", "월요일 10시 디자인 리뷰", "금요일 7시 저녁 약속"];
+
+/** 예시가 실제로 저장될 날짜와 시각. 설명이 해석과 어긋나지 않게 같은 파서를 쓴다. */
+const exampleWhen = (text: string) => {
+  const { date, hour, min } = parseEvent(text);
+  return `${fmtDate(date)} ${fmtTime(hour, min)}`;
+};
 
 function EventQuick({
   action,
@@ -393,16 +395,16 @@ function EventQuick({
             이렇게 적어보세요
           </div>
           <div className="nl-examples" role="group" aria-labelledby="evt-quick-examples">
-            {QUICK_EXAMPLES.map((e) => (
+            {QUICK_EXAMPLES.map((text) => (
               <button
-                key={e.label}
+                key={text}
                 type="button"
                 className={`nl-example ${styles.exampleBtn}`}
-                onClick={() => setVal(e.label)}
+                onClick={() => setVal(text)}
                 disabled={action.busy}
               >
-                <b>{e.label}</b>
-                <span>{e.desc}</span>
+                <b>{text}</b>
+                <span>{exampleWhen(text)}</span>
               </button>
             ))}
           </div>

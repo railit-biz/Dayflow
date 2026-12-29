@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { IconButton } from "@/components/ui";
 import { fetchUserPlanClient } from "@/data/plan/useUserPlan";
-import { failureMessage } from "@/lib/billing/messages";
+import { CARD_CHANGED, cardChangeFailure, failureMessage } from "@/lib/billing/messages";
 import { refreshPlanAfterCheckout } from "@/lib/payments/checkout-return";
 import { queryClient } from "@/lib/query-client";
 import { queryKeys } from "@/server/keys";
@@ -17,7 +17,7 @@ function dropParams(...names: string[]) {
   window.history.replaceState(window.history.state, "", url);
 }
 
-/** 토스 카드 등록에서 돌아온 결과를 알려 주고 플랜·구독 상태를 새로 읽는다. */
+/** 토스 카드 등록·변경에서 돌아온 결과를 알려 주고 플랜·구독 상태를 새로 읽는다. */
 export function UpgradeReturnWatcher() {
   const mode = useDataModeStore((state) => state.mode);
   const [notice, setNotice] = useState<string | null>(null);
@@ -32,6 +32,13 @@ export function UpgradeReturnWatcher() {
         ? failureMessage(params.get("code") ?? "")
         : "결제 결과를 확인하고 있어요. 하루 안에 자동으로 반영돼요. 다시 결제하지 않아도 돼요.");
       dropParams("billing", "code", "message", "orderId");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.billing });
+      return;
+    }
+    const card = params.get("card");
+    if (card === "changed" || card === "failed") {
+      setNotice(card === "changed" ? CARD_CHANGED : cardChangeFailure(params.get("code") ?? ""));
+      dropParams("card", "code", "message", "orderId");
       void queryClient.invalidateQueries({ queryKey: queryKeys.billing });
       return;
     }

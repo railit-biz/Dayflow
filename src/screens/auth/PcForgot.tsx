@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { BrandMark } from "@/screens/auth/BrandMark";
+import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui";
 import { AuthField } from "@/screens/auth/AuthField";
 import { EyeIcon } from "@/screens/auth/EyeIcon";
@@ -64,7 +65,7 @@ function PcRequest({ lang = "ko", onSwitch }: ForgotScreenProps) {
     >
       {!req.sentTo ? (
         <>
-          <IconTile glyph="🔑" />
+          <IconTile icon="reset" />
           <h1 style={titleStyle}>{t.fpTitle}</h1>
           <p style={{ fontSize: 14, color: mute, margin: "0 0 32px", lineHeight: 1.5 }}>
             {t.fpSub}
@@ -103,11 +104,11 @@ function PcRequest({ lang = "ko", onSwitch }: ForgotScreenProps) {
                 background: YELLOW,
                 display: "grid",
                 placeItems: "center",
-                fontSize: 38,
+                color: "var(--on-highlight)",
                 boxShadow: "0 12px 30px rgba(255,216,77,0.35)",
               }}
             >
-              📬
+              <Icon name="check" size={38} />
             </div>
           </div>
           <h1 style={titleStyle}>{t.fpSentTitle}</h1>
@@ -166,7 +167,7 @@ function PcReset({ lang = "ko", onSwitch, onDone, recoveryEmail = null }: Forgot
     >
       {f.phase === "invalid" && (
         <>
-          <IconTile glyph="⏳" />
+          <IconTile icon="timer" />
           <h1 style={titleStyle}>{t.fpInvalidTitle}</h1>
           <p style={{ fontSize: 14, color: mute, margin: "0 0 28px", lineHeight: 1.5 }}>
             {t.fpInvalidSub}
@@ -179,7 +180,7 @@ function PcReset({ lang = "ko", onSwitch, onDone, recoveryEmail = null }: Forgot
 
       {f.phase === "form" && (
         <>
-          <IconTile glyph="🔒" inverted />
+          <IconTile icon="edit" inverted />
           <h1 style={titleStyle}>{t.fpResetTitle}</h1>
           <p style={{ fontSize: 14, color: mute, margin: "0 0 28px", lineHeight: 1.5 }}>
             {t.fpResetSub}
@@ -293,7 +294,7 @@ function Shell({
   children: ReactNode;
 }) {
   return (
-    <div className={styles.screen}>
+    <main className={styles.screen}>
       {/* Left brand panel · dark */}
       <div
         className={styles.recoveryBrand}
@@ -410,11 +411,10 @@ function Shell({
                 color: "#1a1814",
                 display: "grid",
                 placeItems: "center",
-                fontSize: 16,
                 flexShrink: 0,
               }}
             >
-              🛡️
+              <Icon name="alert" size={18} />
             </div>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", marginBottom: 2 }}>
@@ -466,7 +466,7 @@ function Shell({
           {children}
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -513,7 +513,7 @@ function StepDot({ i, step, label }: { i: number; step: number; label: string })
   );
 }
 
-function IconTile({ glyph, inverted }: { glyph: string; inverted?: boolean }) {
+function IconTile({ icon, inverted }: { icon: string; inverted?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -522,13 +522,13 @@ function IconTile({ glyph, inverted }: { glyph: string; inverted?: boolean }) {
         height: 56,
         borderRadius: 16,
         background: inverted ? ink : YELLOW,
+        color: inverted ? "var(--on-ink)" : "var(--on-highlight)",
         display: "grid",
         placeItems: "center",
         marginBottom: 24,
-        fontSize: 26,
       }}
     >
-      {glyph}
+      <Icon name={icon} size={26} />
     </div>
   );
 }

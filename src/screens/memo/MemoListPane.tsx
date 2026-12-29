@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, EmptyState, Field, Segmented } from "@/components/ui";
 import { memoExcerpt, memoUpdatedLabel } from "@/data/memos";
@@ -19,6 +19,8 @@ interface MemoListPaneProps {
   sort: MemoSort;
   setSort: (sort: MemoSort) => void;
   busy: boolean;
+  /** 방금 지운 메모가 있던 줄. 목록과 편집기 어느 쪽에서 지워도 새 객체로 온다. */
+  deletedRow: { index: number } | null;
   onSelect: (id: MemoDoc["id"]) => void;
   onToggleStar: (memo: MemoDoc) => void;
   onDelete: (memo: MemoDoc) => void;
@@ -32,11 +34,22 @@ export function MemoListPane({
   sort,
   setSort,
   busy,
+  deletedRow,
   onSelect,
   onToggleStar,
   onDelete,
 }: MemoListPaneProps) {
   const searchInput = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // 지운 줄이나 편집기가 사라져 포커스를 잃으면 그 자리에 온 메모로 옮긴다.
+  useEffect(() => {
+    if (!deletedRow) return;
+    // 그사이 사용자가 다른 곳으로 옮겼으면 건드리지 않는다.
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const rows = list.current?.children;
+    const row = rows?.[Math.min(deletedRow.index, rows.length - 1)];
+    (row?.querySelector("button") ?? searchInput.current)?.focus();
+  }, [deletedRow]);
   const searching = Boolean(search.trim());
   return (
     <Card as="section" padding="none" className={styles.listCol} aria-label="메모 목록">
@@ -81,7 +94,7 @@ export function MemoListPane({
           ) : undefined}
         />
       ) : (
-        <ul className={styles.list}>
+        <ul ref={list} className={styles.list}>
           {filtered.map((m) => {
             const on = selectedId === m.id;
             return (
@@ -124,8 +137,8 @@ export function MemoListPane({
                   aria-pressed={m.starred}
                   aria-label={`${m.title} 즐겨찾기`}
                   title={m.starred ? "즐겨찾기 해제" : "즐겨찾기"}
-                  onClick={() => onToggleStar(m)}
-                  disabled={busy}
+                  onClick={() => { if (!busy) onToggleStar(m); }}
+                  aria-disabled={busy}
                 >
                   <Icon name={m.starred ? "starFilled" : "star"} size={16} />
                 </button>
@@ -134,8 +147,8 @@ export function MemoListPane({
                   className={styles.memoTrash}
                   aria-label={`${m.title} 메모 삭제`}
                   title="삭제"
-                  onClick={() => onDelete(m)}
-                  disabled={busy}
+                  onClick={() => { if (!busy) onDelete(m); }}
+                  aria-disabled={busy}
                 >
                   <Icon name="trash" size={16} />
                 </button>

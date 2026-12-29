@@ -1,7 +1,7 @@
 import { categoryKey } from "./ledger-automation";
 import { categoryHistory } from "./category-history";
-import type { Txn } from "@/types";
-import { catsFor } from "./txn-parse";
+import type { Txn, TxnType } from "@/types";
+import { catsWith } from "./txn-parse";
 import { parseWoori, statementCategory, type TransferType } from "./woori-import";
 
 const MAX_BYTES = 1024 * 1024;
@@ -72,7 +72,7 @@ function previousPurposes(existing: readonly Txn[]) {
     if (!name || /[*＊○●]/.test(name)) continue;
     const key = type + ":" + name;
     const prev = purposes.get(key);
-    const valid = label.trim() && label !== name && label !== "이체" && cat && catsFor(type).includes(cat);
+    const valid = label.trim() && label !== name && label !== "이체" && cat?.trim();
     const conflict = prev === null || (prev && (prev.label !== label || prev.cat !== cat));
     purposes.set(key, valid && !conflict
       ? { label, cat, amounts: new Set([...(prev?.amounts ?? []), amount]) }
@@ -84,6 +84,11 @@ function previousPurposes(existing: readonly Txn[]) {
 export function editImportLabel(row: ImportRow, label: string): ImportRow {
   const cat = row.categoryPicked || row.ruleApplied ? row.txn.cat : statementCategory(label, row.txn.type);
   return { ...row, suggested: false, txn: { ...row.txn, label, cat } };
+}
+
+/** 미리보기에서 고를 분류. 채웠거나 안내한 분류가 기본 목록에 없어도 고를 수 있게 이어 붙인다. */
+export function importCategories(rows: readonly ImportRow[], type: TxnType): string[] {
+  return catsWith(type, rows.filter((row) => row.txn.type === type).flatMap((row) => [row.txn.cat, row.previous?.cat]));
 }
 
 /** 금액이 달라 안내만 한 이전 용도를 채우고 가져오기에 포함한다. */

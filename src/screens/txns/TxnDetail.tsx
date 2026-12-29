@@ -1,5 +1,6 @@
 import { toLocalYmd } from "@/lib/date";
 import { useState } from "react";
+import { useConfirmFocus } from "./ConfirmActions";
 import { Icon } from "@/components/Icon";
 import { Amount, Button, Card, EmptyState, Field } from "@/components/ui";
 import type { Txn, TxnDraft } from "@/types";
@@ -27,7 +28,7 @@ export function TxnDetail({
   const [draftMemo, setMemo] = useState<string>();
   const savedMemo = txn?.memo ?? txn?.note ?? "";
   const memo = draftMemo ?? failedMemo ?? savedMemo;
-  const [confirmDel, setConfirmDel] = useState(false);
+  const { open: confirmDel, trigger, cancel, ask, dismiss, close } = useConfirmFocus();
 
   if (!txn) {
     return (
@@ -70,8 +71,6 @@ export function TxnDetail({
         )}
         <dt>분류</dt>
         <dd>{txn.cat || "—"}</dd>
-        <dt>결제수단</dt>
-        <dd>{txn.pay || "—"}</dd>
       </dl>
 
       <Field label="메모" error={failedMemo != null ? "메모가 저장되지 않았어요. 다시 저장해 주세요." : ""}>
@@ -94,16 +93,16 @@ export function TxnDetail({
       </Field>
 
       {confirmDel ? (
-        <div className={styles.detailActions} role="group" aria-label="삭제 확인">
+        <div className={styles.detailActions} role="group" aria-label={`${txn.label} 삭제 확인`}>
           <span className={styles.confirmText}>정말 삭제할까요?</span>
-          <Button size="sm" onClick={() => setConfirmDel(false)}>
+          <Button ref={cancel} size="sm" onClick={dismiss}>
             아니요
           </Button>
           <Button
             size="sm"
             variant="danger"
             onClick={() => {
-              setConfirmDel(false);
+              close();
               void onDelete(txn);
             }}
           >
@@ -127,7 +126,7 @@ export function TxnDetail({
             <Icon name="copy" size={16} />
             복제
           </Button>
-          <Button variant="danger" disabled={savingMemo} onClick={() => setConfirmDel(true)}>
+          <Button ref={trigger} variant="danger" disabled={savingMemo} onClick={ask}>
             <Icon name="trash" size={16} />
             삭제
           </Button>

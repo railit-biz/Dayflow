@@ -18,6 +18,15 @@ test("밀린 거래는 중복 없이 한 번만 기록하고 삭제를 유지한
   assert.equal(updated[0].next_month, "2024-04-01");
   assert.deepEqual(postDemoRules(updated, [], "2024-04-02").posted, []);
 });
+test("무료 한도를 넘는 반복 거래는 멈춰 두고 앞 규칙을 지우면 밀린 달을 기록한다", () => {
+  const budget: LedgerRule = { ...rule, id: "b", kind: "budget" };
+  const repeats = [1, 2, 3, 4].map((n) => ({ ...rule, id: String(n), label: "규칙" + n }));
+  const first = postDemoRules([budget, ...repeats], [], "2024-03-01");
+  assert.deepEqual(first.updated.map((r) => r.next_month), ["2024-01-01", "2024-03-01", "2024-03-01", "2024-03-01", "2024-01-01"]);
+  assert.equal(first.posted.some((t) => t.label === "규칙4"), false);
+  const second = postDemoRules(first.updated.filter((r) => r.id !== "2"), first.posted, "2024-03-01");
+  assert.deepEqual(second.posted.map((t) => [t.label, t.date]), [["규칙4", "2024-01-31"], ["규칙4", "2024-02-29"]]);
+});
 test("예산은 분류별 지출만 반영하고 연간 분석은 오늘 이후를 제외한다", () => {
   const rows = [row, { ...row, type: "in" as const, amount: 100000 }, { ...row, date: "2024-03-01" }, { ...row, date: "2023-01-01" }];
   assert.equal(spendingByCategory(rows, "2024-01").get("주거"), 90000);
