@@ -540,9 +540,19 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  /* 오른쪽 끝을 흐리게 해 옆으로 더 있음을 알린다. 끝까지 밀면 마지막 버튼은 흐린 자리를 벗어난다. */
+  /* 오른쪽 끝을 흐리게 한다. 끝까지 밀면 마지막 버튼은 흐린 자리를 벗어난다. */
   padding-right: var(--space-5);
   mask-image: linear-gradient(to right, black calc(100% - var(--space-5)), transparent);
+}
+/* 옆으로 밀면 버튼이 더 있다는 표시. 자리는 늘 두어 줄 폭이 바뀌지 않게 한다. */
+.moreTools {
+  flex: none;
+  display: inline-flex;
+  color: var(--ink-2);
+  visibility: hidden;
+}
+.moreTools[data-more] {
+  visibility: visible;
 }
 .compact .tool {
   flex: none;

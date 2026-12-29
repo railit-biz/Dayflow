@@ -344,6 +344,22 @@ export default function RichTextEditor({
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [infoOpen]);
   const infoId = useId();
+
+  // 한 줄로 미는 서식 줄(compact)에 가려진 버튼이 더 있는지.
+  const toolsRow = useRef<HTMLDivElement>(null);
+  const [moreTools, setMoreTools] = useState(false);
+  useEffect(() => {
+    const row = toolsRow.current;
+    if (!compact || !row) return;
+    const update = () => setMoreTools(row.scrollWidth - row.clientWidth - row.scrollLeft > 1);
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    row.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      row.removeEventListener("scroll", update);
+    };
+  }, [compact]);
   const folderSelectId = useId();
 
   // 통계는 editor 의 보이는 글자 기준 (마크업 제외).
@@ -494,7 +510,7 @@ export default function RichTextEditor({
 
       <div className={styles.bar}>
         <div className={styles.toolbar}>
-          <div className={styles.tools} role="toolbar" aria-label="서식">
+          <div ref={toolsRow} className={styles.tools} role="toolbar" aria-label="서식">
             {tools.map((t) =>
               t.sep ? (
                 <span key={t.key} className={styles.tbSep} aria-hidden="true" />
@@ -513,6 +529,11 @@ export default function RichTextEditor({
               ),
             )}
           </div>
+          {compact && (
+            <span className={styles.moreTools} data-more={moreTools || undefined} aria-hidden="true">
+              <Icon name="chevronRight" size={16} />
+            </span>
+          )}
           <span className={styles.saveStatus} role="status">
             {saveStatus === "error" ? "저장 실패" : pending
               ? "저장 중…" : saveStatus === "saved" ? "저장했어요" : "자동 저장"}
