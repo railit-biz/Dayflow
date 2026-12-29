@@ -14,11 +14,12 @@ test("메모 미리보기 뒤의 본문과 태그를 찾고 HTML 속성은 제�
   assert.equal(matchesMemo("secret", memo), false);
 });
 
-test("검색은 거래의 결제수단과 메모, 금액, 일정 장소를 포함한다", () => {
+test("검색은 거래의 메모, 금액, 일정 장소를 포함하고 화면에 없는 결제수단은 뺀다", () => {
   const txn: Txn = {
     id: 1, label: "커피", amount: -3200, date: "2026-12-16", type: "out", pay: "카드", memo: "회의비",
   };
-  for (const q of ["카드", "회의비", "3200"]) assert.ok(matchesTransaction(q, txn));
+  for (const q of ["회의비", "3200"]) assert.ok(matchesTransaction(q, txn));
+  assert.equal(matchesTransaction("카드", txn), false);
   assert.ok(matchesEvent("회의실", { id: "1", title: "회의", place: "회의실 A", date: txn.date }));
 });
 

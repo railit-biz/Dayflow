@@ -60,7 +60,6 @@ export function RecentTxns({ onEditTxn, onAdd, className }: RecentTxnsProps) {
                 <th scope="col" className={styles.colDate}>날짜</th>
                 <th scope="col" className={styles.colLabel}>내역</th>
                 <th scope="col" className={styles.colCat}>분류</th>
-                <th scope="col" className={styles.colPay}>결제수단</th>
                 <th scope="col" className={`${styles.colAmount} ${styles.num}`}>금액</th>
                 <th scope="col" className={styles.colEdit}>
                   <span className={styles.srOnly}>수정</span>
@@ -78,7 +77,6 @@ export function RecentTxns({ onEditTxn, onAdd, className }: RecentTxnsProps) {
                     {t.note && <span className={styles.note}> {t.note}</span>}
                   </th>
                   <td>{t.cat || "기타"}</td>
-                  <td className={styles.muted}>{t.pay || "—"}</td>
                   <td className={styles.num}>
                     <Amount value={t.amount} type={t.type} />
                   </td>
