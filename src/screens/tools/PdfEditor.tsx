@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { buildPdf, pageSizeFor, PAPERS, type PaperId, type PdfItem } from "./pdf";
 import { downloadBlob } from "@/lib/download";
 import { fmtSize } from "./image-files";
@@ -184,7 +184,10 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
             <h2 id="pdf-strip-title" className={styles.railH} style={{ marginBottom: 0 }}>
               업로드된 이미지
             </h2>
-            <small className="muted">드래그로 순서 변경 · × 로 제거</small>
+            <small className="muted">
+              <span className={styles.mouseOnly}>드래그나 화살표로 순서 변경</span>
+              <span className={styles.touchOnly}>화살표로 순서 변경</span> · × 로 제거
+            </small>
           </div>
           <div className={styles.stripRow}>
             {items.map((it, i) => (
@@ -199,7 +202,7 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
                 style={{ cursor: "grab" }}
               >
                 <span className={styles.stripNum}>{i + 1}</span>
-                <span className={styles.stripGrip} aria-hidden="true">
+                <span className={`${styles.stripGrip} ${styles.mouseOnly}`} aria-hidden="true">
                   ⋮⋮
                 </span>
                 <button
@@ -332,22 +335,23 @@ export function PdfEditor({ initialFiles, onClear }: Props) {
               </small>
             </div>
             <div className={styles.prevStack}>
-              {items.slice(0, 3).map((it, i) => (
-                <div
-                  key={it.id}
-                  className={styles.prevPage}
-                  style={{
-                    aspectRatio: pageSizeFor(paper, orient, it).join("/"),
-                    transform: `translate(${i * 8}px, ${i * 8}px) rotate(${(i - 1) * 1.5}deg)`,
-                    zIndex: items.length - i,
-                  }}
-                >
-                  <span className={styles.prevNo}>{i + 1}</span>
-                  <div className={styles.prevPad}>
+              {items.slice(0, 3).map((it, i) => {
+                const [pageW, pageH] = pageSizeFor(paper, orient, it);
+                return (
+                  <div
+                    key={it.id}
+                    className={styles.prevPage}
+                    style={{
+                      "--page-ratio": pageW / pageH,
+                      transform: `translate(${i * 8}px, ${i * 8}px) rotate(${(i - 1) * 1.5}deg)`,
+                      zIndex: items.length - i,
+                    } as CSSProperties}
+                  >
+                    <span className={styles.prevNo}>{i + 1}</span>
                     <img src={it.url} alt="" className={styles.prevImg} />
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
             <div className={styles.prevFoot}>
               <span>총 {items.length}쪽</span>

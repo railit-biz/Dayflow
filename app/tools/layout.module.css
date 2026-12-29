@@ -19,7 +19,7 @@
   gap: 18px;
   padding: 12px 24px;
   border-bottom: 1px solid var(--line);
-  background: rgba(247, 241, 227, 0.92);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(8px);
 }
 
@@ -27,6 +27,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 36px;
   text-decoration: none;
   color: inherit;
   font-weight: 700;
@@ -36,8 +37,9 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: var(--ink);
-  color: var(--yellow);
+  /* 노란 글자가 다크에서도 보이도록 바탕은 늘 어두운 색 */
+  background: var(--on-highlight);
+  color: var(--highlight);
   display: grid;
   place-items: center;
   font-size: 14px;
@@ -55,10 +57,13 @@
   margin-left: 8px;
 }
 .nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   text-decoration: none;
   color: var(--ink-soft);
   font-size: 13px;
-  padding: 6px 10px;
+  padding: 0 10px;
   border-radius: 8px;
 }
 .nav a[aria-current="page"],
@@ -68,15 +73,18 @@
 }
 
 .cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   margin-left: auto;
   text-decoration: none;
-  color: var(--ink);
+  color: var(--on-highlight);
   font-size: 13px;
   font-weight: 600;
-  padding: 8px 14px;
+  padding: 0 14px;
   border-radius: 10px;
   background: var(--yellow);
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--yellow-edge);
 }
 
 .body {
@@ -87,6 +95,12 @@
 }
 
 @media (max-width: 640px) {
-  .bar { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .bar { flex-wrap: wrap; gap: 0 8px; padding: 4px 12px; }
   .nav { order: 3; width: 100%; margin: 0; }
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .brand,
+  .nav a,
+  .cta { min-height: 44px; }
 }

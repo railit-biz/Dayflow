@@ -6,7 +6,7 @@ import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 export const metadata: Metadata = {
   title: "이미지 자르기",
   description:
-    "업로드한 이미지를 빠르게 자르고 내보내세요. 원하는 비율·크기·포맷 설정 — 가입 없이 무료, 브라우저에서 바로 처리해 안전합니다.",
+    "이미지를 원하는 비율·크기로 자르고 JPG·PNG·WebP로 내보내요. 가입 없이 무료로 쓰고, 이미지는 서버로 보내지 않고 브라우저에서 바로 처리해요.",
   keywords: [
     "이미지 자르기",
     "이미지 크롭",
