@@ -1,5 +1,6 @@
 interface Viewport {
-  offsetTop: number;
+  /** 보이는 화면의 위 끝(lib/visible-area.ts) */
+  top: number;
   height: number;
   scale: number;
 }
@@ -12,6 +13,6 @@ export function keyboardInsets(bounds: { top: number; bottom: number }, viewport
   const covered = Math.round(bounds.bottom - bounds.top - viewport.height);
   // 손가락으로 확대한 상태나 주소창 높이만큼의 차이는 키보드가 아니다.
   if (Math.abs(viewport.scale - 1) >= 0.01 || covered <= 40) return { top: 0, bottom: 0, covered: 0 };
-  const top = Math.min(covered, Math.max(0, Math.round(viewport.offsetTop - bounds.top)));
+  const top = Math.min(covered, Math.max(0, Math.round(viewport.top - bounds.top)));
   return { top, bottom: covered - top, covered };
 }

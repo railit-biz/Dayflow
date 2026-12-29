@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { MemoDoc } from "@/types";
 import { createMemoDraft, useMemos } from "@/data/memos";
 import { useDialog } from "@/hooks/useDialog";
+import { visibleTop } from "@/lib/visible-area";
 import { keyboardInsets } from "@/screens/memo/keyboardInsets";
 import { MemoEditor } from "@/screens/memo/MemoEditor";
 import { MobileListState, MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
@@ -30,15 +31,19 @@ function useKeyboardInsets() {
     const update = () => {
       const bounds = shell.current?.getBoundingClientRect();
       if (!bounds) return;
-      const next = keyboardInsets(bounds, viewport);
+      const next = keyboardInsets(bounds, {
+        top: visibleTop(viewport, window.scrollY), height: viewport.height, scale: viewport.scale,
+      });
       setInsets((prev) => prev.top === next.top && prev.bottom === next.bottom ? prev : next);
     };
     update();
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
+    window.addEventListener("scroll", update);
     return () => {
       viewport.removeEventListener("resize", update);
       viewport.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", update);
     };
   }, []);
 

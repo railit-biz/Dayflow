@@ -14,6 +14,7 @@ async function resizeVisualViewport(page: Page, height: number, offsetTop = 0, s
     Object.defineProperties(viewport, {
       height: { configurable: true, value: height },
       offsetTop: { configurable: true, value: offsetTop },
+      pageTop: { configurable: true, get: () => window.scrollY + offsetTop },
       scale: { configurable: true, value: scale },
     });
     viewport.dispatchEvent(new Event("resize"));
@@ -22,6 +23,60 @@ async function resizeVisualViewport(page: Page, height: number, offsetTop = 0, s
     }));
   }, { height, offsetTop, scale });
 }
+
+/**
+ * iOS Safari 의 키보드. 문서를 밀어 올리고, 그 거리를 scrollY 와 offsetTop 양쪽에 적는다.
+ * 요소의 위치(getBoundingClientRect)는 이미 밀린 뒤의 값이라 보이는 화면은 늘 0 에서 시작한다.
+ */
+async function openIosKeyboard(page: Page, height: number, pushed: number) {
+  await page.evaluate(async ({ height, pushed }) => {
+    const spacer = document.createElement("div");
+    spacer.style.height = `${pushed}px`;
+    document.body.append(spacer);
+    window.scrollTo(0, pushed);
+    const viewport = window.visualViewport!;
+    Object.defineProperties(viewport, {
+      height: { configurable: true, value: height },
+      offsetTop: { configurable: true, get: () => window.scrollY },
+      pageTop: { configurable: true, get: () => window.scrollY },
+    });
+    viewport.dispatchEvent(new Event("resize"));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }, { height, pushed });
+}
+
+test("iPhone 키보드가 화면을 밀어도 시트가 찌그러지지 않는다", async ({ page }) => {
+  await page.goto("/dashboard/calendar");
+  await page.getByRole("navigation", { name: "탭", exact: true })
+    .getByRole("button", { name: "일정 추가", exact: true }).tap();
+  const sheet = page.getByRole("dialog", { name: "새 일정", exact: true });
+  await expect(sheet).toBeFocused();
+  const memo = sheet.getByLabel("메모", { exact: true });
+  await memo.evaluate((element) => element.focus({ preventScroll: true }));
+  await openIosKeyboard(page, 430, 400);
+
+  await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBeGreaterThan(300);
+  const box = (await sheet.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(431);
+  await expect(sheet.getByRole("button", { name: "일정 추가", exact: true })).toBeInViewport();
+  await memo.click({ trial: true });
+});
+
+test("iPhone 키보드가 화면을 밀어도 메모 위가 비지 않고 본문이 키보드 위에서 끝난다", async ({ page }) => {
+  await page.goto("/dashboard/memo?id=1");
+  const memo = page.getByRole("dialog", { name: "메모 편집", exact: true });
+  const body = memo.getByLabel("메모 본문");
+  await expect(body).toContainText("토큰 구조");
+  await body.evaluate((element) => element.focus({ preventScroll: true }));
+  await openIosKeyboard(page, 430, 100);
+
+  await expect.poll(async () => {
+    const box = (await memo.boundingBox())!;
+    return Math.round(box.y + box.height);
+  }).toBe(430);
+  expect((await memo.boundingBox())!.y).toBe(0);
+});
 
 test("키보드가 시트를 가려도 포커스된 메모와 저장 버튼이 보인다", async ({ page }) => {
   await page.goto("/dashboard/calendar");
