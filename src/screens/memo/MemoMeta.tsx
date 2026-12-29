@@ -7,15 +7,13 @@ import styles from "./MemoEditor.module.css";
 export interface MemoMetaProps {
   folder: string;
   tags: readonly string[];
-  /** 주면 폴더 옆에 최종 편집 시각을 적는다(모바일). PC 는 바닥 줄에 있다. */
-  updatedLabel?: string;
   onFolder: (folder: string) => void;
   onAddTag: (tag: string) => void;
   onRemoveTag: (tag: string) => void;
 }
 
 /** 제목 아래의 폴더와 태그. */
-export function MemoMeta({ folder, tags, updatedLabel, onFolder, onAddTag, onRemoveTag }: MemoMetaProps) {
+export function MemoMeta({ folder, tags, onFolder, onAddTag, onRemoveTag }: MemoMetaProps) {
   const folderId = useId();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
@@ -38,18 +36,15 @@ export function MemoMeta({ folder, tags, updatedLabel, onFolder, onAddTag, onRem
 
   return (
     <div className={styles.meta}>
-      <div className={styles.folderRow}>
-        <label htmlFor={folderId} className={a11y.visuallyHidden}>폴더</label>
-        <span className={styles.folderSelect}>
-          <Icon name="folder" size={14} />
-          <select id={folderId} value={folder} onChange={(event) => onFolder(event.target.value)}>
-            {MEMO_REAL_FOLDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-            {!known && <option value={folder}>{memoFolderLabel(folder)}</option>}
-          </select>
-          <Icon name="chevronDown" size={14} />
-        </span>
-        {updatedLabel !== undefined && <span className={styles.updated}>최종 편집 {updatedLabel}</span>}
-      </div>
+      <label htmlFor={folderId} className={a11y.visuallyHidden}>폴더</label>
+      <span className={styles.folderSelect}>
+        <Icon name="folder" size={14} />
+        <select id={folderId} value={folder} onChange={(event) => onFolder(event.target.value)}>
+          {MEMO_REAL_FOLDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          {!known && <option value={folder}>{memoFolderLabel(folder)}</option>}
+        </select>
+        <Icon name="chevronDown" size={14} />
+      </span>
       <div className={styles.tags} role="group" aria-label="태그 목록">
         {tags.map((tag) => (
           <span key={tag} className={styles.tag}>

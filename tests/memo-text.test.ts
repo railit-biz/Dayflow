@@ -35,7 +35,7 @@ test("HTML 로 저장한 메모는 글자만 뽑고 사용자가 적은 기호�
 
 test("새 메모는 제목을 본문에 한 번 더 넣지 않는다", () => {
   const draft = createMemoDraft();
-  assert.equal(draft.title, "제목 없는 메모");
+  assert.equal(draft.title, "");
   assert.equal(draft.body, "");
   assert.equal(memoExcerpt(draft), "");
 });

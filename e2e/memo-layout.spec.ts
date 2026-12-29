@@ -38,7 +38,7 @@ test("맨 아래 메모를 고정해도 문서 전체에 빈 스크롤이 생기
     await page.getByRole("button", { name: "새 메모", exact: true }).click();
     await expect(rows).toHaveCount(seeds + added);
   }
-  await expect(title).toHaveValue("제목 없는 메모");
+  await expect(title).toHaveValue("");
   // 고정한 메모는 최근순에서 맨 위로 오므로, 가나다순의 마지막에 오는 제목을 쓴다.
   await title.fill("힣 맨 아래 메모");
   await title.press("Tab");
@@ -70,5 +70,19 @@ test.describe("작은 폰", () => {
     await expect(more).toBeHidden();
     await expect(tools.getByRole("button", { name: "링크", exact: true })).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+
+  test("새 메모는 제목이 비어 있고 폴더와 태그 추가가 한 줄에 있다", async ({ page }) => {
+    await page.goto("/dashboard/memo");
+    await page.getByRole("button", { name: "새 메모", exact: true }).tap();
+    const memo = page.getByRole("dialog", { name: "메모 편집", exact: true });
+    const title = memo.getByLabel("메모 제목");
+    await expect(title).toHaveValue("");
+    await expect(title).toHaveAttribute("placeholder", "제목을 입력하세요…");
+    const folder = (await memo.getByLabel("폴더", { exact: true }).boundingBox())!;
+    const tag = (await memo.getByRole("button", { name: "태그", exact: true }).boundingBox())!;
+    expect(Math.abs(folder.y - tag.y)).toBeLessThanOrEqual(1);
+    await memo.getByRole("button", { name: "뒤로", exact: true }).tap();
+    await expect(page.getByRole("main").getByRole("button", { name: /제목 없음/ })).toBeVisible();
   });
 });

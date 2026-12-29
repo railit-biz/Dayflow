@@ -80,15 +80,13 @@ test("메모 동작은 켜짐·복사됨·삭제 중 상태를 이름과 속성�
   assert.equal(actions({ deletePending: true }).all("button").length, 0);
 });
 
-test("폴더와 태그를 고치고, 모바일에서만 최종 편집을 함께 적는다", () => {
+test("폴더와 태그를 고친다", () => {
   const props = { folder: "없어진 폴더", tags: ["회고"], onFolder: noop, onAddTag: noop, onRemoveTag: noop };
   const view = render(h(MemoMeta, props));
   view.get("combobox", "폴더");
   assert.equal(view.all("option", "없어진 폴더").length, 1);
   view.get("button", "회고 태그 빼기");
   view.get("button", "태그");
-  assert.ok(!view.text.includes("최종 편집"));
-  assert.ok(render(h(MemoMeta, { ...props, updatedLabel: "어제" })).text.includes("최종 편집 어제"));
 });
 
 test("실패가 없으면 안내를 그리지 않고, 저장 실패에만 다시 저장이 있다", () => {

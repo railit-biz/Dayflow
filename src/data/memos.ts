@@ -228,7 +228,7 @@ export const MEMO_REAL_FOLDERS = FOLDERS.filter(
 /** 저장소가 id를 발급하며 가상 폴더에서 생성한 문서는 개인 폴더에 둔다. */
 export function createMemoDraft(folder = "personal"): Omit<MemoDoc, "id"> {
   return {
-    title: "제목 없는 메모",
+    title: "", // 빈 제목은 목록에서 "제목 없음"으로 보인다
     folder: MEMO_REAL_FOLDERS.some((f) => f.id === folder) ? folder : "personal",
     tags: [],
     starred: false,

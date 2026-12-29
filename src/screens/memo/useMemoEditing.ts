@@ -5,6 +5,7 @@ import { saveFailure } from "@/data/source/save-error";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import type { MemoDoc } from "@/types";
 import { createMemoEdits } from "./memoEdits";
+import { memoTitle } from "./memoList";
 
 const BODY_SAVE_DELAY_MS = 800;
 
@@ -107,7 +108,7 @@ export function useMemoEditing(memo: MemoDoc, { onDeleted, onSaved, onPendingCha
   }, [pending, onPendingChange, memo.id, flush]);
 
   const deleteMemo = async () => {
-    if (deleting.current || !window.confirm(`"${active.title}" 메모를 삭제할까요?`)) return;
+    if (deleting.current || !window.confirm(`"${memoTitle(active)}" 메모를 삭제할까요?`)) return;
     deleting.current = true;
     setDeleteError("");
     setDeletePending(true);

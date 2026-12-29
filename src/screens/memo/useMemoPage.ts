@@ -6,6 +6,7 @@ import { saveFailure } from "@/data/source/save-error";
 import { DELETE_FAILED, SAVE_FAILED } from "@/hooks/useFormAction";
 import type { MemoDoc } from "@/types";
 import { filterMemos, type MemoSort } from "./memoSearch";
+import { memoTitle } from "./memoList";
 
 /** PC 메모 화면의 선택(주소 ?id=), 걸러 보기, 저장·삭제. 화면을 바꾸는 일은 모두 편집기의 저장을 먼저 기다린다. */
 export function useMemoPage() {
@@ -104,7 +105,7 @@ export function useMemoPage() {
   );
 
   const removeMemo = (m: MemoDoc) => {
-    if (!window.confirm(`"${m.title}" 메모를 삭제할까요?`)) return;
+    if (!window.confirm(`"${memoTitle(m)}" 메모를 삭제할까요?`)) return;
     void run(async () => {
       await remove(m.id);
       onDeleted(m.id);

@@ -72,7 +72,6 @@ export default function RichTextEditor({
         <MemoMeta
           folder={active.folder}
           tags={active.tags}
-          updatedLabel={compact ? updatedLabel : undefined}
           onFolder={(folder) => save({ folder })}
           onAddTag={editing.addTag}
           onRemoveTag={editing.removeTag}

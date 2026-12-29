@@ -81,7 +81,7 @@ test("모바일에서 메모를 쓰고 나가면 저장되고 새로고침과 �
   const row = page.getByRole("main").getByRole("button", { name: /이사 준비/ });
 
   await page.getByRole("button", { name: "새 메모", exact: true }).tap();
-  await expect(title).toHaveValue("제목 없는 메모");
+  await expect(title).toHaveValue("");
   await title.fill("이사 준비");
   await body.fill("전입 신고와 인터넷 이전");
   // 나가기 전에 남은 입력을 저장한다.
