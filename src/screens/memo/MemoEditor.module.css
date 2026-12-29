@@ -71,7 +71,7 @@
   height: 100%;
   margin: 0;
   padding: 0 var(--space-7) 0 var(--space-7);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-sm);
   outline: none;
   background: var(--surface);
@@ -137,6 +137,9 @@
   font-size: var(--text-sm);
   color: var(--ink);
 }
+.info:focus {
+  outline: none;
+}
 .infoTitle {
   margin: 0 0 var(--space-3);
   font-size: var(--text-sm);
@@ -157,6 +160,16 @@
 }
 
 /* ---------- 서식 도구줄 ---------- */
+.bar {
+  flex: none;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -293,7 +306,7 @@
   gap: var(--space-1);
   height: 28px;
   padding: 0 var(--space-3);
-  border: 1px dashed var(--line-strong);
+  border: 1px dashed var(--control-line);
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-3);
@@ -499,4 +512,119 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
+}
+
+/* ---------- 모바일 전체 화면 ----------
+   바깥 화면이 통째로 스크롤하고 서식 줄 한 줄만 위에 남는다. 저장 실패 안내도 그 안에 있다. */
+.compact {
+  height: auto;
+  min-height: 100%;
+}
+.compact .meta {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.compact .bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.compact .toolbar {
+  flex-wrap: nowrap;
+}
+.compact .tools {
+  flex: 1;
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* 오른쪽 끝을 흐리게 한다. 끝까지 밀면 마지막 버튼은 흐린 자리를 벗어난다. */
+  padding-right: var(--space-5);
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-5)), transparent);
+}
+/* 옆으로 밀면 버튼이 더 있다는 표시. 자리는 늘 두어 줄 폭이 바뀌지 않게 한다. */
+.moreTools {
+  flex: none;
+  display: inline-flex;
+  color: var(--ink-2);
+  visibility: hidden;
+}
+.moreTools[data-more] {
+  visibility: visible;
+}
+.compact .tool {
+  flex: none;
+}
+.compact .tool:focus-visible {
+  outline-offset: -2px;
+}
+.compact .tbSep {
+  flex: none;
+}
+.compact .saveStatus {
+  flex: none;
+}
+.compact .paper {
+  flex: 1 0 auto;
+  overflow-y: visible;
+}
+
+/* ---------- 터치 기기: 누르는 자리 44px, 입력 글자 16px(iOS 확대 방지) ---------- */
+@media (pointer: coarse) {
+  .folderSelect {
+    height: 44px;
+  }
+  .folderSelect select,
+  .tagInput,
+  .body,
+  .body :global(h3) {
+    font-size: 16px;
+  }
+  .actions > button,
+  .tool {
+    width: 44px;
+    height: 44px;
+  }
+  /* 칩은 36px 로 그리고 위아래 4px 씩 더 눌린다(줄 간격 8px 라 겹치지 않는다). */
+  .tagChip {
+    min-height: 36px;
+  }
+  .tagAdd,
+  .tagInput {
+    height: 36px;
+  }
+  .tagInput {
+    width: 200px;
+  }
+  .tagChip button {
+    width: 36px;
+    height: 36px;
+  }
+  .tagChip button,
+  .tagAdd {
+    position: relative;
+  }
+  .tagChip button::after,
+  .tagAdd::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+  /* 네모는 16px 그대로 두고 감싼 label 만 넓힌다. */
+  .body :global(ul[data-type="taskList"] li) {
+    gap: 0;
+    min-height: 44px;
+  }
+  .body :global(ul[data-type="taskList"] li > label) {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -14px;
+    cursor: pointer;
+  }
+  .body :global(ul[data-type="taskList"] li > div) {
+    padding-top: calc((44px - 1.7em) / 2);
+  }
 }

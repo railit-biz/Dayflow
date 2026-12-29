@@ -199,3 +199,41 @@ test("통합 검색에서 할 일을 고르면 홈의 해당 항목으로 이동
   await expect(page).toHaveURL(/dashboard#todo-6$/);
   await expect(page.locator("#todo-6")).toBeInViewport();
 });
+
+for (const [place, remove] of [
+  ["목록", (page: Page) => page.getByRole("button", { name: "이번 분기 회고 메모 삭제", exact: true })],
+  ["편집기", (page: Page) => page.getByRole("region", { name: "메모 편집", exact: true })
+    .getByRole("button", { name: "메모 삭제", exact: true })],
+] as const) {
+  test(`${place}에서 메모를 지우면 그 자리에 온 메모로 포커스가 간다`, async ({ page }) => {
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.goto("/dashboard/memo?id=2");
+    await expect(page.getByRole("textbox", { name: "메모 제목", exact: true })).toHaveValue("이번 분기 회고");
+    const rows = page.getByRole("region", { name: "메모 목록" }).getByRole("listitem");
+    const next = await rows.nth(2).getByRole("button").first().textContent();
+
+    await remove(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(rows.filter({ hasText: "이번 분기 회고" })).toHaveCount(0);
+    const focused = rows.nth(1).getByRole("button").first();
+    await expect(focused).toBeFocused();
+    expect(await focused.textContent()).toBe(next);
+  });
+}
+
+test("메모 빠른 검색에서 화살표로 고른 결과를 알리고 Enter로 그 메모를 연다", async ({ page }) => {
+  await page.goto("/dashboard/memo?id=2");
+  const title = page.getByRole("textbox", { name: "메모 제목", exact: true });
+  await expect(title).toHaveValue("이번 분기 회고");
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("dialog", { name: "메모 빠른 검색", exact: true });
+  await expect(search.getByRole("textbox", { name: "메모 빠른 검색" })).toBeFocused();
+  const status = search.getByRole("status");
+  await expect(status).toHaveText(/^검색 결과 \d+개 중 1번째, /);
+  await page.keyboard.press("ArrowDown");
+  await expect(status).toHaveText(/^검색 결과 \d+개 중 2번째, /);
+  const picked = (await status.innerText()).replace(/^.*?번째, /, "");
+  await page.keyboard.press("Enter");
+  await expect(search).toBeHidden();
+  await expect(title).toHaveValue(picked);
+});

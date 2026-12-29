@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { memoExcerpt, memoFolderLabel } from "@/data/memos";
 import { useDialog } from "@/hooks/useDialog";
@@ -20,17 +20,33 @@ export function MemoQuickSearch({ memos, onClose, onPick }: MemoQuickSearchProps
   const lastIndex = Math.max(0, results.length - 1);
   const selected = Math.min(cursor, lastIndex);
 
+  const list = useRef<HTMLDivElement>(null);
+  const move = (next: number) => {
+    setCursor(next);
+    list.current?.children[next]?.scrollIntoView({ block: "nearest" });
+  };
+
+  // 한 글자마다 읽지 않도록 입력이 잠깐 멈춘 뒤에 고른 결과를 알린다.
+  const picked = results[selected];
+  const message = picked
+    ? `검색 결과 ${results.length}개 중 ${selected + 1}번째, ${picked.title || "제목 없음"}`
+    : "일치하는 메모가 없어요";
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setAnnouncement(message), 250);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setCursor(Math.min(selected + 1, lastIndex));
+      move(Math.min(selected + 1, lastIndex));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setCursor(Math.max(selected - 1, 0));
+      move(Math.max(selected - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const picked = results[selected];
       if (picked) onPick(picked.id);
     }
   };
@@ -66,7 +82,8 @@ export function MemoQuickSearch({ memos, onClose, onPick }: MemoQuickSearchProps
           />
           <kbd className={styles.quickKbd}>Esc</kbd>
         </div>
-        <div className={styles.quickResults}>
+        <span className={styles.srOnly} role="status" aria-atomic="true">{announcement}</span>
+        <div ref={list} className={styles.quickResults}>
           {results.length === 0 && (
             <p className={styles.quickEmpty}>일치하는 메모가 없어요.</p>
           )}

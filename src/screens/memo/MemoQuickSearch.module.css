@@ -38,6 +38,18 @@
   font: inherit;
   font-size: var(--text-md);
 }
+@media (pointer: coarse) {
+  .quickInput {
+    font-size: 16px;
+  }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .quickInput::placeholder {
   color: var(--ink-3);
 }

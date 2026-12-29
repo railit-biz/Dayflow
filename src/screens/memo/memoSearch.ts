@@ -1,4 +1,4 @@
-import { memoPlainText } from "@/data/memos";
+import { memoText } from "@/data/memos";
 import { matchesMemo } from "@/data/recordSearch";
 import type { MemoDoc } from "@/types";
 
@@ -38,7 +38,7 @@ export function quickMemoResults(memos: readonly MemoDoc[], search: string): Mem
     const title = memo.title.toLowerCase();
     const titleScore = title.startsWith(query) ? 30 : title.includes(query) ? 20 : 0;
     const tagScore = memo.tags.some((tag) => tag.toLowerCase().includes(query)) ? 10 : 0;
-    const bodyScore = memoPlainText(memo.body).toLowerCase().includes(query) ? 5 : 0;
+    const bodyScore = memoText(memo).toLowerCase().includes(query) ? 5 : 0;
     const score = titleScore + tagScore + bodyScore;
     if (score > 0) matches.push({ memo, score });
   }

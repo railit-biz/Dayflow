@@ -18,6 +18,8 @@ export interface MemoEditorProps {
   /** 필터가 바뀌어도 저장 대기 중인 편집기를 유지한다. */
   onPendingChange?: (id: MemoDoc["id"] | null) => void;
   flushBeforeLeave?: RefObject<(() => Promise<boolean>) | null>;
+  /** 모바일 전체 화면. 바깥 화면이 스크롤하고 서식 줄만 위에 남아 키보드가 떠도 본문 자리가 생긴다. */
+  compact?: boolean;
   className?: string;
 }
 

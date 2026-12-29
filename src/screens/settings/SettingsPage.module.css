@@ -72,7 +72,7 @@
   min-height: 36px;
   padding: 0 var(--space-3);
   margin-bottom: var(--space-2);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--ink-3);
@@ -159,7 +159,7 @@
 .setInput {
   height: 36px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-line);
   background: var(--surface);
   color: var(--ink);
   border-radius: var(--radius-sm);
@@ -178,6 +178,7 @@ textarea.setInput {
   border-color: var(--ink);
 }
 .setInput:disabled {
+  border-color: var(--line-strong); /* 준비중 칸은 누를 수 있는 칸보다 흐리게 */
   background: var(--sunken);
   color: var(--ink-3);
 }
@@ -205,7 +206,7 @@ textarea.setInput {
   width: 42px;
   height: 24px;
   border-radius: var(--radius-pill);
-  background: var(--line-strong);
+  background: var(--control-line);
   border: none;
   position: relative;
   cursor: pointer;
@@ -233,6 +234,25 @@ textarea.setInput {
 .toggle.on .toggleThumb {
   transform: translateX(18px);
   background: var(--on-ink);
+}
+
+/* 터치 기기: 누르는 자리 44px, 입력 글자 16px(iOS 확대 방지) */
+@media (pointer: coarse) {
+  .toggle::after {
+    content: "";
+    position: absolute;
+    inset: -10px -1px;
+  }
+  .search {
+    min-height: 44px;
+  }
+  .setInput {
+    min-height: 44px;
+  }
+  .search input,
+  .setInput {
+    font-size: 16px;
+  }
 }
 
 .swatches {

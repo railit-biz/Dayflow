@@ -31,3 +31,20 @@ for (const theme of [":root", "body.dark"]) {
     }
   });
 }
+
+test("스위치와 입력칸, 폴더 선택의 경계는 대비를 확인한 --control-line 을 쓴다", () => {
+  const controls: Array<[string, string, string]> = [
+    ["src/screens/settings/SettingsPage.module.css", ".toggle", "background"],
+    ["src/screens/settings/SettingsPage.module.css", ".setInput", "border"],
+    ["src/screens/settings/SettingsPage.module.css", ".search", "border"],
+    ["src/screens/memo/MemoEditor.module.css", ".folderSelect select", "border"],
+    ["src/screens/memo/MemoEditor.module.css", ".tagAdd", "border"],
+  ];
+  for (const [file, selector, prop] of controls) {
+    const values: string[] = [];
+    postcss.parse(readFileSync(file, "utf8")).walkRules((rule) => {
+      if (rule.selector === selector) rule.walkDecls(prop, ({ value }) => { values.push(value); });
+    });
+    assert.match(values.join(" "), /var\(--control-line\)/, `${file} ${selector}`);
+  }
+});
