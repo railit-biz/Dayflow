@@ -1,16 +1,15 @@
 import { useState, type KeyboardEvent } from "react";
-import { AUTH_TEXT } from "@/screens/auth/authText";
-import { GoogleIcon } from "@/screens/auth/GoogleIcon";
-import { EyeIcon } from "@/screens/auth/EyeIcon";
-import { AuthField } from "@/screens/auth/AuthField";
 import { Button } from "@/components/ui";
-import { PasswordStrength } from "@/screens/auth/PasswordStrength";
 import { AgreeCheck } from "@/screens/auth/AgreeCheck";
-import { AgreeText, GoogleConsent, PrivacyNote } from "@/screens/auth/LegalConsent";
+import { AuthField } from "@/screens/auth/AuthField";
+import { AuthFeedback, AuthHeading, AuthSwitch } from "@/screens/auth/AuthParts";
+import type { AuthText } from "@/screens/auth/authText";
+import { GoogleStart } from "@/screens/auth/GoogleStart";
+import { AgreeText, PrivacyNote } from "@/screens/auth/LegalConsent";
+import { PasswordField } from "@/screens/auth/PasswordField";
 import { SignupSent } from "@/screens/auth/SignupSent";
-import type { AuthScreenProps } from "@/screens/auth/authRoute";
-import { useGoogleSignIn, useSignupForm, type SignupField } from "@/screens/auth/useAuthForms";
-import styles from "./SignupForm.module.css";
+import type { GoogleSignIn, SignupField, SignupFormState } from "@/screens/auth/useAuthForms";
+import styles from "./Auth.module.css";
 
 const FIELD_NAMES: Record<SignupField, string> = {
   name: "name",
@@ -19,12 +18,16 @@ const FIELD_NAMES: Record<SignupField, string> = {
   agree: "agree",
 };
 
-export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dark">) {
-  const t = AUTH_TEXT[lang];
-  const form = useSignupForm();
-  const google = useGoogleSignIn();
+export interface SignupFormProps {
+  t: AuthText;
+  form: SignupFormState;
+  google: GoogleSignIn;
+  onLogin?: () => void;
+}
+
+/** 가입 화면의 내용. 인증 메일을 보낸 뒤에는 제목부터 아래 줄까지 모두 메일 안내로 바뀐다. */
+export function SignupForm({ t, form, google, onLogin }: SignupFormProps) {
   const [showPwd, setShowPwd] = useState(false);
-  const errorMsg = form.error ?? google.error;
   const busy = form.submitting || google.pending;
   const preventCompositionSubmit = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
@@ -47,20 +50,17 @@ export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dar
         resendRemaining={form.resendRemaining}
         notice={form.notice}
         error={form.error}
-        onLogin={() => onSwitch?.("login")}
+        onLogin={onLogin}
       />
     );
   }
 
   return (
     <>
-      <Button block size="lg" disabled={busy} onClick={google.start}>
-        <GoogleIcon /> {google.pending ? t.googleRedirecting : t.google}
-      </Button>
-      <GoogleConsent />
-      <div className={styles.separator}>{t.or}</div>
+      <AuthHeading title={t.signupTitle} sub={t.signupSub} />
+      <GoogleStart t={t} pending={google.pending} disabled={busy} onStart={google.start} />
       <form
-        className={styles.credentials}
+        className={styles.fields}
         noValidate
         aria-busy={busy}
         onSubmit={(event) => {
@@ -68,76 +68,64 @@ export function SignupForm({ lang = "ko", onSwitch }: Omit<AuthScreenProps, "dar
           if (!busy) void submit(event.currentTarget);
         }}
       >
-        <div className={styles.fields}>
-          <AuthField
-            label={t.name}
-            name="name"
-            autoComplete="name"
-            value={form.name}
-            onChange={(e) => form.setName(e.target.value)}
-            onKeyDown={preventCompositionSubmit}
-            placeholder={t.namePlaceholder}
-            error={form.fieldErrors.name ? t.nameRequired : null}
-            disabled={busy}
-          />
-          <AuthField
-            label={t.email}
-            type="email"
-            name="email"
-            autoComplete="email"
-            inputMode="email"
-            value={form.email}
-            onChange={(e) => form.setEmail(e.target.value)}
-            onKeyDown={preventCompositionSubmit}
-            placeholder="you@example.com"
-            error={form.fieldErrors.email ? t.emailInvalid : null}
-            disabled={busy}
-          />
-          <div>
-            <AuthField
-              label={t.password}
-              type={showPwd ? "text" : "password"}
-              name="new-password"
-              autoComplete="new-password"
-              value={form.pwd}
-              onChange={(e) => form.setPwd(e.target.value)}
-              onKeyDown={preventCompositionSubmit}
-              placeholder={t.pwdPlaceholder}
-              error={form.fieldErrors.pwd ? t.pwdTooShort : null}
-              disabled={busy}
-              rightSlot={
-                <EyeIcon
-                  on={showPwd}
-                  onToggle={() => setShowPwd((s) => !s)}
-                  label={showPwd ? t.hidePwd : t.showPwd}
-                />
-              }
-            />
-            <PasswordStrength pwd={form.pwd} t={t} />
-          </div>
+        <AuthField
+          label={t.name}
+          name="name"
+          autoComplete="name"
+          value={form.name}
+          onChange={(e) => form.setName(e.target.value)}
+          onKeyDown={preventCompositionSubmit}
+          placeholder={t.namePlaceholder}
+          error={form.fieldErrors.name ? t.nameRequired : null}
+          disabled={busy}
+        />
+        <AuthField
+          label={t.email}
+          type="email"
+          name="email"
+          autoComplete="email"
+          inputMode="email"
+          value={form.email}
+          onChange={(e) => form.setEmail(e.target.value)}
+          onKeyDown={preventCompositionSubmit}
+          placeholder="you@example.com"
+          error={form.fieldErrors.email ? t.emailInvalid : null}
+          disabled={busy}
+        />
+        <PasswordField
+          t={t}
+          label={t.password}
+          name="new-password"
+          autoComplete="new-password"
+          value={form.pwd}
+          onChange={(e) => form.setPwd(e.target.value)}
+          onKeyDown={preventCompositionSubmit}
+          placeholder={t.pwdPlaceholder}
+          error={form.fieldErrors.pwd ? t.pwdTooShort : null}
+          disabled={busy}
+          shown={showPwd}
+          onToggle={() => setShowPwd((s) => !s)}
+          strength
+        />
+        <AgreeCheck
+          name="agree"
+          checked={form.agree}
+          onChange={form.setAgree}
+          disabled={busy}
+          error={form.fieldErrors.agree ? t.agreeRequired : null}
+          requiredLabel={t.required}
+          note={<PrivacyNote />}
+        >
+          <AgreeText />
+        </AgreeCheck>
+        <div>
+          <AuthFeedback error={form.error ?? google.error} />
+          <Button block variant="primary" size="lg" type="submit" disabled={busy}>
+            {form.submitting ? t.creating : t.create}
+          </Button>
         </div>
-
-        <div className={styles.agreement}>
-          <AgreeCheck
-            name="agree"
-            checked={form.agree}
-            onChange={form.setAgree}
-            disabled={busy}
-            error={form.fieldErrors.agree ? t.agreeRequired : null}
-            requiredLabel={t.required}
-          >
-            <AgreeText />
-          </AgreeCheck>
-          <PrivacyNote />
-        </div>
-
-        {errorMsg && (
-          <div role="alert" className={styles.error}>{errorMsg}</div>
-        )}
-        <Button block variant="primary" size="lg" type="submit" disabled={busy}>
-          {form.submitting ? t.creating : `${t.create} →`}
-        </Button>
       </form>
+      <AuthSwitch question={t.haveAccount} action={t.login} onClick={onLogin} />
     </>
   );
 }

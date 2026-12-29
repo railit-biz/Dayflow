@@ -1,4 +1,5 @@
 import accessibility from "@/components/ui/visuallyHidden.module.css";
+import { cx } from "@/components/ui/cx";
 import { useId, type ReactNode } from "react";
 import styles from "./AgreeCheck.module.css";
 
@@ -11,6 +12,7 @@ export const AgreeCheck = ({
   error,
   disabled,
   requiredLabel,
+  note,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
@@ -21,23 +23,16 @@ export const AgreeCheck = ({
   error?: string | null;
   /** 있으면 필수 표시(*)와 함께 스크린리더용 문구로 쓴다 */
   requiredLabel?: string;
+  /** 동의 줄 아래 안내 */
+  note?: ReactNode;
 }) => {
   const errorId = useId();
   return (
-    <div>
-      <label
-        style={{
-          display: "flex",
-          alignItems: "flex-start",
-          gap: 10,
-          cursor: "pointer",
-          fontSize: 13,
-          color: error ? "var(--alert)" : "var(--ink-2)",
-          lineHeight: 1.5,
-        }}
-      >
+    <div className={styles.box}>
+      <label className={cx(styles.label, error && styles.invalid)}>
         <input
           type="checkbox"
+          className={styles.check}
           name={name}
           checked={checked}
           disabled={disabled}
@@ -45,18 +40,11 @@ export const AgreeCheck = ({
           required={!!requiredLabel}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          style={{
-            width: 18,
-            height: 18,
-            margin: "1px 0 0",
-            flexShrink: 0,
-            accentColor: "var(--ink)",
-          }}
         />
         <span>
           {children}{" "}
           {requiredLabel && (
-            <span style={{ color: "var(--alert)" }}>
+            <span className={styles.required}>
               <span aria-hidden="true">*</span>
               <span className={accessibility.visuallyHidden}>
                 ({requiredLabel})
@@ -67,6 +55,7 @@ export const AgreeCheck = ({
       </label>
       {/* label 안에 넣으면 체크박스 이름이 길어져서 밖에 둔다 */}
       {error && <p id={errorId} role="alert" className={styles.error}>{error}</p>}
+      {note && <div className={styles.note}>{note}</div>}
     </div>
   );
 };
