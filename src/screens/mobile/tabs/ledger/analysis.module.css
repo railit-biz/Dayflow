@@ -1,0 +1,231 @@
+/* 모바일 거래 · 분석 */
+
+.note,
+.sentence,
+.result {
+  margin: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.note {
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+.wrapAmount,
+.total .totalAmount {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.between {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.between > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.track {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--sunken);
+}
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+/* ── 소비 리포트 ── */
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.report h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+}
+.total {
+  margin: calc(-1 * var(--space-1)) 0 0;
+  line-height: var(--leading-tight);
+}
+.total .totalAmount {
+  font-size: clamp(var(--text-xl), 9vw, var(--text-2xl));
+}
+.sentence b {
+  font-weight: var(--weight-semibold);
+}
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.metrics dt {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.metrics dd {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* ── 분류별 지출 ── */
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.categories li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.share {
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
+/* ── 월별 흐름 ── */
+.legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+.legend dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.legend dd {
+  margin: 0;
+}
+.chart {
+  display: flex;
+  gap: 2px;
+}
+.month {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 96px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.bars i {
+  width: 8px;
+  border-radius: 2px 2px 0 0;
+  forced-color-adjust: none;
+}
+/* 이번 달만 원래 색으로 둔다 */
+.income {
+  background: color-mix(in srgb, var(--income) 40%, var(--surface));
+}
+.expense {
+  background: color-mix(in srgb, var(--ink) 40%, var(--surface));
+}
+.current .income {
+  background: var(--income);
+}
+.current .expense {
+  background: var(--ink);
+}
+.monthName {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  text-align: center;
+  white-space: nowrap;
+}
+.current .monthName {
+  font-weight: var(--weight-bold);
+  color: var(--ink);
+}
+
+/* ── Pro 분석 ── */
+.clip {
+  overflow: hidden;
+}
+.feature {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  font-weight: var(--weight-regular);
+  word-break: keep-all;
+}
+.feature b,
+.foldTitle {
+  font-weight: var(--weight-semibold);
+}
+.feature > span {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+.result {
+  font-size: var(--text-md);
+}
+.result b {
+  font-weight: var(--weight-bold);
+}
+.years {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+/* 320px 에서도 옆으로 밀지 않고 읽도록 칸을 고정하고 긴 금액은 줄을 바꾼다 */
+.comparison,
+.annual {
+  font-size: var(--text-sm);
+  table-layout: fixed;
+}
+.comparison th,
+.comparison td,
+.annual th,
+.annual td {
+  padding: var(--space-2) 2px;
+  overflow-wrap: anywhere;
+}
+.comparison th:first-child {
+  width: 19%;
+}
+.annual th:first-child {
+  width: 15%;
+}
+.annual .track {
+  height: 4px;
+  margin-top: var(--space-1);
+}
+.comparison .rise {
+  color: var(--alert);
+}
