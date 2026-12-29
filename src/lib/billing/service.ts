@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 // Pro 자동결제 흐름. 저장소·토스·플랜 반영을 주입받아 라우트와 테스트가 같은 코드를 쓴다.
 //
 // 이중 청구 방지
@@ -118,6 +119,20 @@ export type ConfirmResult =
   | { ok: false; reason: "card_rejected" | "charge_failed"; code: string; message: string }
   | { ok: false; reason: "toss_unavailable" | "store_error" };
 
+export type CardPrepareResult =
+  /** ticket: 바꾸려는 카드를 가리키는 값. 돌아올 주소에 붙여 두면 그사이 카드가 바뀌었는지 알 수 있다. */
+  | { ok: true; customerKey: string; ticket: string }
+  | { ok: false; reason: "not_subscribed" | "payment_in_progress" };
+
+/** 실패하면 모두 기존 카드를 그대로 쓴다. 단 store_error 는 바뀌었는지 확인하지 못한 경우도 있다. */
+export type CardChangeResult =
+  | { ok: true }
+  /** 이 주소를 만든 뒤 카드가 이미 바뀌었다. 같은 주소를 두 번 열면 여기로 온다. */
+  | { ok: false; reason: "already_changed" }
+  | { ok: false; reason: "customer_mismatch" | "not_subscribed" | "payment_in_progress" }
+  | { ok: false; reason: "card_rejected"; code: string; message: string }
+  | { ok: false; reason: "toss_unavailable" | "store_error" };
+
 export type CancelResult =
   | { ok: true; summary: BillingSummary }
   | { ok: false; reason: "not_subscribed" | "payment_in_progress" | "store_error" };
@@ -154,6 +169,9 @@ const CRON_BUDGET_MS = 35_000;
 const DUE_BATCH = 100;
 /** 이보다 오래 밀린 청구가 있으면 청구 작업이 제대로 돌지 않는 것으로 보고 경고한다. */
 const OVERDUE_ALERT_MS = 2 * 86_400_000;
+
+/** 카드 변경 주소에 넣는 값. 빌링키는 추측할 수 없는 문자열이라 해시에서 되돌릴 수 없다. */
+const cardTicket = (billingKey: string) => createHash("sha256").update(`card-change:${billingKey}`).digest("hex").slice(0, 32);
 
 export function summarize(sub: BillingSubscription | null): BillingSummary {
   return {
@@ -435,18 +453,68 @@ export function createBillingService(deps: BillingDeps) {
       return { ok: false, reason: "pending" };
     },
 
+    /** 카드 변경창을 열기 전. 청구를 이어 가는 구독만 바꿀 수 있다. */
+    async prepareCardChange(userId: string): Promise<CardPrepareResult> {
+      const sub = await store.get(userId);
+      if (!sub?.billingKey || !isRenewing(sub.status)) return { ok: false, reason: "not_subscribed" };
+      if (sub.pendingOrderId) return { ok: false, reason: "payment_in_progress" };
+      return { ok: true, customerKey: sub.customerKey, ticket: cardTicket(sub.billingKey) };
+    },
+
+    /**
+     * 카드 변경창에서 돌아온 뒤. 카드만 바꾸고 상태·결제일·체험·실패 횟수는 그대로 둔다. 여기서 청구하지 않는다.
+     * 새 키를 저장한 뒤에 기존 키를 지우고, 저장하지 못하면 새 키를 지워 기존 카드를 계속 쓴다.
+     */
+    async changeCard(userId: string, input: { authKey: string; customerKey: string; ticket: string }): Promise<CardChangeResult> {
+      const sub = await store.get(userId);
+      if (!sub || sub.customerKey !== input.customerKey) return { ok: false, reason: "customer_mismatch" };
+      const old = sub.billingKey;
+      if (!old || !isRenewing(sub.status)) return { ok: false, reason: "not_subscribed" };
+      if (cardTicket(old) !== input.ticket) return { ok: false, reason: "already_changed" };
+      if (sub.pendingOrderId) return { ok: false, reason: "payment_in_progress" };
+      const changedSince = (current: BillingSubscription | null) =>
+        !!current?.billingKey && isRenewing(current.status) && current.billingKey !== old;
+
+      const issued = await toss.issueBillingKey(input.authKey, input.customerKey, { timeoutMs: CONFIRM_ISSUE_TIMEOUT_MS, once: true });
+      if (!issued.ok) {
+        // 같은 주소를 먼저 연 요청이 authKey 를 쓰고 변경까지 마쳤을 수 있다.
+        if (changedSince(await store.get(userId).catch(() => null))) return { ok: false, reason: "already_changed" };
+        return issued.kind === "rejected"
+          ? { ok: false, reason: "card_rejected", code: issued.code, message: issued.message }
+          : { ok: false, reason: "toss_unavailable" };
+      }
+      const { billingKey } = issued.data;
+      if (billingKey === old) return { ok: true };
+
+      const guard: UpdateGuard = { pendingOrderId: null, status: sub.status, billingKey: old };
+      const saved = await saveCard(sub, { billingKey, cardLabel: cardLabelOf(issued.data) }, guard);
+      if (saved.kind === "saved") {
+        await dropKey(old);
+        return { ok: true };
+      }
+      const { current } = saved;
+      if (saved.kind === "duplicate" || changedSince(current)) return { ok: false, reason: "already_changed" };
+      if (!current) return { ok: false, reason: "store_error" };
+      if (!isRenewing(current.status)) return { ok: false, reason: "not_subscribed" };
+      // 그사이 청구가 시작됐거나 끝났다.
+      const charging = !!current.pendingOrderId || current.status !== sub.status;
+      return { ok: false, reason: charging ? "payment_in_progress" : "store_error" };
+    },
+
     /** 해지. 빌링키를 지우고 기간 끝까지 Pro 를 유지한다. */
     async cancel(userId: string): Promise<CancelResult> {
-      const sub = await store.get(userId);
-      if (!sub || !isRenewing(sub.status)) return { ok: false, reason: "not_subscribed" };
-      if (sub.pendingOrderId) return { ok: false, reason: "payment_in_progress" };
-      const { patch } = afterCancel(sub, deps.now());
-      if (!(await store.update(userId, patch, { pendingOrderId: null, status: sub.status }))) {
-        return { ok: false, reason: "payment_in_progress" };
+      // 읽은 뒤 카드가 바뀌었으면 새 카드까지 지우도록 다시 읽는다.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const sub = await store.get(userId);
+        if (!sub || !isRenewing(sub.status)) return { ok: false, reason: "not_subscribed" };
+        if (sub.pendingOrderId) return { ok: false, reason: "payment_in_progress" };
+        const { patch } = afterCancel(sub, deps.now());
+        if (!(await store.update(userId, patch, { pendingOrderId: null, status: sub.status, billingKey: sub.billingKey }))) continue;
+        if (patch.planOffAt) await turnOffPro(deps, userId, patch.planOffAt);
+        await dropKey(sub.billingKey);
+        return { ok: true, summary: summarize({ ...sub, ...patch }) };
       }
-      if (patch.planOffAt) await turnOffPro(deps, userId, patch.planOffAt);
-      await dropKey(sub.billingKey);
-      return { ok: true, summary: summarize({ ...sub, ...patch }) };
+      return { ok: false, reason: "payment_in_progress" };
     },
 
     /**

@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 // 토스페이먼츠 자동결제 API. 시크릿 키를 쓰므로 서버에서만 부른다.
 // 문서: https://docs.tosspayments.com/guides/v2/billing/integration , https://docs.tosspayments.com/reference#자동결제
 //
@@ -79,9 +79,17 @@ export interface TossCallOptions {
   timeoutMs?: number;
 }
 
+export interface TossIssueOptions extends TossCallOptions {
+  /**
+   * 같은 authKey 로 다시 불러도 앞서 발급한 빌링키를 돌려받지 않는다(토스가 이미 쓴 authKey 를 거절한다).
+   * 카드 변경은 저장하지 못한 새 키를 지우므로, 지운 키를 다시 받아 저장하는 일이 없어야 한다.
+   */
+  once?: boolean;
+}
+
 export interface TossClient {
   /** authKey 해시를 멱등키로 쓴다. 응답을 못 받았어도 같은 authKey 로 다시 부르면 발급된 빌링키를 돌려받는다. */
-  issueBillingKey(authKey: string, customerKey: string, options?: TossCallOptions): Promise<TossResult<TossBillingAuth>>;
+  issueBillingKey(authKey: string, customerKey: string, options?: TossIssueOptions): Promise<TossResult<TossBillingAuth>>;
   /** 주문번호를 멱등키로 쓴다. 같은 주문을 다시 요청하면 토스가 첫 응답을 돌려준다(15일). */
   chargeBillingKey(request: TossChargeRequest, options?: TossCallOptions): Promise<TossResult<TossPayment>>;
   paymentByOrderId(orderId: string, options?: TossCallOptions): Promise<TossResult<TossPayment>>;
@@ -154,7 +162,7 @@ export function createTossClient({
     issueBillingKey: (authKey, customerKey, options) =>
       call<TossBillingAuth>("POST", "/v1/billing/authorizations/issue", {
         body: { authKey, customerKey },
-        idempotencyKey: "issue_" + createHash("sha256").update(authKey).digest("hex"),
+        idempotencyKey: "issue_" + (options?.once ? randomUUID() : createHash("sha256").update(authKey).digest("hex")),
         timeout: options?.timeoutMs,
         valid: (json) => isObject(json) && typeof json.billingKey === "string" && json.billingKey !== "",
       }),
