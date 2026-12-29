@@ -28,7 +28,11 @@ export function useOverlayHistory(open: boolean, onBack: () => void) {
     const onPop = () => overlay.handlePop();
     window.addEventListener("popstate", onPop);
     overlay.start();
-    return () => window.removeEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      // 화면을 돌려 PC 화면으로 바뀐 때만 되돌린다. 로그아웃 등으로 이동하는 중에 되돌리면 그 이동이 취소된다.
+      if (!window.matchMedia("(max-width: 768px)").matches) overlay.stop();
+    };
   }, [overlay]);
 
   return overlay;

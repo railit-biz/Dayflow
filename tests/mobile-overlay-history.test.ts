@@ -164,3 +164,42 @@ test("시트 밖에서 화면이 바뀌었으면 새 화면의 기록을 되돌�
   page.flush();
   assert.equal(page.url, "/tools");
 });
+
+test("닫기가 저장을 기다리는 동안에는 기록을 지키고 저장이 끝나면 되돌린다", () => {
+  const page = fixture();
+  page.overlay.sync(true);
+  page.setAllowClose(false);
+  page.back();
+  assert.equal(page.index, 1);
+  // 새 메모의 저장이 끝나 화면이 뒤늦게 닫힌다.
+  page.overlay.sync(false);
+  page.flush();
+  assert.equal(page.index, 0);
+  assert.equal(page.closes, 1);
+  assert.equal(page.left, false);
+});
+
+test("시트를 연 채 PC 화면으로 바뀌면 남은 시트 기록을 되돌린다", () => {
+  const page = fixture();
+  page.overlay.start();
+  page.overlay.sync(true);
+  page.overlay.stop();
+  page.flush();
+  assert.equal(page.index, 0);
+  assert.equal(page.left, false);
+});
+
+test("정리한 직후 다시 시작하거나 시트가 없으면 기록을 되돌리지 않는다", () => {
+  const page = fixture();
+  page.overlay.start();
+  page.overlay.stop();
+  page.flush();
+  assert.equal(page.index, 0);
+  assert.equal(page.left, false);
+  page.overlay.start();
+  page.overlay.sync(true);
+  page.overlay.stop();
+  page.overlay.start();
+  page.flush();
+  assert.equal(page.index, 1);
+});

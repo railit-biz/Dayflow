@@ -21,6 +21,7 @@ export class OverlayHistory {
   private active = false;
   /** 넣은 기록을 되돌리는 중인지. history.back() 은 나중에 처리된다. */
   private popping = false;
+  private stopped = false;
   private cancelTimeout = () => {};
   private queue: Array<() => void> = [];
 
@@ -28,7 +29,18 @@ export class OverlayHistory {
 
   /** 시트를 연 채 새로고침하거나 외부 화면에서 돌아오면 주인 없는 기록이 남는다. */
   start() {
+    this.stopped = false;
     if (!this.open && !this.popping && this.marked()) this.pop();
+  }
+
+  /** 시트를 연 채 PC 화면으로 바뀌면 남은 기록을 없앤다. StrictMode 처럼 바로 다시 시작하면 그대로 둔다. */
+  stop() {
+    this.stopped = true;
+    this.options.defer(() => {
+      if (!this.stopped || !this.active || !this.marked()) return;
+      this.active = false;
+      this.options.history().back();
+    });
   }
 
   sync(open: boolean) {
