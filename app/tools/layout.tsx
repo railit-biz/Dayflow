@@ -34,7 +34,7 @@ export default function ToolsLayout({
           전체 앱 둘러보기 →
         </Link>
       </header>
-      <div className={styles.body}>{children}</div>
+      <main className={styles.body}>{children}</main>
     </div>
   );
 }

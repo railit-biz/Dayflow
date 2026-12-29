@@ -32,6 +32,19 @@
   flex-shrink: 0;
 }
 
+/* 마우스·키보드용 안내와 터치용 안내를 나눈다 */
+.touchOnly {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .mouseOnly {
+    display: none;
+  }
+  .touchOnly {
+    display: inline;
+  }
+}
+
 /* ─── CROP · Classic 3-pane ─── */
 .cropShell {
   display: grid;
@@ -106,7 +119,7 @@
 }
 .transRow button {
   flex: 1;
-  height: 32px;
+  height: 36px;
   background: var(--bg-paper);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -168,8 +181,8 @@
   font-size: var(--text-xs);
 }
 .stageZoom button {
-  width: 26px;
-  height: 26px;
+  width: 36px;
+  height: 36px;
   border: 1px solid var(--line);
   background: var(--card);
   border-radius: 5px;
@@ -187,7 +200,7 @@
   background: var(--line);
   margin: 0 4px;
 }
-.stageZoom span:not(.div) {
+.stageZoom > span:not(.div) {
   font-family: var(--mono);
   padding: 0 6px;
   color: var(--ink-mute);
@@ -235,7 +248,7 @@
 }
 .formatRow button {
   flex: 1;
-  height: 32px;
+  height: 36px;
   background: var(--bg-paper);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -267,7 +280,7 @@
 .dlBtn {
   display: block;
   width: 100%;
-  height: 38px;
+  height: 44px;
   background: var(--ink);
   color: var(--on-ink);
   border: 1px solid var(--ink);
@@ -344,7 +357,7 @@
 }
 .orientRow button {
   flex: 1;
-  height: 32px;
+  height: 36px;
   background: var(--bg-paper);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -359,7 +372,7 @@
 }
 .railInput {
   width: 100%;
-  height: 32px;
+  height: 36px;
   background: var(--bg-paper);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -422,17 +435,22 @@
   color: var(--ink-soft);
   font-size: 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 12px;
+  word-break: keep-all;
 }
 .dzLink {
+  flex-shrink: 0;
+  white-space: nowrap;
   background: var(--ink);
   color: var(--on-ink);
   border: none;
   font-family: inherit;
   font-weight: 700;
   font-size: 14px;
-  height: 40px;
+  height: 44px;
   padding: 0 18px;
   border-radius: 8px;
   cursor: pointer;
@@ -572,8 +590,8 @@
 }
 .stripGrip {
   position: absolute;
-  top: 8px;
-  right: 32px;
+  top: 10px;
+  right: 42px;
   font-size: 14px;
   letter-spacing: -2px;
   color: var(--ink-mute);
@@ -585,8 +603,8 @@
   top: 6px;
   right: 6px;
   z-index: 2;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--card);
@@ -599,6 +617,12 @@
   place-items: center;
   padding: 0;
   transition: all 0.12s;
+}
+/* 보이는 크기보다 누르는 영역을 넓힌다 (PC 36px, 터치 44px) */
+.stripX::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
 }
 .stripX:hover {
   background: var(--alert);
@@ -689,12 +713,16 @@
   display: grid;
   place-items: center;
   z-index: 1;
+  /* 쪽 그림은 absolute 라 높이를 만들지 못한다. 자리를 잡아 두고 그 안에 맞춰 그린다. */
+  container-type: size;
+  min-height: 320px;
 }
 /* 쪽 미리보기는 실제 결과물(흰 종이)을 흉내 내므로 다크 모드에서도 흰 바탕 그대로 둔다 */
 .prevPage {
   position: absolute;
-  width: 42%;
-  max-width: 220px;
+  /* 폭과 높이 어느 쪽으로도 자리를 넘지 않게. 48px 는 겹쳐 놓은 쪽이 밀리고 기운 만큼의 여유. */
+  width: min(42cqw, 220px, calc((100cqh - 48px) * var(--page-ratio)));
+  aspect-ratio: var(--page-ratio);
   background: #fff;
   border: 1px solid #d6cfc0;
   border-radius: 3px;
@@ -703,27 +731,24 @@
     0 12px 28px rgba(0, 0, 0, 0.18);
   transition: transform 0.25s ease;
 }
-.prevPage .prevPad {
-  padding: 10%;
-  height: 100%;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+/* 실제 PDF 처럼 여백 없이 쪽에 꽉 맞춘다 (pdf.ts 의 buildPdf) */
 .prevImg {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 4px;
 }
 .prevNo {
   position: absolute;
   bottom: 6px;
-  right: 8px;
-  font-family: var(--mono);
+  right: 6px;
+  min-width: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--on-ink);
   font-size: var(--text-xs);
-  color: #999;
+  text-align: center;
 }
 
 .prevFoot {
@@ -764,4 +789,18 @@
   .stageToolbar, .stripH { flex-wrap: wrap; }
   .dropzone { padding: 32px 12px; min-height: auto; }
   .stripRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 손가락으로 누르는 화면 — 누르는 높이 44px, 입력 글자는 아이폰이 확대하지 않는 16px */
+@media (max-width: 960px), (pointer: coarse) {
+  .transRow button,
+  .formatRow button,
+  .orientRow button,
+  .railInput,
+  .rotSlider input,
+  .quality input,
+  .railSection input[type="range"] { height: 44px; vertical-align: middle; }
+  .stageZoom button { min-width: 44px; height: 44px; }
+  .stripX::after { inset: -9px; }
+  .railInput { font-size: 16px; }
 }

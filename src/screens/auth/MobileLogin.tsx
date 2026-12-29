@@ -40,11 +40,11 @@ export const LoginScreen = ({
   };
 
   return (
-    <div
+    <main
       style={{
         minHeight: "100dvh",
         background: "var(--paper)",
-        padding: "48px 24px 32px",
+        padding: "48px max(24px, env(safe-area-inset-right)) 32px max(24px, env(safe-area-inset-left))",
         display: "flex",
         flexDirection: "column",
         gap: 28,
@@ -242,6 +242,6 @@ export const LoginScreen = ({
           </button>
         </span>
       </div>
-    </div>
+    </main>
   );
 };
