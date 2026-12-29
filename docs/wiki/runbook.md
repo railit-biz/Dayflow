@@ -11,7 +11,7 @@ flowchart LR
   A["무슨 일이 생겼나?"]
   A --> B["로그인이 안 되거나 튕긴다"] --> B1["로그인·인증"]
   A --> C["데이터를 못 불러온다"] --> C1["화면·데이터"]
-  A --> D["결제했는데 Pro 가 아니다"] --> D1["결제·플랜"]
+  A --> D["결제·환불이 이상하다"] --> D1["결제·플랜"]
   A --> E["탈퇴가 안 된다"] --> E1["계정 삭제"]
   A --> F["배포 뒤 문제가 생겼다"] --> F1["배포와 롤백"]
 ```
@@ -20,7 +20,7 @@ flowchart LR
 
 | 무엇 | 어디 | 비고 |
 | --- | --- | --- |
-| 서버 로그 | Vercel 프로젝트의 함수 로그 | 결제 webhook 은 `[webhook:lemonsqueezy]`, `[webhook:toss]` 접두사로 남긴다(`src/lib/webhooks/apply-plan.ts`, `src/lib/webhooks/dedup.ts`) |
+| 서버 로그 | Vercel 프로젝트의 함수 로그 | 결제는 `[billing]`, 웹훅은 `[webhook:toss]` 로 시작한다. 주문번호(`order=pro_…`)로 찾는다 |
 | 에러 이벤트 | Sentry (DSN 을 설정한 환경만) | 아래 [Sentry](#sentry-에-이벤트가-없거나-섞인다) |
 | 브라우저 | 개발자 도구 Network·Console | 대시보드 재시도 화면은 원인을 화면에 보여 주지 않는다 |
 | Supabase | 대시보드의 Auth URL 설정, Edge Functions, SQL Editor | 운영·개발 프로젝트가 따로다. 어느 프로젝트인지 먼저 확인한다 |
@@ -90,7 +90,7 @@ flowchart TD
 | 운영 빌드에 Supabase 값이 없음 | 운영 빌드는 live 소스를 쓰는데 브라우저 클라이언트가 `null` → `Supabase client is unavailable` | 그 배포의 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_ANON_KEY` |
 
 - 저장소가 읽는 테이블(`src/data/source/supabase.ts`)이 그 환경에 없으면(마이그레이션 미적용) 이렇게 보인다. `supabase/checks/release.sql` 로 구조를 확인한다([supabase/checks/README.md](../../supabase/checks/README.md)).
-- 이 실패는 Sentry 로 보내지 않는다. 화면 렌더 중 예외만 `app/dashboard/error.tsx` 가 보낸다.
+- 이 실패는 Sentry 에 `DashboardLoadError` 로 한 번 보낸다(`src/lib/report-data-load.ts`). 태그 `data_load.stage`(저장소 이름·`connect`·`timeout`)와 `data_load.code` 로 어디서 실패했는지 찾는다. 원문 메시지는 저장한 값이 섞일 수 있어 보내지 않는다. 로그아웃·계정 전환으로 취소된 것은 보내지 않는다.
 
 ### 키를 안 넣었는데 로그인된다 / 새로고침하면 데이터가 사라진다
 
@@ -116,70 +116,112 @@ flowchart TD
 | 스택이 압축된 코드로 보인다 | 소스맵 업로드는 빌드 때 `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` 이 있어야 한다. 토큰이 없으면 업로드만 건너뛴다 | `next.config.ts` 의 `withSentryConfig`. DSN 이 없으면 래핑 자체를 건너뛴다 |
 | 개발 오류가 운영 이슈로 보인다 | environment 는 `NEXT_PUBLIC_APP_ENV` → `VERCEL_ENV`(클라이언트는 `NEXT_PUBLIC_VERCEL_ENV`) → `NODE_ENV` 순서다 | 위 `[개발]` 항목 |
 
-- 수집 경로: 서버·RSC·proxy 오류는 `instrumentation.ts` 의 `onRequestError`, 화면 오류는 `app/dashboard/error.tsx`·`app/global-error.tsx` 의 `captureException`.
+- 수집 경로: 서버·RSC·proxy 오류는 `instrumentation.ts` 의 `onRequestError`, 화면 오류는 `app/dashboard/error.tsx`·`app/global-error.tsx`, 대시보드 데이터 로드 실패는 `src/lib/report-data-load.ts`.
 - 성능 추적 표본은 로컬 `next dev`(`NODE_ENV=development`) 100%, 개발 서버를 포함한 그 밖 10%(`tracesSampleRate`).
-- `sendDefaultPii: false` 지만 로그인 사용자의 id·email 은 `src/lib/sentry-user.tsx` 가 `Sentry.setUser` 로 붙인다.
 
-## 결제·플랜
+### Sentry 로 보내는 것
 
-결제는 Toss 자동결제로 옮기는 중이고, 결제 페이지 문서는 그 브랜치와 함께 추가된다. 아래는 이 트리의 LemonSqueezy 체크아웃·webhook 과 Toss webhook stub 기준이다.
-
-### webhook 이 실패 응답을 낸다
-
-라우트: `app/api/webhooks/lemonsqueezy/route.ts`(헤더 `x-signature`), `app/api/webhooks/toss/route.ts`(헤더 `toss-signature`). 둘 다 `runtime = "nodejs"` 이고 `proxy.ts` 대상이 아니다.
-
-| 응답 | 원인 | 조치 |
-| --- | --- | --- |
-| 503 `webhook not configured` | `LEMONSQUEEZY_WEBHOOK_SECRET` / `TOSS_WEBHOOK_SECRET` 없음 | 그 Vercel 프로젝트에 넣고 재배포 |
-| 401 `invalid signature` | raw body 의 HMAC-SHA256(hex 64자)이 헤더와 다르다(`src/lib/webhooks/verify.ts`) | 결제사 대시보드의 signing secret 과 env 값이 같은지, 테스트·운영 상점을 섞지 않았는지 |
-| 400 `invalid json` / `invalid event` / `missing_mode` / `invalid_event_time` | 본문 형식, `test_mode` 누락, 시각이 오프셋 있는 ISO 8601 이 아님(`src/lib/webhooks/event-time.ts`) | 결제사가 보낸 payload |
-| 503 `not_configured` | 상점·variant ID 없음, `LEMONSQUEEZY_TEST_MODE` 가 `0`·`1`·빈 값이 아님, `SUPABASE_SERVICE_ROLE_KEY`·`NEXT_PUBLIC_SUPABASE_URL` 없음 | env |
-| 503 `dedup_unavailable` | `webhook_events` 에 쓰지 못했다. 테이블이 없으면 로그에 `migration 0012` 를 남긴다 | 0012 적용 여부, service role 키 |
-| 500 `db_error` | `profiles` 갱신 실패. 선점을 풀어 재전송을 받을 수 있게 한다 | 예외로 실패했으면 로그 `plan update failed` 가 남는다(PostgREST 오류 응답이면 로그 없이 500 만 돌려준다). 해제까지 실패하면 `dedup 선점 해제 실패` 로그가 남는다. 이때는 재전송이 계속 건너뛰어지므로 수동 개입이 필요할 수 있다 |
-
-### 결제했는데 Pro 로 안 바뀐다
+`src/lib/sentry-privacy.ts` 가 브라우저·서버·Edge 의 이벤트를 보내기 직전에 거른다.
 
 ```mermaid
 flowchart LR
-  A{{"결제사 화면에서<br/>webhook 응답은?"}}
-  A -- "기록 없음" --> A1["결제사의 webhook 주소 설정 확인"]
-  A -- "401" --> B1["서명 시크릿 불일치"]
-  A -- "400" --> B2["본문 형식·이벤트 시각 확인"]
-  A -- "503" --> B3["환경 변수 또는 0012 적용 확인"]
-  A -- "500" --> B4["profiles 갱신 실패: 서버 로그 확인"]
-  A -- "200" --> C{{"응답 본문은?"}}
-  C -- "duplicate" --> C1["이미 처리한 이벤트"]
-  C -- "ignored" --> C2["test_mode 설정 불일치"]
-  C -- "received 만" --> C3["정상 반영, 또는 로그에<br/>no_user · stale · 상품 불일치"]
+  A["오류 · 성능 기록"] --> B["sentry-privacy.ts"]
+  B --> C["보냄<br/>오류 내용과 스택 · 회원 번호<br/>화면 경로 · 브라우저 종류<br/>직전의 이동과 클릭"]
+  B -. "뺌" .-> D["이메일 · 요청 본문 · 쿠키<br/>주소의 쿼리 · 토스 키<br/>버튼에 적힌 이용자 글"]
 ```
 
-200 을 받았어도 플랜을 안 바꾸는 경우가 있다.
+보내는 항목을 바꾸면 `app/privacy/page.tsx` 의 오류 수집 항목과 `tests/sentry-privacy.test.ts` 도 고친다. 규칙이 이메일·주소 모양의 글자만 지우므로, 오류 메시지에 사용자가 적은 값을 넣지 않는다.
 
-| 경우 | 응답·로그 | 근거 |
+## 결제·플랜
+
+흐름과 용어는 [결제](billing.md)에 있다. 여기는 증상에서 원인을 찾는 표다.
+
+먼저 SQL Editor 에서 그 사용자의 상태를 본다. 빌링키는 조회하지 않는다.
+
+```sql
+select s.status, s.current_period_end, s.next_charge_at, s.failed_count,
+       s.pending_order_id, s.cancel_requested_at, s.plan_off_at, p.plan, p.plan_updated_at
+from public.billing_subscriptions s join public.profiles p on p.id = s.user_id
+where s.user_id = '<사용자 id>';
+
+select order_id, amount, status, failure_code, approved_at, refunded_amount, refund_applied_at
+from public.billing_payments where user_id = '<사용자 id>' order by created_at desc;
+```
+
+### 결제했는데 Pro 가 아니다
+
+```mermaid
+flowchart TD
+  A{{"구독 행이 있나?"}}
+  A -- "없음" --> A1["카드 등록을 시작하지 않음"]
+  A -- "있음" --> B{{"pending_order_id 가<br/>있나?"}}
+  B -- "있음" --> B1["결과 확인 중<br/>다음 청구 작업이 반영"]
+  B -- "없음" --> C{{"status 는?"}}
+  C -- "trialing · active<br/>past_due · canceled" --> C1["플랜 반영 누락<br/>설정의 계정·결제를 열면 채워짐"]
+  C -- "none · expired" --> C2["결제되지 않음<br/>failure_code 확인"]
+```
+
+- `GET /api/billing` 이 Pro 여야 할 계정을 찾으면 `profiles.plan` 을 `pro` 로 채운다. 실패하면 로그에 `플랜 반영 실패` 가 남는다.
+- 결제 뒤 `/dashboard?upgraded=1` 로 돌아오면 `UpgradeReturnWatcher` 가 0·2·5·10·20·30초에 플랜을 다시 읽는다(`src/lib/payments/checkout-return.ts`). 그 밖에는 5분 동안 캐시하므로 새로고침한다.
+- `pending_order_id` 가 하루 넘게 남아 있으면 청구 작업이 도는지 보고, 토스에서 그 주문번호를 직접 조회한다. **손으로 비우지 않는다.** 비우면 새 주문으로 두 번 청구될 수 있다.
+
+### 결제가 안 되는데 Pro 가 계속 켜져 있다
+
+| 확인 | 원인 | 조치 |
 | --- | --- | --- |
-| 상점·variant 가 env 와 다르거나 플랜과 무관한 이벤트 | `{"received":true}` | `planForEvent` (LemonSqueezy 라우트) |
-| 이벤트 `test_mode` 와 `LEMONSQUEEZY_TEST_MODE` 가 다름 | `{"received":true,"ignored":true}` | 같은 파일 |
-| `custom_data.user_id` 없음, 또는 그 id 의 `profiles` 행이 없음 | `skipped: no_user` | `src/lib/webhooks/apply-plan.ts`, `src/lib/payments/plan-sync.ts` |
-| 더 최근 이벤트가 이미 반영됨 | `skipped: stale` | `src/lib/payments/plan-sync.ts` 의 `plan_updated_at` 조건 |
-| 이미 처리한 이벤트 | `{"received":true,"duplicate":true}` | `src/lib/webhooks/dedup.ts` |
+| `plan_off_at` 에 값이 있다 | 구독은 끝났는데 플랜을 내리지 못했다 | 다음 청구 작업이 이어서 내린다. 로그 `Pro 종료 반영 실패` |
+| `next_charge_at` 이 이틀 넘게 지났다 | 청구 작업이 돌지 않는다. 로그 `이틀 넘게 밀린 청구` | 아래 청구 작업 표 |
+| `status` 가 `past_due` 다 | 재시도 중이라 Pro 를 유지한다 | 정상. 3번 연속 실패하면 끝난다 |
+| 구독 행이 없거나 `none`·`expired` 인데 `plan` 이 `pro` 다 | 운영자가 SQL 로 직접 줬을 수 있다 | 청구 작업은 이런 Pro 를 내리지 않는다 |
 
-- 클라이언트 쪽: 결제 후 `/dashboard?upgraded=1` 로 돌아오면 `UpgradeReturnWatcher` 가 0·2·5·10·20·30초에 플랜을 다시 읽는다(`src/lib/payments/checkout-return.ts`). 그 밖에는 플랜 조회를 5분 동안 캐시한다(`src/data/plan/useUserPlan.ts`). 새로고침하면 다시 읽는다.
-- `profiles.plan`·`plan_updated_at` 은 `supabase/migrations/0013_protect_profile_plan.sql` 트리거가 지킨다. `authenticated`·`anon` 요청이 바꾸면 오류 없이 이전 값으로 되돌린다. service_role(webhook)과 DB 소유자(대시보드 SQL Editor)만 바꿀 수 있다.
-- SQL Editor 로 직접 고칠 때 `plan_updated_at` 을 현재 시각 이후로 올리면 그보다 이른 시각의 webhook 은 `stale` 로 무시된다.
+- `profiles.plan`·`plan_updated_at` 은 `supabase/migrations/0013_protect_profile_plan.sql` 트리거가 지킨다. 일반 사용자 요청이 바꾸면 오류 없이 이전 값으로 되돌린다.
+- SQL Editor 로 플랜을 직접 고칠 때 `plan_updated_at` 을 미래로 적지 않는다. 그 시각보다 이른 결제 변경이 모두 무시된다.
 
-### 업그레이드 버튼이 실패한다 (`/api/checkout`)
+### 청구 작업이 실패한다 (`/api/cron/billing`)
 
-`app/api/checkout/route.ts`, `src/lib/payments/checkout-handler.ts`, `src/lib/payments/lemonsqueezy.ts`.
+| 응답·로그 | 원인 | 조치 |
+| --- | --- | --- |
+| 200 `{"skipped":"not_configured"}` | `TOSS_SECRET_KEY` 가 없다 | 결제를 열지 않은 환경이면 정상 |
+| 503 `cron_not_configured` | `CRON_SECRET` 이 없다 | 넣고 재배포 |
+| 401 `unauthorized` | `CRON_SECRET` 이 다르다 | Vercel 값 확인 |
+| 503 `not_configured` | `SUPABASE_SERVICE_ROLE_KEY` 나 `NEXT_PUBLIC_SUPABASE_URL` 이 없다 | 넣고 재배포 |
+| 500 `billing_failed` | 구독을 읽지 못했다. `0019`~`0023` 미적용일 수 있다 | 로그의 DB 오류 확인 |
+| 200, `halted: true` | 토스가 키·계약 문제로 거절했다. 로그 `토스 키·계약을 확인하세요` | 키와 계약을 고친 뒤 다시 실행. 구독 상태는 그대로다 |
+| 200, `skipped` 가 매일 0보다 크다 | 35초 안에 다 끝내지 못한다 | [청구 작업을 직접 실행](billing.md#청구-작업을-직접-실행)해 밀린 것을 처리 |
+
+### 웹훅이 실패한다 (`/api/webhooks/toss`)
+
+| 응답 | 원인 | 조치 |
+| --- | --- | --- |
+| 503 `not_configured` | `TOSS_WEBHOOK_SECRET` 이 없다 | 넣고 재배포 |
+| 401 `invalid_signature` | 보안 키가 다르다. `TOSS_SECRET_KEY` 를 넣었거나 테스트·라이브가 섞였다 | 토스 개발자센터의 웹훅 보안 키 확인 |
+| 401 `invalid_transmission_time` | 보낸 시각이 5분 넘게 차이 나거나 형식이 다르다. 로그 `발송 시각 거부` | 로그의 값 확인 |
+| 400 `invalid_json` · `invalid_event`, 413 | 본문 형식이 다르거나 256KB 를 넘는다 | 토스 전송 기록의 본문 확인 |
+| 503 `pending` | 그 결제의 청구 결과를 아직 반영하지 못했다 | 토스가 다시 보낸다. 다음 청구 작업 뒤 해결 |
+| 503 `unavailable` | 토스 조회나 DB 반영 실패, 8초 초과 | 다시 보낸다. 계속되면 로그 확인 |
+| 200 `mismatch` | 토스의 결제와 우리 기록이 다르다. 로그 `결제 불일치, 확인 필요` | 다시 보내도 같다. 사람이 확인한다 |
+| 200 `unknown_order` | 우리 DB 에 없는 주문 | 다른 환경의 웹훅이 온 것인지 확인 |
+
+토스는 200 이 아니면 최대 7번 다시 보낸다. 모두 실패했으면 `pnpm billing:refund <주문번호> --env <파일> --sync --execute` 로 직접 반영한다.
+
+### 환불했는데 반영되지 않았다
+
+| 상태 | 조치 |
+| --- | --- |
+| 토스 화면에서 취소했는데 `refunded_amount` 가 0 | 웹훅을 확인하고, 급하면 `--sync --execute` |
+| 전액 환불인데 `refund_applied_at` 이 비었다 | 구독·플랜 처리가 끊겼다. `--sync --execute` 가 나머지를 마저 한다 |
+| 일부 환불 뒤 Pro 가 그대로다 | 정상. 끝내려면 `--sync --end-pro --execute` |
+
+### 결제 화면이 "결제 준비 중"이거나 오류다 (`/api/billing/*`)
 
 | 응답 | 원인 |
 | --- | --- |
-| 501 `not_configured` | Supabase 값, `LEMONSQUEEZY_API_KEY`·`LEMONSQUEEZY_STORE_ID`·선택한 주기의 variant ID, `LEMONSQUEEZY_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` 중 하나가 없다. 월간·연간 variant ID 가 같거나 `LEMONSQUEEZY_TEST_MODE` 가 잘못돼도 같다 |
-| 502 `api_error` | LemonSqueezy API 호출 실패 |
-| 503 `plan_unavailable` | 현재 플랜 조회 실패 |
-| 401 / 409 | 비로그인 / 이미 Pro(`already_pro`)·진행 중인 다른 체크아웃(`checkout_in_progress`) |
-| 403 / 415 / 400 | 다른 origin / JSON 이 아님 / `billing` 이 `month`·`year` 가 아님 |
-
-결제 후 돌아오는 주소는 `getSiteUrl()`(`src/lib/site-url.ts`)이 정한다. 엉뚱한 도메인으로 돌아오면 그 프로젝트의 `NEXT_PUBLIC_SITE_URL` 을 본다. 가격 표시와 실제 청구 금액 대조는 `pnpm verify:pricing` 으로 한다.
+| 501 `not_configured` | Supabase 값, `TOSS_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY` 중 하나가 없다. 카드 등록·변경은 `NEXT_PUBLIC_TOSS_CLIENT_KEY` 도 필요하다 |
+| 503 `plan_unavailable` / `billing_unavailable` | 플랜 조회 실패 / 결제 테이블 읽기·쓰기 실패(마이그레이션 미적용 포함) |
+| 401 | 로그인하지 않음 |
+| 409 `already_pro` · `already_subscribed` | 이미 Pro 이거나 구독 중 |
+| 409 `not_subscribed` · `payment_in_progress` | 바꾸거나 해지할 구독이 없음 · 청구를 처리하는 중 |
+| 403 / 415 / 400 | 다른 사이트의 요청 / JSON 이 아님 / 주기나 커서가 잘못됨 |
 
 ## 계정 삭제가 실패한다
 
@@ -208,7 +250,7 @@ sequenceDiagram
   - 그 Supabase 프로젝트에 함수가 배포됐는지. 배포는 CLI 로 사람이 한다. 저장소에 배포 스크립트·CI 가 없다.
   - 함수 응답 코드: 401 `missing authorization`/`invalid token`, 500 `server not configured`(`SUPABASE_URL`·`SUPABASE_ANON_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 중 누락), 500 + Auth 오류 메시지(`deleteUser` 실패).
   - 함수는 로그를 남기지 않는다. 원인은 응답 본문에만 있다.
-- 탈퇴는 결제사 구독을 해지하지 않는다. 함수는 `auth.admin.deleteUser` 만 부른다.
+- 탈퇴하면 구독 행도 지워져 더 청구하지 않는다. 결제·환불 기록은 `user_id` 만 비우고 남긴다. 토스의 빌링키는 지우지 않는다(함수는 `auth.admin.deleteUser` 만 부른다).
 - 자세한 응답 표와 삭제 범위는 [supabase/functions/delete-account/README.md](../../supabase/functions/delete-account/README.md).
 
 ## Supabase health 워크플로가 실패한다
@@ -231,7 +273,7 @@ flowchart LR
   B -.-> X["DB 는 되돌아가지 않는다"]
 ```
 
-- `vercel.json` 은 `$schema` 를 빼면 `framework: nextjs`, `regions: ["icn1"]` 뿐이다. `crons` 는 없다. 브랜치별 배포 대상은 Vercel 프로젝트 설정에 있다([환경과 배포](environments.md)).
+- `vercel.json` 은 리전(`icn1`)과 매일 도는 [청구 작업](billing.md#청구-작업)을 정한다. 브랜치별 배포 대상은 Vercel 프로젝트 설정에 있다([환경과 배포](environments.md)).
 - **롤백**: Vercel 대시보드의 Deployments 에서 문제 이전의 Production 배포로 되돌린다. 그 뒤 `main` 에서 문제 커밋을 되돌려야 다음 푸시가 같은 코드를 다시 배포하지 않는다.
 - 이전 배포로 되돌리면 그 빌드에 고정된 `NEXT_PUBLIC_*` 값도 함께 돌아간다.
 - DB 는 되돌아가지 않는다. 마이그레이션에는 되돌리는 파일이 없다. 스키마를 되돌려야 하면 새 번호의 마이그레이션을 만든다.
@@ -240,10 +282,11 @@ flowchart LR
 ## 마이그레이션 적용
 
 - 원격 적용은 수동이다. 개발 프로젝트에 먼저, 운영은 `main` 병합 **전에** 적용하고 `supabase/checks/release.sql` 로 확인한다. 순서와 명령은 [DB](database.md), [환경과 배포](environments.md)에 있다.
-- 결제와 직결되는 것: `supabase/migrations/0012_webhook_events.sql` 이 없으면 webhook 이 503 `dedup_unavailable`, `0013_protect_profile_plan.sql` 이 없으면 사용자가 자기 플랜을 직접 바꿀 수 있다.
+- 결제와 직결되는 것: `0013_protect_profile_plan.sql` 이 없으면 사용자가 자기 플랜을 직접 바꿀 수 있다. `0019`~`0023` 이 없으면 결제가 동작하지 않는다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
 
 ## 관련 문서
 
+- [결제](billing.md) — 구독 상태, 청구, 환불, 웹훅, 운영자 명령
 - [환경과 배포](environments.md) — 환경 변수, 운영·개발 구분, 배포 흐름
 - [DB](database.md) — 마이그레이션·RLS·트리거
 - [시작하기](getting-started.md), [테스트](testing.md), [아키텍처](architecture.md), [기능별 가이드](features.md)

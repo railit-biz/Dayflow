@@ -2,7 +2,7 @@
 
 [← 위키 홈](README.md)
 
-Dayflow 의 테스트 네 묶음(단위·서버·브라우저 e2e·운영 빌드 스모크)이 어디 있고, 어떻게 돌리고, 새 테스트를 어떤 패턴으로 쓰는지 정리했다. 코드를 고친 뒤 무엇을 돌려야 할지 모를 때 읽는다.
+Dayflow 의 테스트 다섯 묶음(단위·서버·DB·브라우저 e2e·운영 빌드 스모크)이 어디 있고, 어떻게 돌리고, 새 테스트를 어떤 패턴으로 쓰는지 정리했다. 코드를 고친 뒤 무엇을 돌려야 할지 모를 때 읽는다.
 
 ## 한눈에
 
@@ -10,11 +10,12 @@ Dayflow 의 테스트 네 묶음(단위·서버·브라우저 e2e·운영 빌드
 | --- | --- | --- | --- | --- |
 | 단위 | `tests/*.test.ts` | `node:test` + `tsx` | `pnpm test` (앞 절반) | 없음 |
 | 서버 | `tests/server/*.test.ts` | `node:test` + `tsx`, `--conditions react-server` | `pnpm test` (뒤 절반) | 없음. 라우트 핸들러를 직접 부른다 |
+| DB | `tests/db/*.test.sql` | `psql`, 임시 Postgres | `pnpm test:db` | 임시 Postgres. 끝나면 지운다 |
 | 브라우저 e2e | `e2e/*.spec.ts` | Playwright (`playwright/test`), Chromium | `pnpm test:e2e` | `next dev`, `127.0.0.1:3210`, 데모 모드 |
 | 운영 빌드 스모크 | `tests/production/*.spec.ts` | Playwright, Chromium | `pnpm test:production` | `next start`, `localhost:3211`, 직전 빌드 |
 
 - 실제 Supabase 계정·결제로 하는 검증은 자동화돼 있지 않다. [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) 로 사람이 확인한다.
-- `pnpm verify` 에는 `pnpm test` 가 들어 있지만 Playwright 두 묶음은 없다. 둘은 CI 가 따로 돌린다(아래 [CI](#ci)).
+- `pnpm verify` 에는 `pnpm test` 가 들어 있지만 DB 테스트와 Playwright 두 묶음은 없다. Playwright 는 CI 가 따로 돌리고(아래 [CI](#ci)), **DB 테스트는 CI 에도 없어** 마이그레이션을 고치면 직접 돌린다.
 
 ## 1. 단위·서버 테스트: `pnpm test`
 
@@ -34,7 +35,7 @@ node --import tsx --test tests/*.test.ts \
 | 서버 | `import "server-only"` 가 있는 모듈은 기본 조건에서 `node_modules/server-only/index.js` 를 불러 바로 예외를 던진다("This module cannot be imported from a Client Component module…") | `node_modules/server-only/package.json` 의 `exports` 가 `react-server` 조건이면 빈 `empty.js` 를 준다. 그래서 `--conditions react-server` 로 돌린다 |
 | 단위 | `react-server` 조건에서는 `react`·`react-dom` 도 서버 컴포넌트용 빌드로 바뀐다. `tests/form-action.test.ts` 처럼 `react-dom/server` 로 훅을 렌더하는 테스트가 "react-dom/server is not supported in React Server Components." 로 실패한다 | 기본 조건으로 돌린다 |
 
-`server-only` 를 쓰는 모듈: `src/lib/supabase/admin.ts`, `src/lib/webhooks/apply-plan.ts`, `src/lib/webhooks/dedup.ts`, `src/lib/payments/lemonsqueezy.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/payments/checkout-handler.ts`, `src/lib/auth/recovery-session.ts`. (`src/lib/payments/types.ts` 는 클라와 같이 쓰는 타입이라 `server-only` 가 아니다.)
+`server-only` 를 쓰는 모듈: `src/lib/supabase/admin.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/auth/recovery-session.ts`, 그리고 `src/lib/billing/` 의 `service.ts`·`server.ts`·`store.ts`·`toss.ts`·`reconcile.ts`·`toss-webhook.ts`·`card-change.ts`·`history-store.ts`. (같은 폴더의 `cycle.ts`·`messages.ts`·`history.ts`·`refund.ts`·`client.ts` 는 아니다.)
 
 ```mermaid
 flowchart TD
@@ -55,7 +56,7 @@ flowchart TD
 node --import tsx --test tests/app-env.test.ts
 
 # 서버 테스트 파일 하나 (조건 플래그를 빼면 server-only 에서 실패한다)
-node --conditions react-server --import tsx --test tests/server/checkout.test.ts
+node --conditions react-server --import tsx --test tests/server/billing.test.ts
 
 # 테스트 이름으로 거르기
 node --import tsx --test --test-name-pattern="탭 제목" tests/app-env.test.ts
@@ -80,21 +81,10 @@ import test from "node:test";
 | 환경 변수에 따라 갈리는 코드 | `tests/app-env.test.ts` | 관련 키를 모두 지우고 필요한 값만 넣는 `setEnv()`, `test.afterEach` 에서 원래 값 복원 |
 | Supabase 를 거치는 저장소 | `tests/persistence.test.ts`, `tests/source.test.ts` | 실제 `createClient()` 에 `global.fetch` 를 넣어 `/rest/v1/<table>` 요청을 메모리 테이블로 처리한다. 주소는 `https://dayflow-test.invalid` |
 | 데이터 소스 초기화·전환 | `tests/source.test.ts`, `tests/account-switch.test.ts` | `createDataSourceController(factory, timeoutMs)` 에 가짜 live 팩토리를 넣고, `deferred()` 로 응답 순서를 조절한다 |
-| 결제 라우트·webhook | `tests/server/payment-flow.test.ts`, `tests/server/payments.test.ts` | `Object.assign(process.env, {...})` 로 가짜 키를 넣고, `t.mock.method(globalThis, "fetch", …)` 로 LemonSqueezy API 와 PostgREST 를 흉내 낸다. 서명은 `createHmac("sha256", secret)` 로 만들고 라우트의 `POST` 를 직접 부른다 |
-| 체크아웃 핸들러 | `tests/server/checkout.test.ts` | `createCheckoutHandler({ loadAccount, getRedirectUrl, createCheckout })` 에 가짜 함수를 넣는다 |
+| 결제 흐름 | `tests/server/billing-refund.test.ts`, `tests/server/billing-overlap.test.ts` | `tests/server/billing-fake.ts` 의 `setup()` 이 메모리 저장소와 가짜 토스로 `createBillingService()` 를 만든다. 시각도 주입해 며칠 뒤의 청구를 바로 확인한다 |
+| 토스 웹훅 | `tests/server/toss-webhook.test.ts` | `createTossWebhookHandler({ secret, reconcile, now })` 에 가짜 함수를 넣고, 직접 만든 서명으로 요청을 보낸다 |
+| Supabase 를 부르는 서버 함수 | `tests/server/plan-sync.test.ts` | `t.mock.method(globalThis, "fetch", …)` 로 PostgREST 응답을 흉내 낸다 |
 | CSS·디자인 토큰 | `tests/ui-styles.test.ts`, `tests/ui-contrast.test.ts` | 파일을 읽어 `postcss`·`typescript` 로 정적 검사한다 |
-
-예: 결제 흐름 테스트의 뼈대 (`tests/server/payment-flow.test.ts` 에서 줄임)
-
-```ts
-test("starts checkout, waits for the signed webhook after return, and updates the plan", async (t) => {
-  Object.assign(process.env, { NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid", LEMONSQUEEZY_TEST_MODE: "1" /* … */ });
-  t.mock.method(globalThis, "fetch", async (input, init) => {
-    // api.lemonsqueezy.com, /rest/v1/webhook_events, /rest/v1/profiles 요청을 메모리 상태로 응답
-  });
-  // checkout → webhook POST(서명 포함) → 플랜 재조회 순서로 단언
-});
-```
 
 지킬 것
 
@@ -110,9 +100,54 @@ test("starts checkout, waits for the signed webhook after return, and updates th
 | `createStore()` | `src/data/store.ts` | 불변 스냅샷 store. `tests/repository-store.test.ts` |
 | `createMockAuthSession(() => storage)` | `src/lib/auth/mock-session.ts` | localStorage 대신 저장소를 돌려주는 함수를 주입해 모의 로그인 |
 | `createDataSourceController(factory, startupTimeoutMs)` | `src/data/source/index.ts` | live 소스 팩토리와 초기화 제한 시간(기본 30초)을 주입 |
+| `tests/server/billing-fake.ts` | `tests/server/` | 결제 저장소·토스·시각을 흉내 낸다 |
 | `SEED_TODAY`, `seedDay()` | `src/data/seed-clock.ts` | 시드 날짜는 모듈을 불러온 날 기준이라 실행일마다 바뀐다. 단위 테스트는 기준일을 인자로 받는 함수로 단언한다(예: `getRelativeDateLabel(value, today)`) |
 
-## 2. 브라우저 e2e: `pnpm test:e2e`
+### 결제 테스트
+
+| 파일 | 확인하는 것 |
+| --- | --- |
+| `tests/billing-cycle.test.ts` | 상태 전이, 결제일(말일·윤년) 계산 |
+| `tests/billing-messages.test.ts`, `tests/billing-status.test.ts` | 화면 문구와 상태별 버튼 |
+| `tests/billing-refund-quote.test.ts` | 환불 금액 계산 |
+| `tests/server/billing.test.ts` | 가입·체험·청구·해지·재가입의 기본 흐름 |
+| `tests/server/billing-scenarios.test.ts` | 카드 거절, 시간 초과, 중복 청구, 만료, 청구 작업 인증 |
+| `tests/server/billing-overlap.test.ts` | 겹친 실행이 기록과 구독을 어긋나게 하지 않는지 |
+| `tests/server/billing-cancel-reserve.test.ts` | 결과를 모르는 동안의 해지 예약 |
+| `tests/server/billing-plan-off.test.ts` | 플랜을 내리다 끊긴 뒤 이어서 내리기 |
+| `tests/server/billing-card.test.ts` | 카드 변경 |
+| `tests/server/billing-refund.test.ts`, `tests/server/billing-refund-command.test.ts` | 취소 반영, 운영자 환불 명령 |
+| `tests/server/billing-history.test.ts`, `tests/server/billing-prepare.test.ts` | 결제 내역 API, 결제 준비 요청 검사 |
+| `tests/server/toss-webhook.test.ts`, `tests/webhook-event-time.test.ts` | 웹훅 서명·발송 시각·응답 |
+| `tests/server/plan-sync.test.ts`, `tests/checkout-return.test.ts` | 늦은 플랜 변경 무시, 결제 뒤 플랜 다시 읽기 |
+
+실제 토스와 Supabase 에는 붙지 않는다.
+
+## 2. DB 테스트: `pnpm test:db`
+
+```sh
+pnpm test:db            # 모두
+pnpm test:db ledger     # 이름에 ledger 가 들어간 것만
+```
+
+```mermaid
+flowchart LR
+  A["임시 Postgres 시작"] --> B["supabase-stub.sql<br/>역할·auth 흉내"] --> C["0000_base.sql"] --> D["마이그레이션 전부<br/>번호 순서대로"] --> E["테스트마다<br/>새 DB 로 복제해 실행"] --> F["모두 삭제"]
+```
+
+- 원격 DB 에 연결하지 않는다. Postgres 15 이상의 **서버**(`initdb`·`postgres`)와 `psql` 이 필요하다. macOS 의 `libpq` 만으로는 돌지 않는다.
+- 새 마이그레이션이 처음부터 순서대로 적용되는지도 여기서 확인된다.
+
+| 파일 | 확인하는 것 |
+| --- | --- |
+| `tests/db/ledger-rules.test.sql` | `0021`: 무료 한도를 넘은 반복 거래의 멈춤과 재개, 말일 보정, 중복 방지 |
+| `tests/db/billing-refunds.test.sql` | `0020`: 환불 기록의 권한·제약·중복 반영 |
+| `tests/db/billing-plan-off.test.sql` | `0022`: 더 늦은 플랜 변경을 덮지 않는지 |
+| `tests/db/billing-cancel-request.test.sql` | `0023`: 예약을 빠뜨린 결과 반영을 제약이 막는지 |
+
+새 파일은 `tests/db/<이름>.test.sql` 로 둔다. `do $$ … assert … $$` 로 단언하고, 실패하면 `psql` 이 멈춘다.
+
+## 3. 브라우저 e2e: `pnpm test:e2e`
 
 ```sh
 pnpm exec playwright install chromium   # 처음 한 번
@@ -150,7 +185,7 @@ pnpm exec playwright show-trace <trace.zip 경로>   # 실패 trace 보기
 - 요소는 `getByRole(…, { name })`, `getByLabel()` 처럼 접근 가능한 이름(한국어 UI 문구)으로 찾는다. 버튼 문구나 `aria-label` 을 바꾸면 해당 spec 도 고친다.
 - 다크 모드·여러 폭은 `e2e/responsive.spec.ts` 를 참고한다(`test.step` 으로 폭마다 단계 기록, `expect.soft` 로 넘침 검사).
 
-## 3. 운영 빌드 스모크: `pnpm test:production`
+## 4. 운영 빌드 스모크: `pnpm test:production`
 
 `playwright.production.config.ts` 는 `tests/production/` 만 돌린다. `next start --hostname localhost --port 3211` 로 **직전에 만든 빌드**를 띄우고 환경 변수를 따로 넣지 않는다.
 
@@ -198,8 +233,10 @@ flowchart LR
 | 고친 곳 | 돌릴 것 |
 | --- | --- |
 | `src/lib/*`, `src/data/*` 의 로직 | `pnpm test` |
-| `src/lib/payments/*`, `src/lib/webhooks/*`, `app/api/*` | 서버 테스트 (`tests/server/`) |
-| `proxy.ts`, `src/lib/auth/*`, `app/auth/callback/route.ts`, 랜딩 | `tests/auth-flow.test.ts`, `tests/recovery-sdk.test.ts` + `pnpm test:production` |
+| `src/lib/billing/*`, `src/lib/payments/*`, `src/lib/webhooks/*`, `app/api/*` | `pnpm test` ([결제 테스트](#결제-테스트)) |
+| `src/lib/sentry-privacy.ts`, `src/lib/report-data-load.ts` | `tests/sentry-privacy.test.ts`, `tests/data-load-report.test.ts` |
+| `supabase/migrations/*` | `pnpm test:db` |
+| `proxy.ts`, `src/lib/auth/*`, `app/auth/callback/route.ts`, 랜딩 | `tests/auth-flow.test.ts`, `tests/recovery-sdk.test.ts`, `tests/password-policy.test.ts` + `pnpm test:production` |
 | 화면·문구·`*.module.css` | `pnpm test` (`ui-styles`·`ui-contrast` 포함) + 관련 `e2e/*.spec.ts` |
 | 스키마·`src/data/source/db.types.ts`·`src/data/source/mappers/*` | `pnpm test` + [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) 해당 항목 |
 | 커밋 직전 | `pnpm verify` |
@@ -208,6 +245,7 @@ flowchart LR
 
 - [시작하기](getting-started.md) — 설치, 명령 모음, 커밋 전 게이트
 - [아키텍처](architecture.md) — 데이터 소스·저장소 구조
+- [결제](billing.md) — 테스트가 지키는 결제 규칙
 - [기능별 가이드](features.md), [프론트 규칙](frontend.md), [DB](database.md)
 - [운영 대응](runbook.md)
 - [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) — 실환경 수동 검증
