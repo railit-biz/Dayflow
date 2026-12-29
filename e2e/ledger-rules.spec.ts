@@ -8,13 +8,13 @@ for (const mobile of [false, true]) {
     const tools = page.getByRole("region", { name: "거래 관리" });
     await tools.getByRole("button", { name: "반복 거래" }).click();
     await tools.getByLabel("거래명").fill("반복테스트");
-    await tools.getByLabel("금액").fill("32000");
+    await tools.getByRole("textbox", { name: "금액" }).fill("32000");
     await tools.getByText("반복 등록", { exact: true }).click();
     await expect(tools.getByText(/다음 2027-01-21/)).toBeVisible();
     await tools.getByText("분류별 예산", { exact: true }).click();
     for (const category of ["식비", "쇼핑", "주거"]) {
       await tools.getByLabel("거래 분류").selectOption(category);
-      await tools.getByLabel("금액").fill("100");
+      await tools.getByRole("textbox", { name: "금액" }).fill("100");
       await tools.getByText("예산 추가", { exact: true }).click();
     }
     await expect(tools.getByText(/무료 한도/)).toBeVisible();
