@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { dashboardTitle, documentTitle } from "@/lib/page-title";
 
@@ -11,7 +11,9 @@ import { dashboardTitle, documentTitle } from "@/lib/page-title";
 export function DashboardTitle({ mobile }: { mobile: boolean }) {
   const label = dashboardTitle(usePathname(), useSearchParams(), mobile);
 
-  useEffect(() => {
+  // 화면을 떠날 때 커밋 안에서 관찰을 끊어야 새 화면의 제목을 덮어쓰지 않는다.
+  // useEffect 의 정리는 head 변경 알림보다 늦다.
+  useLayoutEffect(() => {
     if (!label) return;
     const title = documentTitle(label);
     const apply = () => {
