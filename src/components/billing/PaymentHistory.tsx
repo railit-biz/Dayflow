@@ -60,7 +60,7 @@ export function PaymentHistory({ access, summary, closed, billingError, heading:
   if (!known) return null;
   if (!query.data && query.fetchStatus === "idle" && !query.isError) return null;
   if (query.error instanceof HistoryError && query.error.reason === "not_configured") return null;
-  // 자동결제 구독이 없는 Pro 는 다른 결제사로 결제한 사람이다. "결제 내역이 없어요"는 사실과 달라 보이지 않게 한다.
+  // 자동결제 구독이 없는 Pro 는 예전 결제사로 결제했거나 운영자가 직접 준 사람이다. "결제 내역이 없어요"는 사실과 달라 보이지 않게 한다.
   const paidElsewhere = access === "pro" && (!summary || summary.status === "none" || summary.status === "expired");
   if (query.data && !count && paidElsewhere) return null;
 
