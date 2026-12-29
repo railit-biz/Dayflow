@@ -43,6 +43,7 @@ test("warns that canceling an unpaid subscription ends Pro immediately", () => {
 test("maps return codes to our own text", () => {
   assert.match(failureMessage("PAY_PROCESS_CANCELED"), /취소/);
   assert.match(failureMessage("REJECT_CARD_PAYMENT"), /한도/);
+  assert.match(failureMessage("REGISTRATION_CLOSED"), /구독은 그대로예요/);
   assert.match(failureMessage("<b>anything</b>"), /등록하지 못했어요/);
 });
 

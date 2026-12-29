@@ -14,6 +14,7 @@ function memoryStore(now: () => Date) {
   const rows = new Map<string, BillingSubscription>();
   const payments = new Map<string, StoredPayment>();
   const refunds = new Map<string, { orderId: string; amount: number; canceledAt: string }>();
+  let version = 0;
   /** 여기 적은 메서드는 한 번 실패한다. */
   const failOnce = new Set<StoreMethod>();
   const hit = (method: StoreMethod) => {
@@ -29,7 +30,7 @@ function memoryStore(now: () => Date) {
       if (!rows.has(userId)) {
         rows.set(userId, {
           userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null,
+          currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null, updatedAt: "v0",
         });
       }
       return { ...rows.get(userId)! };
@@ -41,7 +42,8 @@ function memoryStore(now: () => Date) {
       for (const [field, value] of Object.entries(guard) as Array<[keyof UpdateGuard, unknown]>) {
         if (value !== undefined && row[field] !== value) return false;
       }
-      const next = { ...row, ...patch };
+      // updated_at 트리거처럼 갱신할 때마다 달라진다.
+      const next = { ...row, ...patch, updatedAt: `v${++version}` };
       if (isRenewing(next.status) && !next.billingKey) throw new Error("billing_subscriptions_key_when_renewing");
       // 0023 의 CHECK 제약과 같다.
       if (next.cancelRequestedAt && !next.pendingOrderId) throw new Error("billing_subscriptions_cancel_request_when_pending");
@@ -81,6 +83,22 @@ function memoryStore(now: () => Date) {
       hit("payment");
       const row = payments.get(orderId);
       return row ? { ...row } : null;
+    },
+    async firstAttemptAt(userId, since) {
+      hit("firstAttemptAt");
+      return [...payments.values()]
+        .filter((row) => row.userId === userId && Date.parse(row.createdAt) >= since.getTime())
+        .map((row) => row.createdAt).sort()[0] ?? null;
+    },
+    async lastPaid(userId) {
+      const paid = [...payments.values()].filter((row) => row.userId === userId && row.status === "done");
+      const last = paid.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).at(-1);
+      return last ? { ...last } : null;
+    },
+    async unappliedRefunds(limit) {
+      return [...payments.values()]
+        .filter((row) => row.refundedAmount === row.amount && !row.refundAppliedAt)
+        .slice(0, limit).map((row) => row.orderId);
     },
     async recordRefunds(orderId, entries) {
       hit("recordRefunds");
@@ -242,7 +260,7 @@ export const newAuthKey = () => `auth-key-${++authKeys}`;
 export async function subscribe(env: Env, billing: "month" | "year" = "month") {
   const prepared = await env.service.prepare({ ...account, tier: env.profile.tier }, billing);
   if (!prepared.ok) throw new Error(prepared.reason);
-  return env.service.confirm({ ...account, tier: env.profile.tier }, { authKey: newAuthKey(), customerKey: prepared.customerKey, billing });
+  return env.service.confirm({ ...account, tier: env.profile.tier }, { authKey: newAuthKey(), customerKey: prepared.customerKey, billing, ticket: prepared.ticket });
 }
 
 /** 체험이 끝나고 첫 결제(pro_order_0001)까지 마친 상태. */

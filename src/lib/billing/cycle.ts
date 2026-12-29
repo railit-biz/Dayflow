@@ -38,6 +38,8 @@ export interface BillingSubscription {
    * 결과를 반영하는 같은 갱신에서 해지까지 하고 비운다.
    */
   cancelRequestedAt: string | null;
+  /** 행이 마지막으로 바뀐 시각. DB 트리거가 갱신할 때마다 새로 적으므로 그사이 달라졌는지 알아보는 값으로만 쓴다. */
+  updatedAt: string;
 }
 
 /** 화면에 보내는 구독 상태. 빌링키와 고객 키는 빼고 보낸다. */
@@ -56,7 +58,7 @@ export interface BillingSummary {
   trialAvailable: boolean;
 }
 
-export type SubscriptionPatch = Partial<Omit<BillingSubscription, "userId" | "customerKey">>;
+export type SubscriptionPatch = Partial<Omit<BillingSubscription, "userId" | "customerKey" | "updatedAt">>;
 
 /** 이 횟수만큼 연달아 청구에 실패하면 만료한다. */
 export const MAX_CHARGE_FAILURES = 3;
@@ -70,9 +72,15 @@ const KST = 9 * HOUR;
 export const RETRY_DELAY_MS = 20 * HOUR;
 /**
  * 기간이 끝난 뒤에도 Pro 를 인정하는 여유. 재시도가 모두 끝나는 시간보다 넉넉하게 둔다.
- * 청구 작업이 멈춰도 이 이상 결제 없이 Pro 가 이어지지 않게 하는 상한이기도 하다.
+ * 결제가 계속 미뤄져도(일시 거절, 결과를 모름) 이 이상 결제 없이 Pro 가 이어지지 않게 하는 상한이기도 하다.
+ * 청구 작업이 그 청구를 해 본 뒤에 끝낸다(service.ts 의 endGrace).
  */
 export const GRACE_MS = (MAX_CHARGE_FAILURES + 1) * DAY;
+
+/** 유예까지 끝나는 시각(ISO). 이때부터는 결제 없이 Pro 를 주지 않는다. */
+export function graceEnd(currentPeriodEnd: string): string {
+  return new Date(Date.parse(currentPeriodEnd) + GRACE_MS).toISOString();
+}
 
 /** 청구를 이어 가는 상태. 이 상태에서는 새로 카드를 등록할 수 없다. */
 export function isRenewing(status: BillingStatus): boolean {
@@ -195,6 +203,11 @@ export function afterRefund(now: Date): SubscriptionPatch {
 /** 해지한 구독의 기간이 끝난 뒤. 청구 작업이 늦게 돌아도 Pro 는 기간이 끝난 때 끝난 것으로 본다. */
 export function afterPeriodEnd(sub: BillingSubscription, now: Date): SubscriptionPatch {
   return { status: "expired", planOffAt: sub.currentPeriodEnd ?? now.toISOString() };
+}
+
+/** 유예가 끝날 때까지 결제하지 못한 구독. 청구 작업이 늦게 돌아도 Pro 는 유예가 끝난 때 끝난 것으로 본다. */
+export function afterGrace(currentPeriodEnd: string): SubscriptionPatch {
+  return { status: "expired", nextChargeAt: null, billingKey: null, cardLabel: null, planOffAt: graceEnd(currentPeriodEnd) };
 }
 
 /** 해지. 기간이 남았으면 끝까지 Pro, 결제가 밀린 상태면 바로 끝낸다. */

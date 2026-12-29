@@ -20,6 +20,7 @@ type Payment = { status: string; code?: string };
 
 function memoryStore() {
   const rows = new Map<string, BillingSubscription>();
+  let version = 0;
   const payments = new Map<string, Payment>();
   const store: BillingStore = {
     async get(userId) {
@@ -29,7 +30,7 @@ function memoryStore() {
     async create(userId, customerKey) {
       const row = rows.get(userId) ?? {
         userId, customerKey, billing: null, status: "none", billingKey: null, cardLabel: null, trialUsed: false,
-        currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null,
+        currentPeriodEnd: null, nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null, updatedAt: "v0",
       };
       rows.set(userId, row);
       return { ...row };
@@ -39,7 +40,7 @@ function memoryStore() {
       if (!row) return false;
       const same = Object.entries(guard).every(([field, value]) =>
         value === undefined || row[field as keyof BillingSubscription] === value);
-      if (same) rows.set(userId, { ...row, ...patch });
+      if (same) rows.set(userId, { ...row, ...patch, updatedAt: `v${++version}` });
       return same;
     },
     async due(now) {
@@ -62,8 +63,18 @@ function memoryStore() {
     async email() {
       return undefined;
     },
-    // 환불은 billing-refund.test.ts 에서 따로 확인한다.
+    // 환불은 billing-refund.test.ts 와 billing-refund-sweep.test.ts 에서 따로 확인한다.
+    async lastPaid() {
+      return null;
+    },
+    async unappliedRefunds() {
+      return [];
+    },
     async payment() {
+      return null;
+    },
+    // 유예가 지난 구독은 billing-grace.test.ts 에서 따로 확인한다.
+    async firstAttemptAt() {
       return null;
     },
     async recordRefunds() {
@@ -177,8 +188,8 @@ function setup(options: { wrap?: (toss: ReturnType<typeof fakeToss>) => typeof g
     row: () => memory.rows.get(USER)!,
     advance: (days: number) => { clock = new Date(clock.getTime() + days * DAY); },
     register: async (authKey = "auth-key") => {
-      await service.prepare(account, "month");
-      return service.confirm(account, { authKey, customerKey: CUSTOMER, billing: "month" });
+      const prepared = await service.prepare(account, "month");
+      return service.confirm(account, { authKey, customerKey: CUSTOMER, billing: "month", ticket: prepared.ok ? prepared.ticket : null });
     },
   };
 }
@@ -196,7 +207,7 @@ function trialUsed(options?: Parameters<typeof setup>[0]) {
   const env = setup(options);
   env.rows.set(USER, {
     userId: USER, customerKey: CUSTOMER, billing: "month", status: "expired", billingKey: null, cardLabel: null, trialUsed: true,
-    currentPeriodEnd: "2026-11-20T03:00:00.000Z", nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null,
+    currentPeriodEnd: "2026-11-20T03:00:00.000Z", nextChargeAt: null, failedCount: 0, pendingOrderId: null, planOffAt: null, cancelRequestedAt: null, updatedAt: "v0",
   });
   return env;
 }
@@ -651,7 +662,7 @@ test("같은 주문이 처리 중이라는 응답(ALREADY_PROCESSING_REQUEST)이
 test("등록 완료 주소가 겹쳐 열려도 방금 등록한 카드를 지우지 않는다", async () => {
   const env = setup();
   await env.service.prepare(account, "month");
-  const input = { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" as const };
+  const input = { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" as const, ticket: null };
   const results = await Promise.all([env.service.confirm(account, input), env.service.confirm(account, input)]);
   assert.equal(results.filter((result) => result.ok).length, 1);
   assert.deepEqual(results.find((result) => !result.ok), { ok: false, reason: "already_subscribed" });
@@ -661,7 +672,9 @@ test("등록 완료 주소가 겹쳐 열려도 방금 등록한 카드를 지우
 
 test("재가입 등록 주소가 겹쳐 열려도 카드를 지우지 않고 한 번만 청구한다", async () => {
   const env = trialUsed();
-  const input = { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" as const };
+  const prepared = await env.service.prepare(account, "month");
+  assert.ok(prepared.ok);
+  const input = { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" as const, ticket: prepared.ticket };
   const results = await Promise.all([env.service.confirm(account, input), env.service.confirm(account, input)]);
   assert.deepEqual(results.filter((result) => result.ok), [{ ok: true, status: "active" }]);
   assert.deepEqual(results.find((result) => !result.ok), { ok: false, reason: "pending" });
@@ -680,7 +693,7 @@ test("카드를 저장하지 못하면 새 카드를 지우고, 저장은 됐는
       if (committed) await update(...args);
       throw new Error("db down");
     };
-    const result = await env.service.confirm(account, { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" });
+    const result = await env.service.confirm(account, { authKey: "auth-key", customerKey: CUSTOMER, billing: "month", ticket: null });
     assert.deepEqual(result, committed ? { ok: true, status: "trialing" } : { ok: false, reason: "store_error" });
     assert.deepEqual(env.toss.deleted, committed ? [] : ["billing-key-1"]);
     assert.equal(env.plan.tier, committed ? "pro" : "free");

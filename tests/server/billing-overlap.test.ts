@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { reconcileOrder } from "@/lib/billing/reconcile";
 import { createBillingService } from "@/lib/billing/service";
-import { account, setup } from "./billing-fake";
+import { account, setup, subscribe } from "./billing-fake";
 
 const ORDER = "pro_order_0001";
 
@@ -13,8 +13,7 @@ async function lostRejoin() {
   await env.service.prepare(account, "month");
   env.rows.set("user-1", { ...env.row(), status: "expired", trialUsed: true });
   env.next.charge = "lost";
-  const { customerKey } = env.row();
-  assert.deepEqual(await env.service.confirm(account, { authKey: "auth", customerKey, billing: "month" }), { ok: false, reason: "pending" });
+  assert.deepEqual(await subscribe(env), { ok: false, reason: "pending" });
   return env;
 }
 
@@ -73,7 +72,7 @@ test("결과를 확인하는 사이 가격이 바뀌어도 처음 기록한 금�
   await env.service.prepare(account, "month");
   env.rows.set("user-1", { ...env.row(), status: "expired", trialUsed: true });
   env.next.charge = "down";
-  await env.service.confirm(account, { authKey: "auth", customerKey: env.row().customerKey, billing: "month" });
+  await subscribe(env);
   env.payments.set(ORDER, { ...env.payment(ORDER), amount: 2900 });
   await env.service.runDue();
   assert.equal(env.remote.get(ORDER)?.totalAmount, 2900);

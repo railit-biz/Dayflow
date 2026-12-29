@@ -327,10 +327,12 @@ test("다음 기간의 청구가 진행 중이면 그 주문을 잃지 않게 �
   for (const outcome of ["paid", "declined"] as const) {
     const env = await paidEnv();
     env.advance(30);
-    env.cancelRemote(ORDER); // 기간 안에 환불했지만 우리에게 늦게 알려졌다.
+    const inPeriod = env.now().toISOString();
     env.advance(1);
     env.next.charge = outcome === "paid" ? "lost" : "down";
     await env.service.runDue();
+    // 기간 안에 환불했지만 청구 전 조회에는 아직 보이지 않았다.
+    env.cancelRemote(ORDER).cancels![0].canceledAt = inPeriod;
     const waiting = await reconcile(env);
     assert.deepEqual(waiting, { kind: "charge_in_progress" });
     assert.equal(shouldRetry(waiting), true);

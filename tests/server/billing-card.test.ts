@@ -21,7 +21,7 @@ async function change(env: Env) {
 }
 
 /** 카드가 아닌 값. */
-const rest = ({ billingKey: _key, cardLabel: _label, ...others }: BillingSubscription) => others;
+const rest = ({ billingKey: _key, cardLabel: _label, updatedAt: _at, ...others }: BillingSubscription) => others;
 
 /** 체험이 끝난 날 결제가 한 번 거절된 상태. */
 async function pastDueEnv() {
@@ -408,7 +408,7 @@ test("라우트: 카드 변경 주소로 가입하거나, 가입 확인으로 �
   await subscribe(env);
   const before = env.row();
   assert.deepEqual(
-    await env.service.confirm({ userId: USER, tier: "pro" }, { authKey: newAuthKey(), customerKey, billing: "year" }),
+    await env.service.confirm({ userId: USER, tier: "pro" }, { authKey: newAuthKey(), customerKey, billing: "year", ticket: null }),
     { ok: false, reason: "already_subscribed" },
   );
   assert.deepEqual(env.row(), before);

@@ -452,7 +452,7 @@ test("확인이 끝나기 전에는 다시 가입할 수 없고 예약도 그대
   const env = await rejoinEnv("down");
   await reserve(env);
   const { customerKey } = env.row();
-  assert.deepEqual(await env.service.confirm(account, { authKey: newAuthKey(), customerKey, billing: "month" }), { ok: false, reason: "pending" });
+  assert.deepEqual(await env.service.confirm(account, { authKey: newAuthKey(), customerKey, billing: "month", ticket: null }), { ok: false, reason: "pending" });
   assert.notEqual(env.row().cancelRequestedAt, null);
 });
 
