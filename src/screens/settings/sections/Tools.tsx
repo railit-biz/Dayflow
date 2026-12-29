@@ -1,36 +1,19 @@
-import styles from "@/screens/settings/SettingsPage.module.css";
-import { SettingRow } from "@/screens/settings/SettingRow";
-import { ToggleSwitch } from "@/screens/settings/ToggleSwitch";
+import { Icon } from "@/components/Icon";
+import { Notice } from "@/components/ui";
+import { POMODORO_MINUTES } from "@/screens/home/timers/usePomodoro";
+import { ComingSoonCard } from "../ComingSoonCard";
+import { toolsSoon } from "../comingSoonItems";
+import styles from "./sections.module.css";
 
-// 타이머·스티커 기본값은 아직 저장하는 곳이 없어 "준비중" 이다.
-export const ToolsSection = () => {
-  return (
-    <>
-      <div className={styles.group}>
-        <h3>포모도로 기본값</h3>
-        <SettingRow label="집중 시간 (분)" comingSoon>
-          <input className={styles.setInput} type="number" defaultValue="25" aria-label="집중 시간 (분)" />
-        </SettingRow>
-        <SettingRow label="짧은 휴식 (분)" comingSoon>
-          <input className={styles.setInput} type="number" defaultValue="5" aria-label="짧은 휴식 (분)" />
-        </SettingRow>
-        <SettingRow label="긴 휴식 (분)" comingSoon>
-          <input className={styles.setInput} type="number" defaultValue="15" aria-label="긴 휴식 (분)" />
-        </SettingRow>
-        <SettingRow label="자동으로 다음 세션 시작" comingSoon>
-          <ToggleSwitch label="자동으로 다음 세션 시작" on={false} />
-        </SettingRow>
-      </div>
-      <div className={styles.group}>
-        <h3>스티커 메모</h3>
-        <SettingRow label="새 메모 기본 색상" comingSoon>
-          <select className={styles.setInput} defaultValue="yellow" aria-label="새 메모 기본 색상">
-            <option value="yellow">노랑</option>
-            <option value="pink">분홍</option>
-            <option value="blue">파랑</option>
-          </select>
-        </SettingRow>
-      </div>
-    </>
-  );
-};
+// 타이머·스티커 기본값은 아직 저장하는 곳이 없어 모두 준비중이다.
+export const ToolsSection = () => (
+  <>
+    <Notice role="note" icon={<Icon name="timer" size={18} />}>
+      도구 설정은 아직 모두 준비중이에요.{" "}
+      <span className={styles.muted}>
+        지금 타이머는 집중 {POMODORO_MINUTES.focus}분, 휴식 {POMODORO_MINUTES.break}분으로 돌아가요.
+      </span>
+    </Notice>
+    <ComingSoonCard groups={toolsSoon(POMODORO_MINUTES)} />
+  </>
+);

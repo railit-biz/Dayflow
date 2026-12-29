@@ -1,23 +1,45 @@
-/* 준비 중(미구현) 설정 행 — "준비중" 배지 + 컨트롤 비활성 */
-
-.labelRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.card.card {
+  padding-bottom: var(--space-3);
+}
+.card.card > :first-child {
+  margin-bottom: var(--space-1);
 }
 
-/* 컨트롤 묶음 — fieldset reset 후 비활성 시 흐리게 (내부 input/select/button 자동 disabled) */
-.control {
-  border: 0;
-  margin: 0;
-  padding: 0;
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  padding: 14px 0;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  color: var(--ink);
+}
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+.label {
+  flex: 1 1 260px;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-
-.control:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.label b {
+  font-weight: var(--weight-semibold);
+}
+.label p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.control {
+  min-width: 0;
+  max-width: 100%;
+}
+.w240 {
+  flex: 0 1 240px;
+}
+.w312 {
+  flex: 0 1 312px;
 }

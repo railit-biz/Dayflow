@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
 import type { PlanCheckout } from "@/data/plan/useUserPlan";
 import { cancelNotice, describeBilling } from "@/lib/billing/messages";
 import styles from "./BillingStatus.module.css";
@@ -8,10 +9,14 @@ import styles from "./BillingStatus.module.css";
 type BillingStatusProps = Pick<
   PlanCheckout,
   "summary" | "billingError" | "retryBilling" | "busy" | "notice" | "resume" | "changeCard" | "cancel"
->;
+> & {
+  /** box: 테두리 상자(기본, 모바일 프로필) · plain: 카드 안에서 위 구분선만(PC 설정) */
+  layout?: "box" | "plain";
+};
 
 /** 결제 예정일·카드 변경·해지. 무료 상태에서 재가입 결제를 확인하는 중에도 쓴다. 설정(PC)과 프로필(모바일)이 함께 쓴다. */
-export function BillingStatus({ summary, billingError, retryBilling, busy, notice, resume, changeCard, cancel }: BillingStatusProps) {
+export function BillingStatus({ summary, billingError, retryBilling, busy, notice, resume, changeCard, cancel, layout = "box" }: BillingStatusProps) {
+  const box = cx(styles.box, layout === "plain" && styles.plain);
   const [confirming, setConfirming] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +24,7 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
   if (!summary) {
     if (!billingError) return null;
     return (
-      <div className={styles.box}>
+      <div className={box}>
         <p className={styles.line} role="alert">구독 정보를 불러오지 못했어요.</p>
         <div className={styles.actions}><Button size="sm" onClick={retryBilling}>다시 확인</Button></div>
       </div>
@@ -41,7 +46,7 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
   const reserving = view.action === "reserve";
 
   return (
-    <div className={styles.box}>
+    <div className={box}>
       <p className={view.tone === "alert" ? `${styles.title} ${styles.alert}` : styles.title}>{view.title}</p>
       {view.lines.map((line) => <p key={line} className={styles.line}>{line}</p>)}
 

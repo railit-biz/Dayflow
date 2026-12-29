@@ -1,0 +1,64 @@
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  position: sticky;
+  top: var(--space-4);
+}
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.item {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+  text-align: left;
+  cursor: pointer;
+}
+.item:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.item[aria-current] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+.item:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.empty {
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+/* 두 칸이 들어가지 않으면 목록을 본문 위에 가로로 놓는다 (SettingsPage 의 .page 폭 기준) */
+@container (max-width: 711px) {
+  .side {
+    position: static;
+  }
+  .nav {
+    flex-flow: row wrap;
+  }
+  .item {
+    width: auto;
+  }
+}
