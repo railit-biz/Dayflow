@@ -8,11 +8,11 @@
 
 | 항목 | 내용 | 근거 |
 |---|---|---|
-| 하는 일 | 호출자 access token 으로 본인을 확인한 뒤, service role 로 그 사용자의 `auth.users` 행을 삭제한다 | `index.ts:48-61` |
-| 런타임 | Deno `Deno.serve`. `https://esm.sh/@supabase/supabase-js@2` 를 import (메이저 버전만 고정) | `index.ts:14,30` |
+| 하는 일 | 호출자 access token 으로 본인을 확인한 뒤, service role 로 그 사용자의 `auth.users` 행을 삭제한다 | `index.ts` |
+| 런타임 | Deno `Deno.serve`. `https://esm.sh/@supabase/supabase-js@2.110.0` 을 import (정확한 버전으로 고정. 웹 앱의 잠금 파일과 같은 버전) | `index.ts` |
 | 호출 주체 | 웹 앱 설정 › 데이터 › 위험 구역 › 계정 삭제 모달 | `src/screens/settings/sections/Data.tsx`, `src/screens/settings/DeleteAccountModal.tsx` |
-| 요청 | `POST` + `Authorization: Bearer <사용자 access token>`. 본문은 읽지 않는다 | `index.ts:32-39` |
-| 응답 | 성공 `200 {"ok":true}`. 실패는 401·405·500 + `{"error": ...}` | `index.ts:23-66` |
+| 요청 | `POST` + `Authorization: Bearer <사용자 access token>`. 본문은 읽지 않는다 | `index.ts` |
+| 응답 | 성공 `200 {"ok":true}`. 실패는 401·405·500 + `{"error": <고정 문구>}` | `index.ts` |
 | 데이터 정리 | 도메인 테이블 10개는 FK `on delete cascade` 로 함께 지워진다. `profiles` 는 저장소에서 확인 불가 | `supabase/migrations/0003_records.sql`, `0004_finance_calendar.sql` |
 | 정적 검사 | `supabase/functions` 는 `tsconfig.json` exclude, `.eslintrc.cjs` ignorePatterns 에 있다. `pnpm verify` 가 이 함수를 검사하지 않는다 | `tsconfig.json`, `.eslintrc.cjs` |
 
@@ -44,29 +44,32 @@
 | identities 조회 실패 | `fetchAuthMethods` 가 `hasPassword: true` 를 돌려준다 | 비밀번호를 요구한다 (보수적) |
 | 조회 중 | `loading` | 입력·제출 잠금, 버튼 문구 "확인 중…" |
 
-- 이 확인 단계는 **클라이언트에만** 있다. 함수는 토큰 유효성만 검사하고 비밀번호나 재인증 시점은 보지 않는다(`index.ts:9-10` 주석, 본문에도 해당 검사 없음). 유효한 access token 이 있으면 모달을 거치지 않고 함수를 직접 불러도 계정이 지워진다.
+- 비밀번호가 있는 사용자는 **서버에서도** 확인한다. 화면의 재인증(`signInWithPassword`)이 만든 새 토큰의 `amr` 에 5분 안의 `password` 시각이 있어야 삭제한다(`recent-auth.ts`). 오래된 토큰으로 함수를 바로 부르면 401 이다.
+- OAuth 전용 사용자는 유효한 토큰만 확인한다. 화면에 Google 로 다시 로그인하는 단계가 없어 최근 인증을 요구하면 오래 로그인해 둔 사용자가 탈퇴할 수 없다. 요구하려면 모달에 재로그인 단계를 먼저 넣어야 한다.
+- 비밀번호 확인 대상은 화면(`toAuthMethods`·`fetchAuthMethods`)과 같은 기준으로 정한다. `tests/delete-account-auth.test.ts` 가 두 기준을 맞춰 본다.
 - 삭제 대상은 토큰에서 얻은 `user.id` 하나다. 요청으로 다른 사용자를 지정할 수 없다.
 - 제출 중(`busy`)에는 모달을 닫을 수 없고 버튼이 잠긴다(`DeleteAccountModal.tsx`).
 
 ## 2. 함수 응답
 
-검사 순서대로 적었다. 모든 응답에 CORS 헤더가 붙는다: `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Headers: authorization, x-client-info, apikey, content-type`, `Access-Control-Allow-Methods: POST, OPTIONS` (`index.ts:16-21`).
+검사 순서대로 적었다. 모든 응답에 CORS 헤더가 붙는다: `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Headers: authorization, x-client-info, apikey, content-type`, `Access-Control-Allow-Methods: POST, OPTIONS` (`index.ts`).
 
 | 조건 | 상태 | 본문 | 위치 |
 |---|---|---|---|
-| `OPTIONS` | 200 | `ok` (텍스트) | `index.ts:31` |
-| `POST` 가 아님 | 405 | `{"error":"method not allowed"}` | `index.ts:32` |
-| `Authorization` 이 없거나 `Bearer ` 로 시작하지 않음 | 401 | `{"error":"missing authorization"}` | `index.ts:35-38` |
-| env 3개 중 하나라도 없음 | 500 | `{"error":"server not configured"}` | `index.ts:41-46` |
-| `auth.getUser()` 오류 또는 user 없음 | 401 | `{"error":"invalid token"}` | `index.ts:49-56` |
-| `auth.admin.deleteUser()` 오류 | 500 | `{"error": <Auth 오류 메시지>}` | `index.ts:59-61` |
-| 그 밖의 예외 | 500 | `{"error": String(e)}` | `index.ts:64-66` |
-| 성공 | 200 | `{"ok":true}` | `index.ts:63` |
+| `OPTIONS` | 200 | `ok` (텍스트) | `index.ts` |
+| `POST` 가 아님 | 405 | `{"error":"method not allowed"}` | `index.ts` |
+| `Authorization` 이 없거나 `Bearer ` 로 시작하지 않음 | 401 | `{"error":"missing authorization"}` | `index.ts` |
+| env 3개 중 하나라도 없음 | 500 | `{"error":"server not configured"}` | `index.ts` |
+| `auth.getUser()` 오류 또는 user 없음 | 401 | `{"error":"invalid token"}` | `index.ts` |
+| 비밀번호가 있는 사용자인데 5분 안의 비밀번호 로그인이 토큰에 없음 | 401 | `{"error":"reauthentication required"}` | `index.ts` 2) |
+| `auth.admin.deleteUser()` 오류 | 500 | `{"error":"delete failed"}` | `index.ts` 3) |
+| 그 밖의 예외 | 500 | `{"error":"delete failed"}` | `index.ts` catch |
+| 성공 | 200 | `{"ok":true}` | `index.ts` |
 
 - 헤더 검사가 env 검사보다 먼저다. env 가 빠진 배포에서도 토큰 없는 요청은 401 을 받는다.
 - 토큰 검증: anon key 로 만든 클라이언트의 `global.headers.Authorization` 에 호출자 토큰을 싣고 `auth.getUser()` 를 부른다.
 - 삭제: service role key 로 만든 클라이언트에서 `auth.admin.deleteUser(user.id)` 를 인자 하나로 부른다. soft delete 인자는 넘기지 않는다.
-- 함수에 로그 출력(`console.*`)이 없다. 실패 원인은 응답 본문에만 남는다.
+- 삭제 실패의 원인은 함수 로그(`console.error`)에만 남기고 응답에는 싣지 않는다.
 
 ## 3. 삭제 범위
 
@@ -74,7 +77,7 @@
 
 | 대상 | 방식 | 근거 |
 |---|---|---|
-| `auth.users` 의 호출자 행 | `deleteUser(user.id)` | `index.ts:60` |
+| `auth.users` 의 호출자 행 | `deleteUser(user.id)` | `index.ts` |
 | `sticky_notes`, `notes`, `checklist_items`, `daily_logs`, `pinned_info` | `user_id uuid not null references auth.users(id) on delete cascade` | `supabase/migrations/0003_records.sql` |
 | `accounts`, `categories`, `transactions`, `subscriptions`, `calendar_events` | 같은 FK. `handle_new_user` 가 시드하는 기본 카테고리 21개도 `categories` 행이라 함께 지워진다 | `supabase/migrations/0004_finance_calendar.sql` |
 
@@ -128,7 +131,7 @@ supabase functions serve delete-account            # 로컬 실행
 - `supabase/.temp/` 는 CLI 로컬 캐시라 `.gitignore` 에 들어 있다.
 - 게이트웨이 JWT 검증(`verify_jwt`) 설정은 저장소에 없다. 함수가 직접 `getUser` 로 토큰을 검증하므로, 게이트웨이 설정과 관계없이 무효 토큰으로는 삭제까지 가지 못한다.
 - 직접 호출할 때: `POST`, `Authorization: Bearer <access token>`, 본문 없음. 성공하면 그 토큰의 계정이 실제로 지워지므로 테스트 계정으로만 호출한다.
-- 수정 후 `pnpm verify` 가 통과해도 이 함수는 타입·린트 검사를 받지 않은 상태다(한눈에 표 참고).
+- `pnpm verify` 는 `recent-auth.ts` 의 판정만 테스트한다. `index.ts` 는 타입·린트 검사를 받지 않는다. 배포한 뒤 테스트 계정 두 개(비밀번호, Google 전용)로 탈퇴가 되는지 확인한다.
 
 ## 6. 실패 시 동작
 
@@ -170,7 +173,6 @@ supabase functions serve delete-account            # 로컬 실행
 | `verify_jwt` 등 함수별 설정 | `supabase/config.toml` 이 없다 |
 | `profiles.id` 의 FK·cascade | 3절 |
 | `0003`·`0004` 가 운영 DB 에 적용됐는지 | 마이그레이션 파일만 있다 |
-| 배포 시점에 `esm.sh/@supabase/supabase-js@2` 가 어느 2.x 로 풀리는지 | 메이저만 고정. 웹 앱은 `package.json` 에서 `^2.110.0` |
 
 ## 9. 이전 기록
 

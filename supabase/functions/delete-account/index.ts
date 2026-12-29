@@ -6,12 +6,14 @@
 // 본인 계정을 삭제한다. profiles 및 도메인 테이블(transactions/notes/...)은
 // 모두 `... references auth.users(id) on delete cascade` 라 함께 정리된다.
 //
-// 클라이언트는 호출 전에 비밀번호 재인증(reauthenticate)을 마쳐야 한다.
-// 이 함수는 토큰 유효성만 검증하며, 추가 비밀번호 확인은 하지 않는다.
+// 비밀번호가 있는 사용자는 호출 직전에 비밀번호 재인증(reauthenticate)을 마쳐야 한다.
+// 함수는 토큰의 최근 비밀번호 로그인 시각으로 이를 확인한다(recent-auth.ts).
+// Google 전용 사용자는 비밀번호가 없고 화면에 다시 로그인하는 단계도 없어, 유효한 토큰만 확인한다.
 //
 // 배포: supabase/functions/delete-account/README.md 참고 (수동 deploy).
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.0";
+import { hasRecentPasswordLogin, needsPasswordCheck } from "./recent-auth.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -55,13 +57,23 @@ Deno.serve(async (req: Request) => {
     } = await userClient.auth.getUser();
     if (userErr || !user) return json({ error: "invalid token" }, 401);
 
-    // 2) service_role 로 계정 삭제 → FK cascade 로 전체 데이터 정리
+    // 2) 비밀번호가 있는 사용자는 방금 다시 확인했는지 본다
+    if (needsPasswordCheck(user.identities) && !hasRecentPasswordLogin(token)) {
+      return json({ error: "reauthentication required" }, 401);
+    }
+
+    // 3) service_role 로 계정 삭제 → FK cascade 로 전체 데이터 정리
     const admin = createClient(url, serviceKey);
     const { error: delErr } = await admin.auth.admin.deleteUser(user.id);
-    if (delErr) return json({ error: delErr.message }, 500);
+    if (delErr) {
+      // 원인은 함수 로그에만 남기고 응답에는 고정 문구를 쓴다.
+      console.error("deleteUser failed", delErr.status, delErr.code, delErr.message);
+      return json({ error: "delete failed" }, 500);
+    }
 
     return json({ ok: true }, 200);
   } catch (e) {
-    return json({ error: String(e) }, 500);
+    console.error("delete-account failed", e);
+    return json({ error: "delete failed" }, 500);
   }
 });
