@@ -1,37 +1,17 @@
 "use client";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { searchGroup } from "@/data/recordSearch";
 import { Amount, Button, EmptyState, Field } from "@/components/ui";
 import { useRecordSearch } from "@/hooks/useRecordSearch";
-import { memoPlainText } from "@/data/memos";
-import { formatBillingRule } from "@/data/subscriptions";
-import { inferIcon } from "@/data/transactions";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
-import type {
-  CalendarEvent,
-  ChecklistTask,
-  MemoDoc,
-  StickyNote,
-  Subscription,
-  Txn,
-} from "@/types";
+import { PER_GROUP, searchGroups, type SearchPick, type SearchRoute } from "./search/searchGroups";
 import f from "./forms.module.css";
 import styles from "./SearchSheet.module.css";
 
 // 통합 검색 — 내 거래·일정·구독·메모·스티커·할 일을 실제 데이터에서 찾는다.
 // 결과를 누르면 그 항목의 편집 시트/화면으로 바로 간다(MobileApp 의 onPick).
 
-export type SearchRoute = "ledger" | "calendar" | "memo" | "subs";
-
-export type SearchPick =
-  | { kind: "txn"; txn: Txn }
-  | { kind: "event"; event: CalendarEvent }
-  | { kind: "sub"; sub: Subscription }
-  | { kind: "memo"; memo: MemoDoc }
-  | { kind: "sticky"; note: StickyNote }
-  | { kind: "todo"; task: ChecklistTask }
-  | { kind: "route"; route: SearchRoute };
+export type { SearchPick, SearchRoute };
 
 export interface SearchSheetProps {
   open: boolean;
@@ -39,7 +19,6 @@ export interface SearchSheetProps {
   onPick: (pick: SearchPick) => void;
 }
 
-const PER_GROUP = 5;
 const FOCUS_DELAY_MS = 280;
 
 const SHORTCUTS: ReadonlyArray<{ route: SearchRoute; icon: string; label: string }> = [
@@ -48,23 +27,6 @@ const SHORTCUTS: ReadonlyArray<{ route: SearchRoute; icon: string; label: string
   { route: "memo", icon: "note", label: "메모" },
   { route: "subs", icon: "repeat", label: "구독 관리" },
 ];
-
-interface Hit {
-  key: string;
-  icon: string;
-  title: string;
-  sub: string;
-  amount?: ReactNode;
-  pick: SearchPick;
-}
-
-interface Group {
-  label: string;
-  total: number;
-  hits: Hit[];
-}
-
-const md = (ymd: string) => `${Number(ymd.slice(5, 7))}.${Number(ymd.slice(8, 10))}`;
 
 export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
   const [q, setQ] = useState("");
@@ -82,60 +44,10 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
   }, [open]);
 
   const { txnHits, eventHits, memoHits, subHits, stickyHits, todoHits } = useRecordSearch(query, "newest");
-  const groups = useMemo<Group[]>(() => {
-    if (!query) return [];
-    const group = <T,>(label: string, items: T[], toHit: (it: T) => Hit): Group => ({
-      label,
-      ...searchGroup(items, limits[label] ?? PER_GROUP, toHit),
-    });
-
-    return [
-      group("거래", txnHits, (t) => ({
-        key: `t-${t.id}`,
-        icon: inferIcon(t),
-        title: t.label || t.cat || "거래",
-        sub: [md(t.date), t.cat, t.counterparty].filter(Boolean).join(" · "),
-        amount: <Amount value={t.amount} type={t.type === "in" ? "in" : "out"} />,
-        pick: { kind: "txn", txn: t },
-      })),
-      group("일정", eventHits, (e) => ({
-        key: `e-${e.id}`,
-        icon: "cal",
-        title: e.title,
-        sub: [md(e.date), e.allDay ? "종일" : e.startTime, e.place].filter(Boolean).join(" · "),
-        pick: { kind: "event", event: e },
-      })),
-      group("구독", subHits, (s) => ({
-        key: `s-${s.id}`,
-        icon: "repeat",
-        title: s.name,
-        sub: [formatBillingRule(s), s.status === "paused" ? "일시정지" : s.cat].join(" · "),
-        amount: <Amount value={s.price} />,
-        pick: { kind: "sub", sub: s },
-      })),
-      group("메모", memoHits, (m) => ({
-        key: `m-${m.id}`,
-        icon: "note",
-        title: m.title || "제목 없음",
-        sub: memoPlainText(m.body).slice(0, 60),
-        pick: { kind: "memo", memo: m },
-      })),
-      group("스티커", stickyHits, (n) => ({
-        key: `n-${n.id}`,
-        icon: "pin",
-        title: n.title || n.text.split("\n")[0] || "스티커",
-        sub: n.title ? n.text.split("\n")[0] : "",
-        pick: { kind: "sticky", note: n },
-      })),
-      group("할 일", todoHits, (t) => ({
-        key: `c-${t.id}`,
-        icon: "check",
-        title: t.text,
-        sub: t.done ? "끝냄" : "오늘 할 일",
-        pick: { kind: "todo", task: t },
-      })),
-    ].filter((g) => g.total > 0);
-  }, [query, txnHits, eventHits, subHits, memoHits, stickyHits, todoHits, limits]);
+  const groups = useMemo(
+    () => query ? searchGroups(query, { txnHits, eventHits, memoHits, subHits, stickyHits, todoHits }, limits) : [],
+    [query, txnHits, eventHits, subHits, memoHits, stickyHits, todoHits, limits],
+  );
 
   const total = groups.reduce((a, g) => a + g.total, 0);
 
@@ -225,7 +137,7 @@ export function SearchSheet({ open, onClose, onPick }: SearchSheetProps) {
                           </span>
                         )}
                       </span>
-                      {h.amount && <span className={styles.hitAmount}>{h.amount}</span>}
+                      {h.amount && <span className={styles.hitAmount}><Amount value={h.amount.value} type={h.amount.type} /></span>}
                     </button>
                   </li>
                 ))}

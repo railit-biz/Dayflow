@@ -512,8 +512,9 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 화면: `src/components/SearchOverlay/SearchOverlay.tsx`. 단축키와 결과 이동은 `app/dashboard/layout.tsx` 의 `navigateFromSearch` 에 있다. 모바일은 `src/screens/mobile/sheets/SearchSheet.tsx`.
-- 로직: `src/hooks/useRecordSearch.ts` (목록별 필터, PC·모바일 공용), `src/data/recordSearch.ts` (`matchesTransaction`, `matchesEvent`, `matchesMemo`, `searchGroup`).
-- 규칙: 검색어는 호출부에서 trim·소문자로 바꿔 넘긴다. 거래는 금액 숫자와 표시 금액 기호(`₩`, `,`, `+`, `−`)로도 찾고, 일정은 "날짜 시간" 조합으로도 찾는다. 결과를 고르면 거래·일정은 모달, 메모는 `?id=`, 구독·스티커·할 일은 `#sub-…`·`#sticky-…`·`#todo-…` 앵커로 이동한다.
+- 로직: `src/hooks/useRecordSearch.ts` (목록별 필터, PC·모바일 공용), `src/data/recordSearch.ts` (`matchesTransaction`, `matchesEvent`, `matchesMemo`, `searchGroup`). 모바일 묶음은 `src/screens/mobile/sheets/search/searchGroups.ts`.
+- 순서: 이름이 같은 것 → 이름에 든 것 → 다른 곳에서 찾은 것(`byName`, 묶음끼리는 `byRank`). PC 는 페이지 바로가기가 늘 먼저다. 줄에 보이지 않는 곳에서 찾았으면 "메모: …"처럼 까닭을 적는다.
+- 규칙: 검색어는 호출부에서 trim·소문자로 바꿔 넘긴다. 거래는 금액 숫자와 표시 금액 기호(`₩`, `,`, `+`, `−`)로도 찾고, 일정은 "날짜 시간" 조합으로도 찾는다. 결과를 고르면 거래·일정은 모달, 메모는 `?id=`, 구독·스티커·할 일은 `#sub-…`·`#sticky-…`·`#todo-…` 앵커로 이동한다. 모바일에서 할 일을 고르면 홈의 그 줄까지 스크롤하고 잠깐 표시한다(`src/screens/mobile/tabs/home/useTaskTarget.ts`).
 
 </details>
 

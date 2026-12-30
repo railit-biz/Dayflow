@@ -9,7 +9,10 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Icon } from "@/components/Icon";
-import { eventSummary, matches, searchGroup, transactionSummary } from "@/data/recordSearch";
+import {
+  byRank, eventReason, eventSummary, matches, memoLine, nameRank, searchGroup, snippet, stickyName,
+  transactionReason, transactionSummary, txnTitle, withStart,
+} from "@/data/recordSearch";
 import { Button, EmptyState } from "@/components/ui";
 import { useRecordSearch } from "@/hooks/useRecordSearch";
 import { memoExcerpt } from "@/data/memos";
@@ -69,7 +72,6 @@ const PAGE_INDEX: SearchEntry[] = [
   { type: "page", id: "settings", label: "환경설정", sub: "테마 · 계정", icon: "settings" },
 ];
 
-const GROUP_ORDER: SearchEntryType[] = ["page", "txn", "event", "memo", "sub", "sticky", "todo"];
 const GROUP_LABELS: Record<SearchEntryType, string> = {
   page: "페이지",
   txn: "거래",
@@ -79,6 +81,8 @@ const GROUP_LABELS: Record<SearchEntryType, string> = {
   sticky: "스티커",
   todo: "할 일",
 };
+
+const joined = (...parts: string[]) => parts.filter(Boolean).join(" · ");
 
 export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps) {
   const [q, setQ] = useState("");
@@ -91,49 +95,62 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
   const { txnHits, eventHits, memoHits, subHits, stickyHits, todoHits } = useRecordSearch(ql);
 
   const { groups, flatResults, total } = useMemo(() => {
-    const groups = new Map<SearchEntryType, { hits: SearchEntry[]; total: number; start: number }>();
-    const flatResults: SearchEntry[] = [];
-    let total = 0;
-    function add<T>(type: SearchEntryType, rows: readonly T[], format: (row: T) => SearchEntry) {
+    const found: { type: SearchEntryType; rank: number; hits: SearchEntry[]; total: number }[] = [];
+    // rows 는 이름이 맞는 것부터라 첫 결과가 그 분류의 순위다. 페이지는 순위와 상관없이 맨 앞이다.
+    function add<T>(type: SearchEntryType, rows: readonly T[], nameOf: ((row: T) => string) | null, format: (row: T) => SearchEntry) {
       if (!rows.length) return;
-      const group = searchGroup(rows, limits[type] ?? 20, format);
-      groups.set(type, { ...group, start: flatResults.length });
-      flatResults.push(...group.hits);
-      total += group.total;
+      found.push({ type, rank: nameOf ? nameRank(ql, nameOf(rows[0])) : -1, ...searchGroup(rows, limits[type] ?? 20, format) });
     }
     const pages = ql
       ? PAGE_INDEX.filter((p) => matches(ql, p.label, p.sub, p.label + " " + p.sub))
       : PAGE_INDEX.slice(0, 6);
-    add("page", pages, (page) => page);
+    add("page", pages, null, (page) => page);
     if (ql) {
-      add("txn", txnHits, (txn) => ({
+      add("txn", txnHits, txnTitle, (txn) => ({
         type: "txn", id: "txns", txn, icon: txn.icon || "cash",
         label: txn.label || txn.note || txn.cat || "(이름 없음)",
-        sub: transactionSummary(txn),
+        // 이름 자리에 메모가 보이는 거래는 까닭을 또 적지 않는다.
+        sub: joined(transactionSummary(txn), !txn.label && matches(ql, txn.note) ? "" : transactionReason(ql, txn)),
       }));
-      add("event", eventHits, (event) => ({
+      add("event", eventHits, (event) => event.title, (event) => ({
         type: "event", id: "calendar", event, icon: "cal",
         label: event.title || "(제목 없음)",
-        sub: eventSummary(event),
+        // 이 줄에는 장소가 보이지 않는다.
+        sub: joined(eventSummary(event), !matches(ql, event.title) && matches(ql, event.place)
+          ? `장소: ${event.place}` : eventReason(ql, event)),
       }));
-      add("sub", subHits, (sub) => ({
+      add("memo", memoHits, (memo) => memo.title, (memo) => {
+        const excerpt = memoExcerpt(memo, 60);
+        return {
+          type: "memo", id: "memo", memoId: String(memo.id), icon: "note",
+          label: memo.title || "(제목 없음)",
+          sub: matches(ql, memo.title, excerpt.slice(0, 60)) ? excerpt : memoLine(ql, memo),
+        };
+      });
+      add("sub", subHits, (sub) => sub.name, (sub) => ({
         type: "sub", id: "subs", anchor: "sub-" + sub.id, icon: "repeat",
         label: sub.name, sub: sub.cat + " · " + sub.price.toLocaleString("ko-KR") + "원",
       }));
-      add("sticky", stickyHits, (note) => ({
-        type: "sticky", id: "home", anchor: "sticky-" + note.id, icon: "pin",
-        label: note.title || note.text.slice(0, 60), sub: note.title ? note.text.slice(0, 60) : "내 보드",
-      }));
-      add("todo", todoHits, (task) => ({
+      add("sticky", stickyHits, stickyName, (note) => {
+        const label = note.title || note.text.slice(0, 60);
+        const line = note.title ? note.text.slice(0, 60) : "내 보드";
+        return {
+          type: "sticky", id: "home", anchor: "sticky-" + note.id, icon: "pin",
+          label, sub: matches(ql, label, line) ? line : snippet(note.text, ql),
+        };
+      });
+      add("todo", todoHits, (task) => task.text, (task) => ({
         type: "todo", id: "home", anchor: "todo-" + task.id, icon: "check",
         label: task.text, sub: task.done ? "완료" : "오늘 할 일",
       }));
-      add("memo", memoHits, (memo) => ({
-        type: "memo", id: "memo", memoId: String(memo.id), icon: "note",
-        label: memo.title || "(제목 없음)", sub: memoExcerpt(memo, 60),
-      }));
     }
-    return { groups, flatResults, total };
+    // 화살표로 고르는 순서는 화면에 그리는 이 묶음 순서에서 그대로 만든다.
+    const groups = withStart(byRank(found));
+    return {
+      groups,
+      flatResults: groups.flatMap((group) => group.hits),
+      total: groups.reduce((sum, group) => sum + group.total, 0),
+    };
   }, [limits, ql, txnHits, eventHits, memoHits, subHits, stickyHits, todoHits]);
 
   // cursor 가 결과 범위 밖이면 클램프.
@@ -208,9 +225,8 @@ export function SearchOverlay({ open, onClose, onNavigate }: SearchOverlayProps)
             />
           )}
 
-          {GROUP_ORDER.map((g) => {
-            const items = groups.get(g);
-            if (!items) return null;
+          {groups.map((items) => {
+            const g = items.type;
             return (
               <div key={g} className={styles.searchGroup}>
                 <div className={styles.searchGroupLabel}>
