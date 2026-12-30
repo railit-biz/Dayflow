@@ -187,6 +187,7 @@ body {
   font-family: var(--sans);
   color: var(--ink);
   background: var(--paper);
+  line-height: var(--leading-normal);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
