@@ -55,13 +55,16 @@ export function byRank<T extends { rank: number }>(groups: readonly T[]): T[] {
   return [...groups].sort((a, b) => a.rank - b.rank);
 }
 
+/** 이모지 가운데를 가리키면 그 앞으로 옮긴다. */
+const wholeChar = (text: string, at: number) => (/[\uDC00-\uDFFF]/.test(text.charAt(at)) ? at - 1 : at);
+
 /** 긴 글에서 검색어가 든 곳만 잘라 낸다. */
 function snippet(text: string, query: string): string {
   const line = text.replace(/\s+/g, " ").trim();
   const at = line.toLowerCase().indexOf(query);
-  if (at < 0) return line.slice(0, 40);
-  const start = Math.max(0, at - 10);
-  const end = at + query.length + 20;
+  if (at < 0) return line.slice(0, wholeChar(line, 40));
+  const start = wholeChar(line, Math.max(0, at - 10));
+  const end = wholeChar(line, at + query.length + 20);
   return `${start > 0 ? "…" : ""}${line.slice(start, end)}${end < line.length ? "…" : ""}`;
 }
 

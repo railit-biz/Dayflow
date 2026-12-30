@@ -64,6 +64,8 @@ test("보이지 않는 곳에서 찾았을 때만 어디서 찾았는지 적는�
   assert.equal(transactionReason("이마트", txn), "");
   assert.equal(transactionReason("3200", txn), "");
   const long = `${"가".repeat(30)} 장보기 ${"나".repeat(30)}`;
+  const emoji = `오늘은🍎가나다라마바사아 장보기 ${"나".repeat(18)}🍎다`;
+  assert.equal(transactionReason("장보기", { ...txn, memo: emoji }), `메모: …🍎가나다라마바사아 장보기 ${"나".repeat(18)}…`);
   assert.match(transactionReason("장보기", { ...txn, memo: long }), /^메모: …가+ 장보기 나+…$/);
 
   const event = { id: "1", title: "회의", date: txn.date, cat: "업무", memo: "자료 준비" };

@@ -91,6 +91,8 @@ export interface QuickParse {
   /** YYYY-MM-DD */
   date: string;
   dateError?: string;
+  /** 날짜로 읽지 못한 표기. dateError 가 있을 때만 있다 */
+  dateText?: string;
   dayLabel: string;
 }
 
@@ -163,6 +165,9 @@ export interface QuickFix {
   date?: { from: string; value: string };
 }
 
+/** 고친 날짜를 어느 해석에 얹을지 가리는 값. 읽지 못한 날짜는 적은 표기로 가린다. */
+export const quickDateKey = (parsed: QuickParse) => parsed.date || parsed.dateText || "";
+
 /** 고친 값을 해석 결과에 얹는다. 글을 더 적어 해석이 달라지면 고친 값 대신 새 해석을 따른다. */
 export function applyQuickFix(parsed: QuickParse, type: TxnType, fix: QuickFix, now: Date): QuickParse {
   const next = { ...parsed };
@@ -170,7 +175,7 @@ export function applyQuickFix(parsed: QuickParse, type: TxnType, fix: QuickFix, 
     next.cat = fix.cat.value;
     if (parsed.fallbackLabel) next.label = fix.cat.value;
   }
-  if (fix.date?.from === parsed.date) {
+  if (fix.date?.from === quickDateKey(parsed)) {
     const { value } = fix.date;
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     next.date = value;

@@ -152,6 +152,12 @@ test("빠른 기록에서 고친 분류와 날짜는 해석이 그대로일 때�
   assert.equal(applyQuickFix(read("500"), "out", { cat: { type: "out", from: "기타", value: "카페" } }, now).label, "카페");
   const error = read("2/30 커피 500");
   assert.ok(error.dateError);
-  const solved = applyQuickFix(error, "out", { date: { from: "", value: "2026-02-28" } }, now);
+  const dateFix = { date: { from: "2/30", value: "2026-02-28" } };
+  const solved = applyQuickFix(error, "out", dateFix, now);
   assert.deepEqual([solved.dateError, solved.dayLabel], [undefined, "2026-02-28"]);
+  // 다른 날짜를 또 잘못 적으면 앞에서 고친 날짜를 쓰지 않는다.
+  for (const text of ["4/31 커피 500", "어제 4/30 커피 500"]) {
+    assert.ok(applyQuickFix(read(text), "out", dateFix, now).dateError);
+  }
+  assert.equal(applyQuickFix(read("2/30 커피 5000"), "out", dateFix, now).date, "2026-02-28");
 });

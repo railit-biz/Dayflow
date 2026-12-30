@@ -2,7 +2,7 @@ import { categoryHistory } from "@/lib/category-history";
 import { useMemo, useState } from "react";
 import { useToday } from "@/hooks/useToday";
 import { quickTxnDate } from "@/lib/quick-txn-date";
-import { applyQuickFix, frequentRecords, parseQuickTxn, type FrequentRecord, type QuickFix, type QuickParse } from "@/lib/txn-parse";
+import { applyQuickFix, frequentRecords, parseQuickTxn, quickDateKey, type FrequentRecord, type QuickFix, type QuickParse } from "@/lib/txn-parse";
 import type { Txn, TxnType } from "@/types";
 
 export function useQuickTxn(all: readonly Txn[], type: TxnType, initialText = "") {
@@ -44,7 +44,7 @@ export function useQuickTxn(all: readonly Txn[], type: TxnType, initialText = ""
   }
 
   function fixDate(value: string) {
-    if (read && value) setFix((current) => ({ ...current, date: { from: read.date, value } }));
+    if (read && value) setFix((current) => ({ ...current, date: { from: quickDateKey(read), value } }));
   }
 
   return { text, parsed, frequent, edit, pick, fixCat, fixDate, readCat: read?.cat };

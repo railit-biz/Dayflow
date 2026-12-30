@@ -42,19 +42,37 @@ function usePinDraft() {
 
 /** 마지막으로 지운 정보. 되돌리거나 다른 것을 지우거나 새로 추가할 때까지 되돌릴 수 있다. */
 function usePinUndo(restore: (pin: Omit<Pin, "id">) => Promise<unknown>) {
-  const [removed, setRemoved] = useState<Pin | null>(null);
+  // 맨 뒤가 보이는 것. 되돌리는 중인 정보는 그 사이 다른 것을 지우거나 추가해도 남겨 둔다.
+  const [removed, setRemoved] = useState<readonly Pin[]>([]);
+  const restoring = useRef<Pin | null>(null);
   const { saving, error, cancel, run } = usePinDraft();
   return {
     removed, saving, error,
-    remember: (pin: Pin | null) => {
-      setRemoved(pin);
+    remember: (pin: Pin) => {
+      const kept = restoring.current;
+      setRemoved((current) => [...current.filter((item) => item === kept), pin]);
       cancel();
     },
-    undo: async (pin: Pin) => {
+    /** 추가를 시작할 때 보이던 것만 비운다. 저장하는 사이 지운 것은 남긴다. */
+    forget: (pins: readonly Pin[]) => {
+      const kept = restoring.current;
+      setRemoved((current) => current.filter((item) => item === kept || !pins.includes(item)));
+    },
+    /** 지운 id 는 다시 쓰지 않는다. 새 id 는 저장소가 정한다. */
+    undo: (pin: Pin) => {
       const { id: _id, ...content } = pin;
-      await run(async () => {
-        await restore(content);
-        setRemoved((current) => (current === pin ? null : current));
+      return run(async () => {
+        restoring.current = pin;
+        try {
+          await restore(content);
+          setRemoved((current) => current.filter((item) => item !== pin));
+        } catch (reason) {
+          // 까닭과 되돌리기 버튼이 같은 정보를 가리키게 맨 뒤로 옮긴다.
+          setRemoved((current) => [...current.filter((item) => item !== pin), pin]);
+          throw reason;
+        } finally {
+          restoring.current = null;
+        }
       }, "되돌리지 못했어요. 잠시 후 다시 시도해 주세요.");
     },
   };
@@ -86,6 +104,7 @@ export interface PinnedInfoViewProps extends PaperProps {
 export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: PinnedInfoViewProps) {
   const { draft, setDraft, saving, error, cancel, run } = usePinDraft();
   const addButton = useRef<HTMLButtonElement>(null);
+  const addInput = useRef<HTMLInputElement>(null);
   const undo = usePinUndo(upsert);
   const size = onBoard ? "sm" : "md";
   const addPin = (event: React.FormEvent<HTMLFormElement>) => {
@@ -93,7 +112,7 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
     const value = draft?.trim();
     if (value) void run(async () => {
       await upsert({ label: "", value });
-      undo.remember(null);
+      undo.forget(undo.removed);
     }, SAVE_FAILED);
   };
 
@@ -112,7 +131,7 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
       {draft !== null && (
         <form className={styles.pinForm} onSubmit={addPin}>
           <Field label="자주 쓰는 정보">
-            <input autoFocus readOnly={saving} value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <input ref={addInput} autoFocus readOnly={saving} value={draft} onChange={(event) => setDraft(event.target.value)} />
           </Field>
           <Button type="submit" size={size} disabled={saving || !draft.trim()}>
             저장
@@ -147,10 +166,11 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
           ))}
         </ul>
       )}
-      <UndoLine pin={undo.removed} size={size} saving={undo.saving} error={undo.error}
+      <UndoLine pin={undo.removed[undo.removed.length - 1] ?? null} size={size} saving={undo.saving} error={undo.error}
         onUndo={(pin) => {
           void undo.undo(pin);
-          addButton.current?.focus({ preventScroll: true });
+          // 추가 칸이 열려 있으면 추가 버튼은 꺼져 있다.
+          (addInput.current ?? addButton.current)?.focus({ preventScroll: true });
         }} />
     </Panel>
   );

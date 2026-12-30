@@ -137,3 +137,46 @@ test("모바일에서 정기구독을 추가하고 고친 금액과 삭제가 �
   await page.reload();
   await expect(page.getByText("아직 구독이 없어요", { exact: true })).toBeVisible();
 });
+
+test("되돌리는 중에 다른 정보를 지우고 되돌리기가 실패해도 둘 다 되살릴 수 있다", async ({ page, account }) => {
+  await signIn(page, account, "/dashboard");
+  const pins = page.getByRole("region", { name: "자주 쓰는 정보", exact: true });
+  const rows = pins.getByRole("listitem");
+  const undo = pins.getByRole("button", { name: "되돌리기", exact: true });
+  for (const [index, value] of ["현관 1234", "사물함 5678"].entries()) {
+    await pins.getByRole("button", { name: "추가", exact: true }).tap();
+    await pins.getByLabel("자주 쓰는 정보", { exact: true }).fill(value);
+    await pins.getByRole("button", { name: "저장", exact: true }).tap();
+    await expect(rows).toHaveCount(index + 1);
+  }
+
+  // 첫 되돌리기의 응답을 붙잡아 두었다가 실패로 돌려준다.
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => { fail = resolve; });
+  let saves = 0;
+  await page.route("**/rest/v1/pinned_info*", async (route) => {
+    if (route.request().method() !== "POST" || ++saves > 1) return route.fallback();
+    await held;
+    await route.fulfill({ status: 403, json: { code: "42501", message: "denied", details: null, hint: null } });
+  });
+
+  await pins.getByRole("button", { name: '"현관 1234" 삭제', exact: true }).tap();
+  await undo.tap();
+  await expect.poll(() => saves).toBe(1);
+  await pins.getByRole("button", { name: '"사물함 5678" 삭제', exact: true }).tap();
+  await expect(pins.getByRole("status")).toContainText('"사물함 5678" 지웠어요');
+  fail();
+  await expect(pins.getByRole("status")).not.toContainText("지웠어요");
+
+  await undo.tap();
+  await expect(pins.getByRole("button", { name: "현관 1234", exact: true })).toBeVisible();
+  await expect(pins.getByRole("status")).toContainText('"사물함 5678" 지웠어요');
+  // 추가 칸을 연 채 되돌리면 그 칸으로 포커스가 간다.
+  await pins.getByRole("button", { name: "추가", exact: true }).tap();
+  await undo.press("Enter");
+  await expect(rows).toHaveCount(2);
+  await expect(undo).toHaveCount(0);
+  await expect(pins.getByLabel("자주 쓰는 정보", { exact: true })).toBeFocused();
+  await page.reload();
+  await expect(rows).toHaveCount(2);
+});
