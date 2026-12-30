@@ -71,7 +71,7 @@ flowchart LR
 | 저축 목표 | `?tab=goals` | 목표 목록과 추가·수정 폼 |
 | 반복 · 자동 분류 | `?tab=auto` | 반복 거래, 정기결제 후보, 자동 분류 규칙 |
 
-모바일은 맨 위 칩으로 같은 다섯 보기를 나눈다. 내역은 날짜별로 묶어 더 보기로 늘리고, 요약과 분석은 이번 달만 보여 준다. 정기결제 후보 알림은 분석에 있다. PC 탭은 옮길 때마다 뒤로가기로 돌아오지만, 모바일 칩은 방문 기록을 쌓지 않는다. "예산 보기"·"확인하기" 링크만 쌓는다.
+모바일은 맨 위 칩으로 같은 다섯 보기를 나눈다. 내역과 분석은 맨 위에서 고른 달을 보여 준다. 내역은 날짜별로 묶어 더 보기로 늘리고, 다 보면 앞선 달로 이어 준다. 남은 예산과 예산 초과 알림은 이번 달에만 나온다. 정기결제 후보 알림은 분석에 있다. PC 탭은 옮길 때마다 뒤로가기로 돌아오지만, 모바일 칩은 방문 기록을 쌓지 않는다. "예산 보기"·"확인하기" 링크만 쌓는다.
 
 ```mermaid
 flowchart TD
@@ -297,7 +297,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: PC 는 분석 탭(`src/screens/txns/TxnsAnalysis.tsx`)의 `ReportCard` 가 고른 달을, 모바일은 분석 보기(`src/screens/mobile/tabs/ledger/AnalysisView.tsx`)의 `ReportCard` 가 이번 달만 보여 준다. 문장은 `src/screens/txns/reportText.ts` 를 함께 쓴다.
+- 화면: PC 는 분석 탭(`src/screens/txns/TxnsAnalysis.tsx`)의 `ReportCard` 가 고른 달을, 모바일은 분석 보기(`src/screens/mobile/tabs/ledger/AnalysisView.tsx`)의 `ReportCard` 도 고른 달을 보여 준다. 문장은 `src/screens/txns/reportText.ts` 를 함께 쓴다.
 - 로직: `src/lib/monthly-report.ts` 의 `monthlyReport(rows, month, today)`. 미래 달이거나 그 달 기록이 없으면 `null` 을 돌려주고 카드를 숨긴다.
 - 규칙: 이번 달이면 오늘 이후 일자의 거래를 두 달 모두에서 뺀다. 구독 비중은 분류 이름이 정확히 `구독` 인 지출만 센다(구독 화면 데이터와 무관). 예상 수지는 현재 수입에서 일평균 지출 × 그 달 일수를 뺀 값이다.
 - Pro: 분류별 전월·당월 지출과 증감 표(`comparison`)와 절약 가능액(`potential`)을 보여 준다. 절약 가능액은 전월에도 지출이 있던 카페·쇼핑·여가·외식 분류의 증가분 합이다(가정치). PC 는 `SpendingComparison`, 모바일은 `DeepAnalysis` 가 보여 준다. 무료는 연간 분석까지 묶은 안내(PC `DeepAnalysisCard`, 모바일 `ProTeaser`)를 본다. 플랜을 확인하는 중이거나 확인하지 못했으면 둘 다 그리지 않는다(`src/screens/txns/useDeepAnalysis.ts` 를 함께 쓴다).

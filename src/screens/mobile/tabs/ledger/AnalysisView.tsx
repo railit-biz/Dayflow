@@ -9,7 +9,7 @@ import { useAnnualReport } from "@/screens/txns/useAnnualReport";
 import { useDeepAnalysis } from "@/screens/txns/useDeepAnalysis";
 import { usePaymentCandidates } from "@/screens/txns/usePaymentCandidates";
 import type { Txn } from "@/types";
-import { monthCategories, monthTrend, type MonthSummaryView } from "../ledgerSummary";
+import { monthCategories, monthDate, monthTrend, type MonthSummaryView } from "../ledgerSummary";
 import { CategoryCard } from "./CategoryCard";
 import { DeepAnalysis, ProTeaser } from "./DeepAnalysis";
 import { ReportCard } from "./ReportCard";
@@ -18,18 +18,20 @@ import { TrendCard } from "./TrendCard";
 interface AnalysisViewProps {
   rows: readonly Txn[];
   today: Date;
+  /** 보고 있는 달 (YYYY-MM) */
+  month: string;
   summary: MonthSummaryView;
   onUpgrade?: () => void;
 }
 
-export function AnalysisView({ rows, today, summary, onUpgrade }: AnalysisViewProps) {
+export function AnalysisView({ rows, today, month, summary, onUpgrade }: AnalysisViewProps) {
   const { view } = useDeepAnalysis();
   const payments = usePaymentCandidates(rows);
-  const month = toLocalYm(today);
+  const date = useMemo(() => monthDate(month, today), [month, today]);
   const report = useMemo(() => monthlyReport(rows, month, today), [rows, month, today]);
-  const text = report && reportText(report, month, month);
-  const categories = useMemo(() => monthCategories(rows, today), [rows, today]);
-  const trend = useMemo(() => monthTrend(rows, today), [rows, today]);
+  const text = report && reportText(report, month, toLocalYm(today));
+  const categories = useMemo(() => monthCategories(rows, date), [rows, date]);
+  const trend = useMemo(() => monthTrend(rows, date), [rows, date]);
   return (
     <>
       <ReportCard summary={summary} report={text} />

@@ -5,7 +5,7 @@ import styles from "./analysis.module.css";
 export function CategoryCard({ rows, total }: ReturnType<typeof monthCategories>) {
   return (
     <Card as="section" padding="sm" heading="분류별 지출" touchHead actions={rows.length > 0 && `합계 ${formatAmount(total)}`}>
-      {rows.length === 0 ? <p className={styles.note}>이번 달 지출 내역이 없어요</p> : (
+      {rows.length === 0 ? <p className={styles.note}>지출 내역이 없어요</p> : (
         <ul className={styles.categories}>
           {rows.map((row) => (
             <li key={row.cat}>

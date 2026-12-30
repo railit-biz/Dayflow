@@ -5,7 +5,7 @@ import styles from "./analysis.module.css";
 
 interface ReportCardProps {
   summary: Pick<MonthSummaryView, "month" | "expense" | "outCount">;
-  /** 이번 달 기록이 하나도 없으면 null */
+  /** 고른 달 기록이 하나도 없으면 null */
   report: ReturnType<typeof reportText> | null;
 }
 
@@ -22,7 +22,7 @@ export function ReportCard({ summary, report }: ReportCardProps) {
           {report.metrics.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
         </dl>
         {report.note && <p className={styles.note}>{report.note}</p>}
-      </> : <p className={styles.note}>이번 달 거래를 기록하면 소비 리포트를 보여 드려요.</p>}
+      </> : <p className={styles.note}>{summary.month} 거래를 기록하면 소비 리포트를 보여 드려요.</p>}
     </Card>
   );
 }
