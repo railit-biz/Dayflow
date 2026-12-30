@@ -6,6 +6,7 @@ import { Icon } from "@/components/Icon";
 import { Amount, Badge, Button, Chip, Field } from "@/components/ui";
 import { useTransactions } from "@/data/transactions";
 import {
+  catsWith,
   quickToDraft,
   txnAmountError,
   type FrequentRecord,
@@ -18,7 +19,7 @@ import f from "./forms.module.css";
 import styles from "./AddTxnSheet.module.css";
 
 // ＋ 버튼의 빠른 기록 시트 (명세 §5.6).
-// 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 분류·날짜) → 자주 쓰는 기록 → 자세히 입력 / 저장.
+// 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 누르면 고치는 분류·날짜) → 자주 쓰는 기록 → 자세히 입력 / 저장.
 // 저장은 useTransactions().upsert — PC TxnModal 과 같은 Txn 모양.
 
 const FOCUS_DELAY_MS = 280; // 시트 진입 트랜지션이 끝난 뒤 입력칸에 포커스
@@ -37,7 +38,9 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
 
   const [mode, setMode] = useState<"quick" | "detailed">("quick");
   const [type, setType] = useState<TxnType>(initialType);
-  const { text, parsed, frequent, edit, pick } = useQuickTxn(all, type);
+  const { text, parsed, frequent, edit, pick, fixCat, fixDate, readCat } = useQuickTxn(all, type);
+  const [editing, setEditing] = useState<"cat" | "date" | null>(null);
+  const catButtonRef = useRef<HTMLButtonElement>(null);
   const [detailInitial, setDetailInitial] = useState<TxnDraft>({});
   const [detailedChanged, setDetailedChanged] = useState(false);
   const [error, setError] = useState("");
@@ -90,6 +93,15 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
     action.clearError();
     setError("");
     setMode("quick");
+  };
+
+  const toggleEditing = (part: "cat" | "date") => setEditing((current) => (current === part ? null : part));
+
+  const chooseCat = (name: string) => {
+    fixCat(name);
+    setEditing(null);
+    // 고른 칩이 사라지므로 포커스를 분류 버튼으로 돌려놓는다.
+    catButtonRef.current?.focus({ preventScroll: true });
   };
 
   const pickFrequent = (r: FrequentRecord) => {
@@ -198,8 +210,33 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
               </p>
               <p className={styles.resultLabel}>{parsed.label}</p>
               <div className={styles.resultTags}>
-                <Badge tone="highlight">{parsed.cat}</Badge>
-                <Badge>{parsed.dayLabel}</Badge>
+                <button
+                  ref={catButtonRef}
+                  type="button"
+                  className={styles.fix}
+                  disabled={saving}
+                  aria-expanded={editing === "cat"}
+                  aria-label={`분류 ${parsed.cat} 고치기`}
+                  onClick={() => toggleEditing("cat")}
+                >
+                  <Badge tone="highlight" className={styles.fixBadge}>
+                    <span className={styles.ellipsis}>{parsed.cat}</span>
+                    <Icon name="chevronDown" size={12} />
+                  </Badge>
+                </button>
+                <button
+                  type="button"
+                  className={styles.fix}
+                  disabled={saving}
+                  aria-expanded={editing === "date"}
+                  aria-label={`날짜 ${parsed.dayLabel} 고치기`}
+                  onClick={() => toggleEditing("date")}
+                >
+                  <Badge className={styles.fixBadge}>
+                    {parsed.dayLabel}
+                    <Icon name="chevronDown" size={12} />
+                  </Badge>
+                </button>
               </div>
             </>
           ) : (
@@ -208,6 +245,38 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
             </p>
           )}
         </section>
+
+        {parsed && editing === "cat" && (
+          <div className={f.group} role="group" aria-labelledby={`${formId}-fix-cat`}>
+            <span id={`${formId}-fix-cat`} className={f.groupLabel}>
+              분류 고르기
+            </span>
+            <div className={f.chips}>
+              {/* 기본 목록에 없는 분류로 읽었으면 다른 것으로 고친 뒤에도 다시 고를 수 있게 둔다. */}
+              {catsWith(type, [readCat]).map((name) => (
+                <Chip
+                  key={name}
+                  selected={parsed.cat === name}
+                  className={styles.catChip}
+                  disabled={saving}
+                  onClick={() => chooseCat(name)}
+                >
+                  <span className={styles.ellipsis}>{name}</span>
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
+        {parsed && editing === "date" && (
+          <Field label="날짜">
+            <input
+              type="date"
+              value={parsed.date}
+              disabled={saving}
+              onChange={(e) => fixDate(e.target.value)}
+            />
+          </Field>
+        )}
 
         {frequent.length > 0 && (
           <div className={f.group} role="group" aria-labelledby={`${formId}-freq`}>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { toDomain, toRow } from "@/data/source/mappers/transactions";
-import { catsFor, catsWith, parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
+import { applyQuickFix, catsFor, catsWith, parseQuickTxn, quickToDraft, txnAmountError } from "@/lib/txn-parse";
 import { statementCategory } from "@/lib/woori-import";
 
 // node:test는 테스트 파일마다 별도 프로세스를 사용한다.
@@ -131,4 +131,33 @@ test("외식을 고를 수 있고 목록에 없는 분류도 선택지에 남긴
   assert.equal(parseQuickTxn("외식 42000", "out", now).label, "외식");
   assert.equal(parseQuickTxn("점심 9000", "out", now).cat, "식비");
   assert.deepEqual(catsWith("in", ["환불", undefined, "월급", " ", "환불"]), [...catsFor("in"), "환불"]);
+});
+
+test("빠른 기록에서 고친 분류와 날짜는 해석이 그대로일 때만 남는다", () => {
+  const now = new Date(2026, 11, 23, 9, 30);
+  const read = (text: string, type: "in" | "out" = "out") => parseQuickTxn(text, type, now);
+  const fix = { cat: { type: "out" as const, from: "식비", value: "외식" }, date: { from: "2026-12-23", value: "2026-12-22" } };
+
+  const fixed = applyQuickFix(read("점심 9500"), "out", fix, now);
+  assert.deepEqual([fixed.cat, fixed.label, fixed.date, fixed.dayLabel], ["외식", "점심", "2026-12-22", "어제"]);
+  assert.equal(quickToDraft(fixed, "out", now).time, undefined);
+  assert.equal(applyQuickFix(read("점심 김밥 9500"), "out", fix, now).cat, "외식");
+
+  // 다른 분류나 날짜로 읽히게 고쳐 적으면 새로 적은 글을 따른다.
+  const retyped = applyQuickFix(read("그제 택시 9500"), "out", fix, now);
+  assert.deepEqual([retyped.cat, retyped.date], ["교통", "2026-12-21"]);
+  assert.equal(applyQuickFix(read("이체 500", "in"), "in", { cat: { type: "out", from: "이체", value: "기타" } }, now).cat, "이체");
+
+  // 이름 없이 금액만 적었으면 이름도 고친 분류를 따르고, 날짜 오류는 고르면 풀린다.
+  assert.equal(applyQuickFix(read("500"), "out", { cat: { type: "out", from: "기타", value: "카페" } }, now).label, "카페");
+  const error = read("2/30 커피 500");
+  assert.ok(error.dateError);
+  const dateFix = { date: { from: "2/30", value: "2026-02-28" } };
+  const solved = applyQuickFix(error, "out", dateFix, now);
+  assert.deepEqual([solved.dateError, solved.dayLabel], [undefined, "2026-02-28"]);
+  // 다른 날짜를 또 잘못 적으면 앞에서 고친 날짜를 쓰지 않는다.
+  for (const text of ["4/31 커피 500", "어제 4/30 커피 500"]) {
+    assert.ok(applyQuickFix(read(text), "out", dateFix, now).dateError);
+  }
+  assert.equal(applyQuickFix(read("2/30 커피 5000"), "out", dateFix, now).date, "2026-02-28");
 });

@@ -156,7 +156,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 거래: `src/lib/txn-parse.ts` 의 `parseQuickTxn`. 금액은 `8천`·`4.5k`·`3만5천`·`12000원` 을 읽고, 숫자가 여럿이면 가장 큰 값을 쓴다. 영문 바로 뒤 숫자(`GS25`)는 상호로 본다. 날짜는 `src/lib/quick-txn-date.ts` (오늘·어제·그제·그저께·내일·모레, `3월 2일`, `3/2`, `2025-12-31`). 분류 학습은 `src/lib/category-history.ts` (같은 거래명에 쓴 분류가 하나뿐일 때만), 상태는 `src/hooks/useQuickTxn.ts`.
+- 거래: `src/lib/txn-parse.ts` 의 `parseQuickTxn`. 금액은 `8천`·`4.5k`·`3만5천`·`12000원` 을 읽고, 숫자가 여럿이면 가장 큰 값을 쓴다. 영문 바로 뒤 숫자(`GS25`)는 상호로 본다. 날짜는 `src/lib/quick-txn-date.ts` (오늘·어제·그제·그저께·내일·모레, `3월 2일`, `3/2`, `2025-12-31`). 분류 학습은 `src/lib/category-history.ts` (같은 거래명에 쓴 분류가 하나뿐일 때만), 상태는 `src/hooks/useQuickTxn.ts`. 모바일은 해석한 분류·날짜를 눌러 그 자리에서 고친다(`applyQuickFix`). 글을 더 적어 해석이 달라지면 고친 값은 버린다.
 - 일정: `src/lib/event-parse.ts` 의 `parseEvent`. 카테고리 → 반복(매일·매주·매월) → 날짜(내일·모레·`5/15`·`다음 주 금요일`·`금요일`) → 종일 → 시간 순으로 토큰을 지우고, 남은 글자를 제목으로 쓴다.
 - 화면: PC 는 `src/screens/ledger/TxnModal.tsx` (`TxnQuick`), `src/screens/calendar/EventModal.tsx`. 모바일은 `src/screens/mobile/sheets/AddTxnSheet.tsx`, `src/screens/mobile/sheets/AddEventSheet.tsx`. 홈 상단 입력(`Topbar` 의 `onQuickEntry`)은 거래 모달에 글을 넘긴다.
 - 분류 목록: `OUT_CATS`·`IN_CATS` 는 입력 폼, 가져오기, 반복 거래가 함께 쓴다. 단서가 없으면 지출은 `기타`, 수입은 `월급` 이다(`fallbackCat`). 상호에도 흔한 `카페`·`외식`·`식비` 는 자리를 가려 읽는다(`NAMED_CATS`). "야외식당"은 외식이 아니고 "외식비"는 식비가 아니라 외식이다. 이미 쓰는 분류는 `catsWith` 가 기본 목록 뒤에 붙인다.

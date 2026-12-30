@@ -14,7 +14,7 @@ export function quickTxnDate(input: string, now: Date) {
   const word = matches[0];
   if (!word) return { rest, date: today, dayLabel: "오늘" };
   if (matches.length > 1) {
-    return { rest, date: "", dayLabel: "날짜 확인", dateError: "날짜는 하나만 적어 주세요." };
+    return { rest, date: "", dayLabel: "날짜 확인", dateError: "날짜는 하나만 적어 주세요.", dateText: matches.join(" ") };
   }
 
   const offset = offsets.get(word);
@@ -28,7 +28,7 @@ export function quickTxnDate(input: string, now: Date) {
   const [year, month, day] = parts.length === 3 ? parts : [today.slice(0, 4), ...parts];
   const date = [year, month.padStart(2, "0"), day.padStart(2, "0")].join("-");
   if (!isValidYmd(date)) {
-    return { rest, date: "", dayLabel: "날짜 확인", dateError: "달력에 있는 날짜를 적어 주세요." };
+    return { rest, date: "", dayLabel: "날짜 확인", dateError: "달력에 있는 날짜를 적어 주세요.", dateText: word };
   }
   return { rest, date, dayLabel: date };
 }

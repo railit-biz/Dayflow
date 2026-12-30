@@ -15,6 +15,11 @@
   margin: 0;
   line-height: var(--leading-tight);
 }
+/* 좁은 화면에서 긴 금액이 상자를 넘지 않게 줄을 바꾼다 */
+.resultAmount > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .resultLabel {
   max-width: 100%;
   margin: 0;
@@ -28,6 +33,42 @@
 .resultTags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+  gap: 0 var(--space-2);
+  max-width: 100%;
+  /* 누르는 높이(44px)가 늘어난 만큼 위아래를 당겨 상자 크기를 지킨다 */
+  margin: calc(-1 * var(--space-2)) 0;
+}
+/* 분류와 날짜 고치기. 보이는 것은 배지 그대로이고 누르는 자리만 넓다. */
+.fix {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 44px;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fix:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.fixBadge,
+.catChip {
+  min-width: 0;
+  max-width: 100%;
+}
+.fixBadge > svg {
+  flex-shrink: 0;
+}
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
