@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   groupLedgerHistory,
+  latestMonthBefore,
   ledgerFilterCounts,
   ledgerHistoryPage,
 } from "@/screens/mobile/tabs/ledgerHistory";
@@ -79,4 +80,11 @@ test("같은 날 안에서는 최근 시각이 위로 오고 시각 없는 기�
   const history = groupLedgerHistory(txns, "all");
   assert.deepEqual(history.map(({ items }) => items.map(({ id }) => id)), [[5], [3, 1, 4, 2]]);
   assert.deepEqual(txns.map(({ id }) => id), [1, 2, 3, 4, 5]);
+});
+
+test("앞선 달은 기록이 있는 가장 가까운 달로 건너뛴다", () => {
+  const txns = [txn(1, "2026-12-16"), txn(2, "2026-09-30"), txn(3, "2026-08-01")];
+  assert.equal(latestMonthBefore(txns, "2027-01"), "2026-12");
+  assert.equal(latestMonthBefore(txns, "2026-12"), "2026-09");
+  assert.equal(latestMonthBefore(txns, "2026-08"), null);
 });

@@ -19,7 +19,12 @@
   color: var(--ink-3);
 }
 
-/* ── 이번 달 요약 ── */
+/* 월 이동 — 앞 달로 넘어갈 때만 스크립트로 초점을 옮긴다 */
+.month {
+  outline: none;
+}
+
+/* ── 고른 달 요약 ── */
 .heroHead {
   display: flex;
   align-items: center;

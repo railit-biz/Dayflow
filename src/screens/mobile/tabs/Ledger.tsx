@@ -2,11 +2,10 @@ import { MonthlyReport } from "@/screens/txns/MonthlyReport";
 import { LedgerTools } from "@/screens/txns/LedgerTools";
 import { useToday } from "@/hooks/useToday";
 import { useMemo, useRef, useState } from "react";
-import { DOW, MONTHS, toLocalYmd } from "@/lib/date";
+import { DOW, MONTHS, toLocalYm, toLocalYmd } from "@/lib/date";
 import {
   useTransactions,
   inferIcon,
-  currentMonthSummary,
   monthlyTotals,
   categoryShare,
 } from "@/data/transactions";
@@ -18,16 +17,18 @@ import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showToast } from "@/screens/mobile/shared/Toast";
 import { txnName } from "@/screens/mobile/shared/txnName";
 import { paydayBadge, type MonthBudget } from "@/screens/mobile/shared/budget";
-import { monthLabel } from "@/screens/txns/summary";
+import { MonthNavigation } from "@/screens/calendar/MonthNavigation";
+import { monthLabel, shiftMonth } from "@/screens/txns/summary";
 import { TransactionImport } from "@/screens/txns/LazyTransactionImport";
 import type { Txn, TxnType } from "@/types";
 import {
   groupLedgerHistory,
+  latestMonthBefore,
   ledgerFilterCounts,
   ledgerHistoryPage,
   type LedgerScope,
 } from "./ledgerHistory";
-import { chartCategories, spendingChange } from "./ledgerSummary";
+import { chartCategories, monthDate, monthSummary } from "./ledgerSummary";
 import styles from "./Ledger.module.css";
 
 // 분류 색은 데이터(카테고리 팔레트)라 인라인 동적 값으로 쓴다.
@@ -42,60 +43,46 @@ export interface MobileLedgerProps {
   onAddTxn: (type: TxnType) => void;
 }
 
-/** 모바일 거래 탭 — 이번 달 요약 · 월별 흐름 · 분류 분석 · 날짜별 내역. */
+/** 모바일 거래 탭 — 월 이동 · 고른 달 요약 · 월별 흐름 · 분류 분석 · 날짜별 내역. */
 export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps) => {
   const [scope, setScope] = useState<LedgerScope>("all");
   const [page, setPage] = useState(1);
-  const [historyMonth, setHistoryMonth] = useState<string | null>(null);
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const importButton = useRef<HTMLButtonElement>(null);
+  const monthNav = useRef<HTMLDivElement>(null);
   const { all: ledgerTxns, status, remove: removeTxn } = useTransactions();
   const deleteTxn = (t: Txn) =>
     removeTxn(t.id).then(() => showToast("거래를 삭제했어요"));
 
   const now = useToday();
-  const hero = useMemo(() => {
-    const m = now.getMonth();
-    const summary = currentMonthSummary(ledgerTxns, now);
-    const deltaPct = spendingChange(ledgerTxns, now);
-    let inCount = 0;
-    let outCount = 0;
-    for (const t of ledgerTxns) {
-      if (!t.date.startsWith(summary.key)) continue;
-      if (t.type === "in") inCount++;
-      else outCount++;
-    }
-    return {
-      label: `${now.getFullYear()}년 ${MONTHS[m] ?? ""}`,
-      income: summary.income,
-      expense: summary.expense,
-      deltaPct,
-      inCount,
-      outCount,
-    };
-  }, [ledgerTxns, now]);
+  // 고르기 전에는 이번 달을 따라간다. 자정이 지나 달이 바뀌어도 맞는다.
+  const currentMonth = toLocalYm(now);
+  const month = pickedMonth ?? currentMonth;
+  const monthDay = useMemo(() => monthDate(month, now), [month, now]);
+  const hero = useMemo(() => monthSummary(ledgerTxns, now, month), [ledgerTxns, now, month]);
 
   // 월별 추이 (만원 단위)
   const trend = useMemo(() => {
-    const { in: tin, out: tout, months } = monthlyTotals(ledgerTxns, now);
+    const { in: tin, out: tout, months } = monthlyTotals(ledgerTxns, monthDay);
     const max = Math.max(90, ...tin, ...tout);
-    const nowKey = MONTHS[now.getMonth()];
+    const nowKey = MONTHS[monthDay.getMonth()];
     return { tin, tout, months, max, nowKey };
-  }, [ledgerTxns, now]);
+  }, [ledgerTxns, monthDay]);
 
-  // 분류별 지출 (이번 달)
+  // 분류별 지출 (고른 달)
   const cats = useMemo(
-    () => chartCategories(categoryShare(ledgerTxns, "expense", now)),
-    [ledgerTxns, now],
+    () => chartCategories(categoryShare(ledgerTxns, "expense", monthDay)),
+    [ledgerTxns, monthDay],
   );
   const catTotal = cats.reduce((a, c) => a + c.amount, 0);
   const r = 42;
   const C = 2 * Math.PI * r;
 
   const historyTxns = useMemo(
-    () => historyMonth ? ledgerTxns.filter((txn) => txn.date.slice(0, 7) === historyMonth) : ledgerTxns,
-    [historyMonth, ledgerTxns],
+    () => ledgerTxns.filter((txn) => txn.date.startsWith(month)),
+    [month, ledgerTxns],
   );
+  const earlierMonth = useMemo(() => latestMonthBefore(ledgerTxns, month), [ledgerTxns, month]);
   const counts = useMemo(() => ledgerFilterCounts(historyTxns), [historyTxns]);
   const history = useMemo(() => groupLedgerHistory(historyTxns, scope), [historyTxns, scope]);
   const todayKey = toLocalYmd(now);
@@ -121,36 +108,49 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
   ];
 
   const man = (v: number) => `${Math.round(v / 10000).toLocaleString()}만`;
-  const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
-  const showImportedMonth = (importedMonth: string) => {
-    setHistoryMonth(importedMonth);
-    setScope("all");
+  // 예산과 월급 안내는 늘 이번 달 것이라 다른 달에는 보이지 않는다.
+  const hasBudget = hero.current && budget.tone !== "empty" && budget.tone !== "noIncome";
+  const goToMonth = (next: string) => {
+    setPickedMonth(next === currentMonth ? null : next);
     setPage(1);
+  };
+  // 목록 끝에서 앞 달로 넘어가면 그 달의 맨 위부터 보인다.
+  const openEarlierMonth = (next: string) => {
+    goToMonth(next);
+    monthNav.current?.focus({ preventScroll: true });
+    monthNav.current?.scrollIntoView({ block: "start" });
+  };
+  const showImportedMonth = (importedMonth: string) => {
+    goToMonth(importedMonth);
+    setScope("all");
   };
 
   return (
     <div className={styles.wrap}>
-      {/* 이번 달 요약 */}
+      <div ref={monthNav} tabIndex={-1} className={styles.month}>
+        <MonthNavigation
+          size="md"
+          label={monthLabel(month)}
+          todayLabel="이번 달"
+          onPrevious={() => goToMonth(shiftMonth(month, -1))}
+          onNext={() => goToMonth(shiftMonth(month, 1))}
+          onToday={hero.current ? undefined : () => goToMonth(currentMonth)}
+        />
+      </div>
+
+      {/* 고른 달 요약 */}
       <Card as="section" padding="sm" aria-labelledby="m-led-h">
         <div className={styles.heroHead}>
           <h2 id="m-led-h" className={styles.heroMonth}>
             {hero.label} · {hasBudget ? "남은 예산" : "지출"}
           </h2>
-          {budget.tone !== "empty" && <Badge tone="highlight">{paydayBadge(budget)}</Badge>}
+          {hero.current && budget.tone !== "empty" && <Badge tone="highlight">{paydayBadge(budget)}</Badge>}
         </div>
         <p className={styles.balance}>
           <Amount value={hasBudget ? budget.remaining : hero.expense} size="2xl" />
         </p>
-        {hero.deltaPct !== null && (
-          <p className={styles.heroSub}>
-            {hero.deltaPct === 0
-              ? "지난달 이맘때와 지출이 같아요"
-              : `지난달 이맘때보다 지출 ${Math.abs(hero.deltaPct)}% ${
-                  hero.deltaPct > 0 ? "많아요" : "적어요"
-                }`}
-          </p>
-        )}
-        {budget.tone === "noIncome" && (
+        {hero.change && <p className={styles.heroSub}>{hero.change}</p>}
+        {hero.current && budget.tone === "noIncome" && (
           <p className={styles.heroSub}>
             월급을 기록하면 남은 예산을 보여 드려요.{" "}
             <button type="button" className={styles.inlineLink} onClick={() => onAddTxn("in")}>
@@ -217,7 +217,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
 
       <LedgerTools rows={ledgerTxns} />
       {/* 분류 분석 */}
-      <MonthlyReport rows={ledgerTxns} />
+      <MonthlyReport rows={ledgerTxns} month={month} />
       <Card as="section" padding="sm" heading="분류별 지출">
         <div className={styles.cats}>
           <div className={styles.donut}>
@@ -258,7 +258,7 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
             </div>
           </div>
           {cats.length === 0 ? (
-            <p className={styles.empty}>이번 달 지출 내역이 없어요</p>
+            <p className={styles.empty}>{hero.current ? "이번 달" : hero.month} 지출 내역이 없어요</p>
           ) : (
             <ul className={styles.catList}>
               {cats.map((c) => (
@@ -283,23 +283,11 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
       <section aria-labelledby="m-led-list">
         <div className={styles.historyControls}>
           <h2 id="m-led-list" className={styles.sectionTitle}>내역</h2>
-          <Button ref={importButton} onClick={() => setImportOpen(true)} aria-haspopup="dialog">
+          <Button onClick={() => setImportOpen(true)} aria-haspopup="dialog">
             <Icon name="upload" size={16} />
             거래 가져오기
           </Button>
         </div>
-        {historyMonth && (
-          <div className={styles.historyControls}>
-            <span>{monthLabel(historyMonth)} 내역</span>
-            <Button variant="ghost" onClick={() => {
-              setHistoryMonth(null);
-              setPage(1);
-              importButton.current?.focus();
-            }}>
-              모든 달 보기
-            </Button>
-          </div>
-        )}
         <div className={styles.chips} role="group" aria-label="거래 필터">
           {chips.map(([key, label, count]) => (
             <Chip
@@ -330,7 +318,9 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
                   기록하기
                 </Button>
               ),
-            } : { title: "해당 조건의 거래가 없어요" }}
+            } : {
+              title: scope === "all" ? `${hero.month}에 기록한 거래가 없어요` : "해당 조건의 거래가 없어요",
+            }}
           />
         )}
 
@@ -398,6 +388,11 @@ export const MobileLedger = ({ budget, onOpenTxn, onAddTxn }: MobileLedgerProps)
         {hasMore && (
           <Button block size="md" onClick={() => setPage((current) => current + 1)}>
             지난 기록 더 보기
+          </Button>
+        )}
+        {!hasMore && earlierMonth && (
+          <Button block size="md" onClick={() => openEarlierMonth(earlierMonth)}>
+            {monthLabel(earlierMonth)} 내역 보기
           </Button>
         )}
       </section>

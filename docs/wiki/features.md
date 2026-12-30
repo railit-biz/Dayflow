@@ -285,7 +285,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: `src/screens/txns/MonthlyReport.tsx`. PC 는 분석 탭에서 고른 달, 모바일 거래 탭은 이번 달만 보여 준다(`month` 를 넘기지 않음).
+- 화면: `src/screens/txns/MonthlyReport.tsx`. PC 는 분석 탭에서, 모바일은 거래 탭 맨 위 월 이동에서 고른 달을 보여 준다. 모바일 거래 탭은 요약·월별 흐름·분류별 지출·내역도 같은 달을 본다(`src/screens/mobile/tabs/ledgerSummary.ts`). 예산과 월급 안내는 이번 달에만 나온다.
 - 로직: `src/lib/monthly-report.ts` 의 `monthlyReport(rows, month, today)`. 미래 달이거나 그 달 기록이 없으면 `null` 을 돌려주고 카드를 숨긴다.
 - 규칙: 이번 달이면 오늘 이후 일자의 거래를 두 달 모두에서 뺀다. 구독 비중은 분류 이름이 정확히 `구독` 인 지출만 센다(구독 화면 데이터와 무관). 예상 수지는 현재 수입에서 일평균 지출 × 그 달 일수를 뺀 값이다.
 - Pro: 분류별 전월·당월 지출과 증감 표(`comparison`)와 절약 가능액(`potential`)을 보여 준다. 절약 가능액은 전월에도 지출이 있던 카페·쇼핑·여가·외식 분류의 증가분 합이다(가정치). 무료는 안내 문구만 나온다.

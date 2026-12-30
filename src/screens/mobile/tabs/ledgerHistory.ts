@@ -14,6 +14,16 @@ const ROWS_PER_PAGE = 100;
 
 const isUncategorized = (txn: Txn) => !txn.cat || txn.cat === "기타";
 
+/** month("2026-12")보다 앞서 기록이 있는 가장 가까운 달. 없으면 null */
+export function latestMonthBefore(txns: readonly Txn[], month: string): string | null {
+  let latest: string | null = null;
+  for (const { date } of txns) {
+    const key = date.slice(0, 7);
+    if (key < month && (!latest || key > latest)) latest = key;
+  }
+  return latest;
+}
+
 export function ledgerFilterCounts(txns: readonly Txn[]): Record<LedgerScope, number> {
   const counts = { all: txns.length, out: 0, in: 0, sub: 0, uncat: 0 };
   for (const txn of txns) {
