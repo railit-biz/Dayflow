@@ -11,6 +11,7 @@ const today = new Date(2026, 11, 23);
 
 const quick = (props: Partial<QuickTxnFieldsProps> = {}) => render(h(QuickTxnFields, {
   type: "out", onTypeChange: noop, text: "", onTextChange: noop, parsed: null,
+  cats: catsFor("out"), onCat: noop, onDate: noop,
   frequent: [], onPick: noop, saving: false, onSubmit: noop, ...props,
 }));
 
@@ -29,6 +30,11 @@ test("빠른 기록은 적기 전에 안내를, 적은 뒤에 해석 결과를 �
 
   const filled = quick({ text: "어제 택시 12,000", parsed: parseQuickTxn("어제 택시 12,000", "out", today) });
   assert.match(filled.get("status", "해석 결과").text, /−₩12,000.*택시.*교통.*어제/);
+  // 분류와 날짜는 그 자리에서 고치는 버튼이고, 누르기 전에는 접혀 있다.
+  for (const name of ["분류 교통 고치기", "날짜 어제 고치기"]) {
+    assert.equal(filled.get("button", name).attrs["aria-expanded"], "false");
+  }
+  assert.equal(filled.all("group", "분류 고르기").length, 0);
 });
 
 test("자주 쓰는 기록은 이름과 금액을 함께 읽고, 날짜가 틀리거나 저장 중이면 막는다", () => {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTransactions } from "@/data/transactions";
 import { useQuickTxn } from "@/hooks/useQuickTxn";
-import { quickToDraft, txnAmountError, type FrequentRecord } from "@/lib/txn-parse";
+import { catsWith, quickToDraft, txnAmountError, type FrequentRecord } from "@/lib/txn-parse";
 import { SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { TxnDraft, TxnType } from "@/types";
 
@@ -10,7 +10,7 @@ export function useAddTxn(initialType: TxnType, onClose: () => void) {
   const { all, upsert } = useTransactions();
   const [mode, setMode] = useState<"quick" | "detailed">("quick");
   const [type, setType] = useState<TxnType>(initialType);
-  const { text, parsed, frequent, edit, pick } = useQuickTxn(all, type);
+  const { text, parsed, frequent, edit, pick, fixCat, fixDate, readCat } = useQuickTxn(all, type);
   const [detailInitial, setDetailInitial] = useState<TxnDraft>({});
   const [detailedChanged, setDetailedChanged] = useState(false);
   const [error, setError] = useState("");
@@ -57,7 +57,9 @@ export function useAddTxn(initialType: TxnType, onClose: () => void) {
 
   return {
     mode, action, detailInitial, setDetailedChanged, save, saveQuick, openDetailed, leaveDetailed,
-    type, text, parsed, frequent,
+    type, text, parsed, frequent, fixCat, fixDate,
+    // 기본 목록에 없는 분류로 읽었으면 다른 것으로 고친 뒤에도 다시 고를 수 있게 둔다.
+    cats: catsWith(type, [readCat]),
     error: error || action.error,
     changeType: (next: TxnType) => {
       setType(next);

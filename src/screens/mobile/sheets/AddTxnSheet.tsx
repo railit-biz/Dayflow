@@ -99,6 +99,9 @@ export function AddTxnSheet({ open, onClose, initialType = "out" }: AddTxnSheetP
         text={form.text}
         onTextChange={form.changeText}
         parsed={parsed}
+        cats={form.cats}
+        onCat={form.fixCat}
+        onDate={form.fixDate}
         frequent={form.frequent}
         onPick={(record) => {
           form.pick(record);
