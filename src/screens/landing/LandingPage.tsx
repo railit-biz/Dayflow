@@ -5,6 +5,7 @@ import { LEGAL_INFO, LEGAL_LABEL, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
 import { InteractiveDemo } from "./InteractiveDemo";
 import { LandingNav } from "./LandingNav";
+import { Pricing } from "./Pricing";
 import { LOGIN_HREF, SIGNUP_HREF } from "./links";
 
 // 문구 원칙: 앱에 실제로 있는 기능만 적는다. 사용자 수·평점·후기 같은 수치와
@@ -21,6 +22,7 @@ export function LandingPage() {
         <Features />
         <InteractiveDemo />
         <Gallery />
+        <Pricing />
         <Faq />
         <CtaBand />
       </main>
@@ -508,6 +510,7 @@ function Footer() {
             <li><a href="#features">기능</a></li>
             <li><a href="#demo">데모</a></li>
             <li><a href="#gallery">미리보기</a></li>
+            <li><a href="#pricing">요금</a></li>
             {IMAGE_TOOLS_PUBLIC && <li><Link href="/tools/crop">무료 도구</Link></li>}
           </ul>
         </div>
