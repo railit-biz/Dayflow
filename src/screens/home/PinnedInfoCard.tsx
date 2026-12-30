@@ -39,6 +39,45 @@ function usePinDraft() {
   return { draft, setDraft, saving, error, cancel, run };
 }
 
+/** 마지막으로 지운 정보. 되돌리거나 다른 것을 지우거나 새로 추가할 때까지 되돌릴 수 있다. */
+function usePinUndo(restore: (pin: Omit<Pin, "id">) => Promise<unknown>) {
+  // 맨 뒤가 보이는 것. 되돌리는 중인 정보는 그 사이 다른 것을 지우거나 추가해도 남겨 둔다.
+  const [removed, setRemoved] = useState<readonly Pin[]>([]);
+  const restoring = useRef<Pin | null>(null);
+  const { saving, error, cancel, run } = usePinDraft();
+  return {
+    removed, saving, error,
+    remember: (pin: Pin) => {
+      const kept = restoring.current;
+      setRemoved((current) => [...current.filter((item) => item === kept), pin]);
+      cancel();
+    },
+    /** 추가를 시작할 때 보이던 것만 비운다. 저장하는 사이 지운 것은 남긴다. */
+    forget: (pins: readonly Pin[]) => {
+      const kept = restoring.current;
+      setRemoved((current) => current.filter((item) => item === kept || !pins.includes(item)));
+    },
+    /** 지운 id 는 다시 쓰지 않는다. 새 id 는 저장소가 정한다. */
+    undo: (pin: Pin, onDone?: () => void) => {
+      const { id: _id, ...content } = pin;
+      return run(async () => {
+        restoring.current = pin;
+        try {
+          await restore(content);
+          setRemoved((current) => current.filter((item) => item !== pin));
+          onDone?.();
+        } catch (reason) {
+          // 까닭과 되돌리기 버튼이 같은 정보를 가리키게 맨 뒤로 옮긴다.
+          setRemoved((current) => [...current.filter((item) => item !== pin), pin]);
+          throw reason;
+        } finally {
+          restoring.current = null;
+        }
+      }, "되돌리지 못했어요. 잠시 후 다시 시도해 주세요.");
+    },
+  };
+}
+
 export type PinnedInfoCardProps = PaperProps;
 
 type Pin = PinnedInfo;
@@ -54,10 +93,17 @@ export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
   const { data: pins, upsert, remove } = usePinnedInfo();
   const { draft, setDraft, saving, error, cancel, run } = usePinDraft();
   const addButton = useRef<HTMLButtonElement>(null);
+  const undoLine = useRef<HTMLDivElement>(null);
+  const addInput = useRef<HTMLInputElement>(null);
+  const { removed, remember, forget, undo, ...undoing } = usePinUndo(upsert);
+  const lastRemoved = removed[removed.length - 1];
   const addPin = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = draft?.trim();
-    if (value) void run(() => upsert({ label: "", value }), SAVE_FAILED);
+    if (value) void run(async () => {
+      await upsert({ label: "", value });
+      forget(removed);
+    }, SAVE_FAILED);
   };
 
   return (
@@ -75,7 +121,7 @@ export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
       {draft !== null && (
         <form className={styles.pinForm} onSubmit={addPin}>
           <Field label="자주 쓰는 정보">
-            <input autoFocus readOnly={saving} value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <input ref={addInput} autoFocus readOnly={saving} value={draft} onChange={(event) => setDraft(event.target.value)} />
           </Field>
           <Button type="submit" variant="primary" size="sm" disabled={saving || !draft.trim()}>
             저장
@@ -99,13 +145,32 @@ export function PinnedInfoCard({ className, onBoard }: PinnedInfoCardProps) {
             <PinRow
               key={p.id}
               pin={p}
-              onRemove={() => remove(p.id)}
+              onRemove={async () => {
+                await remove(p.id);
+                remember(p);
+              }}
               onUpdate={(next) => upsert(next)}
               addButton={addButton}
             />
           ))}
         </ul>
       )}
+      {/* 삭제는 확인 없이 바로 하고, 대신 여기서 되돌린다. 지웠다는 말이 읽히도록 영역은 늘 둔다. */}
+      <div ref={undoLine} role="status" className={lastRemoved ? styles.pinUndo : undefined}>
+        {lastRemoved && (
+          <>
+            <span>{undoing.error || `"${pinLine(lastRemoved)}" 지웠어요`}</span>
+            <Button
+              size={onBoard ? "sm" : "md"}
+              variant="ghost"
+              aria-disabled={undoing.saving || undefined}
+              onClick={() => void undo(lastRemoved, keepFocus(undoLine.current, () => addInput.current ?? addButton.current))}
+            >
+              되돌리기
+            </Button>
+          </>
+        )}
+      </div>
     </Panel>
   );
 }

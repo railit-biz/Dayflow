@@ -65,6 +65,12 @@ const TABLES: Record<string, Table> = {
       folder: null, starred: false,
     },
   },
+  pinned_info: {
+    key: "id", owner: "user_id",
+    columns: {
+      ...owned, label: REQUIRED, value: REQUIRED, category: null, is_secret: false, position: 0, created_at: now,
+    },
+  },
   billing_subscriptions: {
     key: "user_id", owner: "user_id", serverOnly: true, touch: true,
     columns: {
@@ -88,7 +94,7 @@ const TABLES: Record<string, Table> = {
 
 /** 화면이 열릴 때 읽지만 이 테스트가 쓰지 않는 표. 늘 비어 있고 쓰기는 받지 않는다. */
 const EMPTY_TABLES = new Set([
-  "sticky_notes", "checklist_items", "pinned_info", "daily_logs", "ledger_rules", "category_rules", "savings_goals",
+  "sticky_notes", "checklist_items", "daily_logs", "ledger_rules", "category_rules", "savings_goals",
 ]);
 
 const FOREIGN_KEYS: Record<string, string> = { categories: "category_id", accounts: "account_id" };

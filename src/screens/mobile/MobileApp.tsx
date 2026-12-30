@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useState, type ReactNode } from "react";
 
 import styles from "@/screens/mobile/mobile.module.css";
 import { useAuth } from "@/data/auth";
@@ -14,6 +14,7 @@ import { MobileLedger } from "@/screens/mobile/tabs/Ledger";
 import { MobileCalendar } from "@/screens/mobile/tabs/Calendar";
 import { MobileMemo } from "@/screens/mobile/tabs/Memo";
 import { MobileMenu } from "@/screens/mobile/tabs/Menu";
+import type { TaskTarget } from "@/screens/mobile/tabs/home/useTaskTarget";
 import type { MobileTab } from "@/screens/mobile/navigation";
 import { useMobileNavigation } from "@/screens/mobile/useMobileNavigation";
 
@@ -79,6 +80,10 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   // 캘린더 탭에서 고른 날 — ＋ 버튼의 "일정 추가" 날짜로도 쓴다.
   const [calDate, setCalDate] = useState(() => toLocalYmd(new Date()));
 
+  // 검색에서 고른 할 일 — 홈이 그 자리까지 스크롤하고 비운다.
+  const [taskTarget, setTaskTarget] = useState<TaskTarget | null>(null);
+  const clearTaskTarget = useCallback(() => setTaskTarget(null), []);
+
   // FAB(＋) — 보고 있는 화면에 맞는 추가 시트.
   const fabAction: { label: string; run: () => void } =
     !stackTop && tab === "calendar"
@@ -110,6 +115,7 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         sheets.sticky.show(pick.note);
         break;
       case "todo":
+        setTaskTarget({ id: pick.task.id });
         navigate("home");
         break;
       case "route":
@@ -169,6 +175,8 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
         onOpenEvent={sheets.openEvent}
         onOpenSub={sheets.subscription.show}
         onAddTxn={sheets.addTxn.show}
+        taskTarget={taskTarget}
+        onTaskTargetTaken={clearTaskTarget}
       />
     );
   } else if (tab === "ledger") {

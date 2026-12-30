@@ -311,7 +311,7 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 로직: `src/lib/home-budget.ts` 의 `computeHomeBudget(txns, subs, now, paydaySetting)`.
-- 화면: `src/screens/home/HomePage.tsx`, `src/screens/home/BudgetHero.tsx`, `src/screens/home/Upcoming.tsx` (다가오는 일정·구독·월급일). 모바일은 `src/screens/mobile/shared/budget.ts` 의 `useMonthBudget`, `paydayBadge`.
+- 화면: `src/screens/home/HomePage.tsx`, `src/screens/home/BudgetHero.tsx`, `src/screens/home/Upcoming.tsx` (다가오는 일정·구독·월급일. 최대 6줄, 계산은 PC·모바일이 `src/screens/home/upcomingItems.ts` 를 함께 쓴다). 모바일은 `src/screens/mobile/shared/budget.ts` 의 `useMonthBudget`, `paydayBadge`.
 - 규칙: 예산은 이번 달 오늘까지의 급여 입금 합(`inferPayday`)이다. 급여 기록이 없으면 기본값을 꾸며 넣지 않고 `noIncome` 톤을 쓴다. 오늘의 예산은 (남은 돈 − 다음 급여일 전날까지 결제될 활성 구독료) ÷ 남은 일수이고, 음수면 0 이다. 이번 달 지출로 이미 기록한 결제(같은 날짜·이름·금액)는 예정액에서 한 건만 뺀다(`pendingBills`). 사용률 85% 이상이면 `tight`, 100% 이상이면 `over`.
 
 </details>
@@ -482,7 +482,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | 스티커 | `src/screens/home/StickyNotes.tsx` (`DeskBoard`), `src/components/ResizableSticky.tsx`, 모바일 `src/screens/mobile/sheets/StickySheet.tsx` | `useStickyNotes()` → `sticky_notes` | 무료 3·Pro 12장 |
 | 데일리 로그 | `src/screens/home/DailyLogCard.tsx` (PC·모바일 공용) | `useDailyLog()` → `daily_logs` | 하루 한 행, 도메인 id = 날짜 |
-| 고정 정보 | `src/screens/home/PinnedInfoCard.tsx` (PC·모바일 공용) | `usePinnedInfo()` → `pinned_info` | |
+| 고정 정보 | `src/screens/home/PinnedInfoCard.tsx` (PC·모바일 공용) | `usePinnedInfo()` → `pinned_info` | 확인 없이 지우고 "되돌리기"로 되살린다(새 id 로 저장) |
 | 체크리스트 | `src/screens/home/Checklist.tsx` | `useChecklist()` → `checklist_items` | 낙관적 토글 |
 | 타이머 | `src/screens/home/FocusTimer.tsx`, `src/screens/home/timers/` | DB 에 저장하지 않음 | 끝나는 시각을 실제 시계와 비교해 탭을 가려도 늦어지지 않는다(`clock.ts`). 다른 화면에 다녀와도 이어지고(`useKeptState.ts`), 끝나면 화면 안내와 탭 제목으로 알린다. 소리와 푸시는 없다 |
 

@@ -4,39 +4,15 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { Amount, Badge, Button, Card, EmptyState } from "@/components/ui";
 import { useEvents } from "@/data/events";
-import { expandEvents } from "@/lib/event-occurrences";
-import { nextBillingDate, useSubscriptions } from "@/data/subscriptions";
-import type { CalendarEvent, EventDraft, Subscription } from "@/types";
-import { daysBetween, startOfDay } from "@/lib/home-budget";
+import { useSubscriptions } from "@/data/subscriptions";
+import type { EventDraft } from "@/types";
+import { startOfDay } from "@/lib/home-budget";
 import { toLocalYmd as toYmd } from "@/lib/date";
+import { groupUpcoming, upcomingItems, type UpcomingItem } from "./upcomingItems";
 import styles from "./Upcoming.module.css";
 
 // docs/redesign-2026-12.md §5.2 — 다가오는 일.
 // 앞으로 14일의 일정 + 구독 결제일 + 다음 급여일을 날짜순으로 최대 6줄, 날짜별로 묶는다.
-
-const WINDOW_DAYS = 14;
-const MAX_ROWS = 6;
-const DOW = ["일", "월", "화", "수", "목", "금", "토"];
-
-type UpcomingItem =
-  | { kind: "event"; key: string; date: Date; event: CalendarEvent }
-  | { kind: "sub"; key: string; date: Date; sub: Subscription }
-  | { kind: "payday"; key: string; date: Date; amount: number };
-
-function parseYmd(s: string): Date {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, (m || 1) - 1, d || 1);
-}
-
-function dayLabel(date: Date, today: Date): string {
-  const base = `${date.getDate()}일 ${DOW[date.getDay()]}`;
-  const diff = daysBetween(today, date);
-  if (diff === 0) return `오늘 · ${base}`;
-  if (diff === 1) return `내일 · ${base}`;
-  if (date.getMonth() !== today.getMonth())
-    return `${date.getMonth() + 1}월 ${base}`;
-  return base;
-}
 
 export interface UpcomingProps {
   /** 다음 급여일. 급여 기록이 없으면 null (행을 만들지 않는다) */
@@ -62,43 +38,9 @@ export function Upcoming({
   const paydayKey = nextPayday ? toYmd(nextPayday) : "";
 
   const groups = useMemo(() => {
-    const start = parseYmd(todayKey);
-    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + WINDOW_DAYS);
-    const items: UpcomingItem[] = [];
-
-    // 반복 일정은 이 기간 안의 발생일로 펼친다 (end 는 포함하지 않음)
-    const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
-    for (const o of expandEvents(events, todayKey, toYmd(lastDay))) {
-      items.push({ kind: "event", key: `e-${o.event.id}-${o.date}`, date: parseYmd(o.date), event: o.event });
-    }
-    const payday = paydayKey ? parseYmd(paydayKey) : null;
-    for (const s of subs) {
-      if (s.status !== "active") continue;
-      const d = nextBillingDate(s, start);
-      if (!d) continue;
-      if (d < end) items.push({ kind: "sub", key: `s-${s.id}`, date: d, sub: s });
-    }
-    if (payday) items.push({ kind: "payday", key: "payday", date: payday, amount: payAmount });
-
-    const rank = (it: UpcomingItem) => (it.kind === "payday" ? 0 : it.kind === "sub" ? 1 : 2);
-    items.sort((a, b) => {
-      const d = a.date.getTime() - b.date.getTime();
-      if (d !== 0) return d;
-      const r = rank(a) - rank(b);
-      if (r !== 0) return r;
-      if (a.kind === "event" && b.kind === "event")
-        return (a.event.startTime ?? "").localeCompare(b.event.startTime ?? "");
-      return 0;
-    });
-
-    const out: { key: string; label: string; items: UpcomingItem[] }[] = [];
-    for (const it of items.slice(0, MAX_ROWS)) {
-      const key = toYmd(it.date);
-      const last = out[out.length - 1];
-      if (last && last.key === key) last.items.push(it);
-      else out.push({ key, label: dayLabel(it.date, start), items: [it] });
-    }
-    return out;
+    const start = new Date(`${todayKey}T00:00:00`);
+    const payday = paydayKey ? new Date(`${paydayKey}T00:00:00`) : null;
+    return groupUpcoming(upcomingItems({ events, subs, nextPayday: payday, payAmount, today: start }), start);
   }, [events, subs, todayKey, paydayKey, payAmount]);
 
   return (

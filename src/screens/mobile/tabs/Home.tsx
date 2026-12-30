@@ -2,13 +2,14 @@ import { HomeWidgets } from "@/screens/home/HomeWidgets";
 import { BillingReminders } from "@/components/BillingReminders";
 import { monthProgress } from "@/lib/month-progress";
 import { useToday } from "@/hooks/useToday";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useTransactions, recent as selectRecent } from "@/data/transactions";
 import { useEvents } from "@/data/events";
-import { expandEvents } from "@/lib/event-occurrences";
+import { toLocalYmd } from "@/lib/date";
 import { DailyLogCard } from "@/screens/home/DailyLogCard";
 import { PinnedInfoCard } from "@/screens/home/PinnedInfoCard";
-import { nextBillingDate, useSubscriptions } from "@/data/subscriptions";
+import { useSubscriptions } from "@/data/subscriptions";
+import { upcomingItems, type UpcomingItem } from "@/screens/home/upcomingItems";
 import { useChecklist } from "@/data/checklist";
 import { useStickyNotes } from "@/data/sticky-notes";
 import { Icon } from "@/components/Icon";
@@ -21,6 +22,7 @@ import {
   IconButton,
   formatAmount,
 } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
 import { SwipeRow } from "@/screens/mobile/shared/SwipeRow";
 import { showSaveError, showToast } from "@/screens/mobile/shared/Toast";
 import { txnName } from "@/screens/mobile/shared/txnName";
@@ -32,15 +34,11 @@ import type {
   Txn,
   TxnType,
 } from "@/types";
+import { useTaskTarget, type TaskTarget } from "./home/useTaskTarget";
 import styles from "./Home.module.css";
 
 const DAY_MS = 86_400_000;
-const UPCOMING_DAYS = 14;
-const UPCOMING_MAX = 4;
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-const toKey = (d: Date) =>
-  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 /** "오늘" / "어제" / "내일" / "12.11" */
 function relDayLabel(dateKey: string, today: Date): string {
   const [y, m, d] = dateKey.split("-").map(Number);
@@ -54,15 +52,6 @@ function relDayLabel(dateKey: string, today: Date): string {
   return `${m}.${d}`;
 }
 
-type UpcomingItem = {
-  key: string;
-  date: string;
-  sortTime: string;
-  title: string;
-  meta: string;
-  amount?: number;
-} & ({ kind: "event"; event: CalendarEvent } | { kind: "sub"; sub: Subscription });
-
 export interface MobileHomeProps {
   budget: MonthBudget;
   onNavigate: (route: "ledger" | "calendar" | "memo") => void;
@@ -70,6 +59,9 @@ export interface MobileHomeProps {
   onOpenEvent: (event: CalendarEvent) => void;
   onOpenSub: (sub: Subscription) => void;
   onAddTxn: (type: TxnType) => void;
+  /** 검색에서 고른 할 일. 그 자리까지 스크롤한 뒤 onTaskTargetTaken 으로 비운다. */
+  taskTarget: TaskTarget | null;
+  onTaskTargetTaken: () => void;
 }
 
 export const MobileHome = ({
@@ -79,53 +71,25 @@ export const MobileHome = ({
   onOpenEvent,
   onOpenSub,
   onAddTxn,
+  taskTarget,
+  onTaskTargetTaken,
 }: MobileHomeProps) => {
   const today = useToday();
 
-  // ── 다가오는 일: 14일 안의 일정 + 구독 결제 ──
+  // ── 다가오는 일: PC 홈과 같은 계산(일정 + 구독 결제 + 다음 월급일) ──
   const { data: events } = useEvents();
   const { all: subs } = useSubscriptions();
-  const upcomingItems = useMemo<UpcomingItem[]>(() => {
-    const t0 = today;
-    const endKey = toKey(new Date(t0.getTime() + (UPCOMING_DAYS - 1) * DAY_MS));
-    const evs: UpcomingItem[] = expandEvents(events, toKey(t0), endKey).map(
-      ({ event: e, date }) => ({
-        kind: "event",
-        event: e,
-        key: `e-${e.id}-${date}`,
-        date,
-        sortTime: e.allDay ? "" : (e.startTime ?? ""),
-        title: e.title,
-        meta: e.allDay || !e.startTime ? "종일" : e.startTime,
+  const upcoming = useMemo(
+    () =>
+      upcomingItems({
+        events,
+        subs,
+        nextPayday: budget.paydayKnown ? budget.nextPayday : null,
+        payAmount: budget.lastPayAmount,
+        today,
       }),
-    );
-    const bills: UpcomingItem[] = subs
-      .filter((s) => s.status === "active")
-      .flatMap((s) => {
-        const d = nextBillingDate(s, t0);
-        if (!d) return [];
-        const k = toKey(d);
-        if (k > endKey) return [];
-        return [
-          {
-            kind: "sub" as const,
-            sub: s,
-            key: `s-${s.id}`,
-            date: k,
-            sortTime: "",
-            title: s.name,
-            meta: "구독 결제",
-            amount: s.price,
-          },
-        ];
-      });
-    return [...evs, ...bills]
-      .sort(
-        (a, b) =>
-          a.date.localeCompare(b.date) || a.sortTime.localeCompare(b.sortTime),
-      )
-      .slice(0, UPCOMING_MAX);
-  }, [events, subs, today]);
+    [events, subs, budget.paydayKnown, budget.nextPayday, budget.lastPayAmount, today],
+  );
 
   // ── 최근 거래 ──
   const { all: txnsAll, remove: removeTxn } = useTransactions();
@@ -141,6 +105,7 @@ export const MobileHome = ({
 
   // ── 오늘 할 일 (PC 홈 Checklist 와 같은 저장 모양) ──
   const { data: todos, upsert: upsertTodo, remove: removeTodo } = useChecklist();
+  const foundTodoId = useTaskTarget(taskTarget, onTaskTargetTaken);
   const [newTodo, setNewTodo] = useState("");
   const [addingTodo, setAddingTodo] = useState(false);
   const todoPending = useRef(false);
@@ -270,30 +235,18 @@ export const MobileHome = ({
             </button>
           }
         >
-          {upcomingItems.length === 0 ? (
+          {upcoming.length === 0 ? (
             <p className={styles.empty}>앞으로 2주 동안 예정된 일이 없어요</p>
           ) : (
             <ul className={styles.list}>
-              {upcomingItems.map((it) => (
+              {upcoming.map((it) => (
                 <li key={it.key}>
-                  <button
-                    type="button"
-                    className={styles.row}
-                    onClick={() =>
-                      it.kind === "event" ? onOpenEvent(it.event) : onOpenSub(it.sub)
-                    }
-                  >
-                    <span className={styles.when}>
-                      {relDayLabel(it.date, today)}
-                    </span>
-                    <span className={styles.rowMain}>
-                      <span className={styles.rowTitle}>{it.title}</span>
-                      <span className={styles.rowMeta}>{it.meta}</span>
-                    </span>
-                    {it.amount != null && (
-                      <Amount value={it.amount} className={styles.rowAmount} />
-                    )}
-                  </button>
+                  <UpcomingRow
+                    item={it}
+                    when={relDayLabel(toLocalYmd(it.date), today)}
+                    onOpenEvent={onOpenEvent}
+                    onOpenSub={onOpenSub}
+                  />
                 </li>
               ))}
             </ul>
@@ -400,7 +353,8 @@ export const MobileHome = ({
               >
                 <button
                   type="button"
-                  className={styles.todo}
+                  id={`m-todo-${t.id}`}
+                  className={cx(styles.todo, t.id === foundTodoId && styles.todoFound)}
                   aria-pressed={t.done}
                   onClick={() => toggleTodo(t)}
                 >
@@ -454,3 +408,45 @@ export const MobileHome = ({
     </div>
   );
 };
+
+interface UpcomingRowProps extends Pick<MobileHomeProps, "onOpenEvent" | "onOpenSub"> {
+  item: UpcomingItem;
+  /** "오늘" / "내일" / "12.11" */
+  when: string;
+}
+
+/** 일정과 구독은 눌러서 열고, 월급일은 열 화면이 없어 보여 주기만 한다. */
+function UpcomingRow({ item, when, onOpenEvent, onOpenSub }: UpcomingRowProps) {
+  const content = (title: string, meta: string, amount?: ReactNode) => (
+    <>
+      <span className={styles.when}>{when}</span>
+      <span className={styles.rowMain}>
+        <span className={styles.rowTitle}>{title}</span>
+        <span className={styles.rowMeta}>{meta}</span>
+      </span>
+      {amount}
+    </>
+  );
+  if (item.kind === "event") {
+    const { event } = item;
+    return (
+      <button type="button" className={styles.row} onClick={() => onOpenEvent(event)}>
+        {content(event.title, event.allDay || !event.startTime ? "종일" : event.startTime)}
+      </button>
+    );
+  }
+  if (item.kind === "sub") {
+    const { sub } = item;
+    return (
+      <button type="button" className={styles.row} onClick={() => onOpenSub(sub)}>
+        {content(sub.name, "구독 결제", <Amount value={sub.price} className={styles.rowAmount} />)}
+      </button>
+    );
+  }
+  return (
+    <div className={cx(styles.row, styles.rowStatic)}>
+      {content("월급 (예상)", "입금",
+        item.amount > 0 && <Amount value={item.amount} type="in" className={styles.rowAmount} />)}
+    </div>
+  );
+}

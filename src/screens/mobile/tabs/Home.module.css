@@ -125,6 +125,9 @@
   text-align: left;
   cursor: pointer;
 }
+.rowStatic {
+  cursor: default;
+}
 .when {
   flex: 0 0 44px;
   font-size: var(--text-xs);
@@ -247,6 +250,14 @@
 .todoDone {
   color: var(--ink-3);
   text-decoration: line-through;
+}
+/* 검색에서 찾아온 할 일. 형광 위 글자는 다크에서도 어둡게 둔다. */
+.todoFound,
+.todoFound .todoText {
+  color: var(--on-highlight);
+}
+.todoFound {
+  background: var(--highlight);
 }
 .todoTag {
   flex-shrink: 0;
