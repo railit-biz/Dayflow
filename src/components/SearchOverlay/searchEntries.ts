@@ -1,5 +1,6 @@
-import { matches, searchGroup } from "@/data/recordSearch";
-import { memoExcerpt } from "@/data/memos";
+import {
+  byRank, eventReason, matches, memoLine, nameRank, searchGroup, stickyLine, stickyName, transactionReason, txnTitle,
+} from "@/data/recordSearch";
 import type { useRecordSearch } from "@/hooks/useRecordSearch";
 import { DOW } from "@/lib/date";
 import { IMAGE_TOOLS_PUBLIC } from "@/lib/feature-flags";
@@ -81,7 +82,7 @@ export function searchDate(date: string, today: string): string {
 
 const joined = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(" · ");
 
-/** 화면에 보이는 순서대로 묶는다. query 는 앞뒤 공백을 떼고 소문자로 바꾼 검색어다. */
+/** 화면에 보이는 순서대로 묶는다. 페이지 다음은 이름이 가장 잘 맞는 분류부터다. query 는 앞뒤 공백을 떼고 소문자로 바꾼 검색어다. */
 export function searchGroups(query: string, hits: SearchHits, limits: SearchLimits, today: string) {
   const groups: SearchGroup[] = [];
   let shown = 0;
@@ -104,35 +105,41 @@ export function searchGroups(query: string, hits: SearchHits, limits: SearchLimi
     ? PAGE_INDEX.filter((page) => matches(query, page.label, page.sub, `${page.label} ${page.sub}`))
     : PAGE_INDEX.slice(0, SHORTCUT_COUNT), (page) => page);
   if (query) {
-    add("txn", "거래", hits.txnHits, (txn) => ({
+    const later: { rank: number; add: () => void }[] = [];
+    // hits 는 이름이 맞는 것부터라 첫 결과가 그 분류의 순위다.
+    const queue = <T,>(type: SearchEntryType, name: string, rows: readonly T[], nameOf: (row: T) => string, format: (row: T) => SearchEntry) => {
+      if (rows.length) later.push({ rank: nameRank(query, nameOf(rows[0])), add: () => add(type, name, rows, format) });
+    };
+    queue("txn", "거래", hits.txnHits, txnTitle, (txn) => ({
       type: "txn", id: "txns", txn, icon: txn.icon || "cash",
       label: txn.label || txn.note || txn.cat || "(이름 없음)",
-      sub: joined(searchDate(txn.date, today), txn.cat, txn.counterparty),
+      sub: joined(searchDate(txn.date, today), txn.cat, txn.counterparty, transactionReason(query, txn)),
       value: formatAmount(txn.amount, { type: txn.type }),
       valueTone: txn.type === "in" ? "income" : undefined,
     }));
-    add("event", "일정", hits.eventHits, (event) => ({
+    queue("event", "일정", hits.eventHits, (event) => event.title, (event) => ({
       type: "event", id: "calendar", event, icon: "cal",
       label: event.title || "(제목 없음)",
-      sub: event.place || event.cat || "",
+      sub: joined(event.place || event.cat, matches(query, event.cat) && !event.place ? "" : eventReason(query, event)),
       value: [searchDate(event.date, today), event.allDay ? "종일" : event.startTime].filter(Boolean).join(" "),
     }));
-    add("memo", "메모", hits.memoHits, (memo) => ({
+    queue("memo", "메모", hits.memoHits, (memo) => memo.title, (memo) => ({
       type: "memo", id: "memo", memoId: String(memo.id), icon: "note",
-      label: memo.title || "(제목 없음)", sub: memoExcerpt(memo, 60),
+      label: memo.title || "(제목 없음)", sub: memoLine(query, memo),
     }));
-    add("sub", "구독", hits.subHits, (sub) => ({
+    queue("sub", "구독", hits.subHits, (sub) => sub.name, (sub) => ({
       type: "sub", id: "subs", anchor: "sub-" + sub.id, icon: "repeat",
       label: sub.name, sub: sub.cat, value: formatAmount(sub.price),
     }));
-    add("sticky", "스티커", hits.stickyHits, (note) => ({
+    queue("sticky", "스티커", hits.stickyHits, stickyName, (note) => ({
       type: "sticky", id: "home", anchor: "sticky-" + note.id, icon: "pin",
-      label: note.title || note.text.slice(0, 60), sub: note.title ? note.text.slice(0, 60) : "내 보드",
+      label: stickyName(note), sub: stickyLine(query, note) || "내 보드",
     }));
-    add("todo", "할 일", hits.todoHits, (task) => ({
+    queue("todo", "할 일", hits.todoHits, (task) => task.text, (task) => ({
       type: "todo", id: "home", anchor: "todo-" + task.id, icon: "check",
       label: task.text, sub: task.done ? "완료" : "오늘 할 일",
     }));
+    for (const group of byRank(later)) group.add();
   }
   return { groups, total, entries: groups.flatMap((group) => group.hits) };
 }

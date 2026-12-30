@@ -9,7 +9,7 @@ export function useSearchSheet() {
   const query = useDeferredValue(text.trim().toLowerCase());
   const { txnHits, eventHits, memoHits, subHits, stickyHits, todoHits } = useRecordSearch(query, "newest");
   const groups = useMemo(
-    () => query ? searchGroups({ txnHits, eventHits, memoHits, subHits, stickyHits, todoHits }, limits) : [],
+    () => query ? searchGroups(query, { txnHits, eventHits, memoHits, subHits, stickyHits, todoHits }, limits) : [],
     [query, txnHits, eventHits, memoHits, subHits, stickyHits, todoHits, limits],
   );
 

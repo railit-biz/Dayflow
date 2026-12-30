@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchesEvent, matchesMemo, matchesTransaction, searchGroup, transactionSummary } from "@/data/recordSearch";
+import {
+  byName, eventReason, matchesEvent, matchesMemo, matchesTransaction, searchGroup, transactionReason, transactionSummary,
+  memoLine, stickyLine,
+} from "@/data/recordSearch";
 import type { MemoDoc, Txn } from "@/types";
 
 test("메모 미리보기 뒤의 본문과 태그를 찾고 HTML 속성은 제외한다", () => {
@@ -48,4 +51,33 @@ test("PC와 모바일에서 표시된 금액 기호와 일정 날짜·시간을 
   const event = { id: "1", title: "회의", date: txn.date, startTime: "09:30" };
   assert.ok(matchesEvent("2026-12-16 09:30", event));
   assert.ok(matchesEvent("2026-12-16 · 종일", { ...event, allDay: true }));
+});
+
+test("이름이 같은 것, 이름에 든 것, 다른 곳에서 찾은 것 순서로 두고 같은 순위는 순서를 지킨다", () => {
+  const names = ["이마트", "주말 장보기", "코스트코", "장보기", "장보기 목록"];
+  assert.deepEqual(byName("장보기", names, (name) => name), ["장보기", "주말 장보기", "장보기 목록", "이마트", "코스트코"]);
+});
+
+test("보이지 않는 곳에서 찾았을 때만 어디서 찾았는지 적는다", () => {
+  const txn: Txn = { id: 1, label: "이마트", date: "2026-12-16", amount: -3200, type: "out", memo: "주말 장보기" };
+  assert.equal(transactionReason("장보기", txn), "메모: 주말 장보기");
+  assert.equal(transactionReason("이마트", txn), "");
+  assert.equal(transactionReason("3200", txn), "");
+  const long = `${"가".repeat(30)} 장보기 ${"나".repeat(30)}`;
+  assert.match(transactionReason("장보기", { ...txn, memo: long }), /^메모: …가+ 장보기 나+…$/);
+
+  const event = { id: "1", title: "회의", date: txn.date, cat: "업무", memo: "자료 준비" };
+  assert.equal(eventReason("자료", event), "메모: 자료 준비");
+  assert.equal(eventReason("업무", event), "분류: 업무");
+  assert.equal(eventReason("회의", event), "");
+
+  const memo: MemoDoc = {
+    id: 1, title: "회의", folder: "work", tags: ["dayflow"], starred: false, pinned: false, updated: "", word: 0,
+    body: `<p>${"기록 ".repeat(40)}다음 일정</p>`,
+  };
+  assert.match(memoLine("다음 일정", memo), /^….*다음 일정$/);
+  assert.match(memoLine("dayflow", memo), /^#dayflow · 기록/);
+  assert.match(memoLine("회의", memo), /^기록/);
+  assert.equal(stickyLine("우유", { title: "", text: "살 것\n빵\n우유" }), "빵 우유");
+  assert.equal(stickyLine("살 것", { title: "", text: "살 것\n빵" }), "");
 });

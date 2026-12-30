@@ -157,6 +157,30 @@ export function parseQuickTxn(
   };
 }
 
+/** 해석한 값을 사람이 고친 것. from 은 고칠 때 해석돼 있던 값이다. */
+export interface QuickFix {
+  cat?: { type: TxnType; from: string; value: string };
+  date?: { from: string; value: string };
+}
+
+/** 고친 값을 해석 결과에 얹는다. 글을 더 적어 해석이 달라지면 고친 값 대신 새 해석을 따른다. */
+export function applyQuickFix(parsed: QuickParse, type: TxnType, fix: QuickFix, now: Date): QuickParse {
+  const next = { ...parsed };
+  if (fix.cat?.type === type && fix.cat.from === parsed.cat) {
+    next.cat = fix.cat.value;
+    if (parsed.fallbackLabel) next.label = fix.cat.value;
+  }
+  if (fix.date?.from === parsed.date) {
+    const { value } = fix.date;
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    next.date = value;
+    next.dateError = undefined;
+    // 자주 쓰는 기록을 고르면 이 글이 다시 입력칸에 들어가므로 읽을 수 있는 표기만 쓴다.
+    next.dayLabel = value === toLocalYmd(now) ? "오늘" : value === toLocalYmd(yesterday) ? "어제" : value;
+  }
+  return next;
+}
+
 const pad2 = (n: number) => String(n).padStart(2, "0");
 export const nowHm = (d: Date = new Date()) =>
   `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;

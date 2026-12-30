@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement as h, type ComponentProps } from "react";
 import { computeHomeBudget } from "@/lib/home-budget";
+import { upcomingItems } from "@/screens/home/upcomingItems";
 import { budgetHeadline } from "@/screens/mobile/shared/budget";
 import { BudgetCard } from "@/screens/mobile/tabs/home/BudgetCard";
 import { RecentCard } from "@/screens/mobile/tabs/home/RecentCard";
 import { StickyLine } from "@/screens/mobile/tabs/home/StickyLine";
 import { TasksCard } from "@/screens/mobile/tabs/home/TasksCard";
 import { UpcomingCard } from "@/screens/mobile/tabs/home/UpcomingCard";
-import { stickyPreview, upcomingItems } from "@/screens/mobile/tabs/home/upcomingItems";
+import { stickyPreview } from "@/screens/mobile/tabs/home/stickyPreview";
 import type { CalendarEvent, StickyNote, Subscription, Txn } from "@/types";
 
 const noop = () => {};
@@ -22,35 +23,19 @@ const sub = (patch: Partial<Subscription>): Subscription =>
 const txn = (patch: Partial<Txn>): Txn =>
   ({ id: 1, date: TODAY, label: "점심", cat: "식비", amount: 9500, type: "out", ...patch }) as Txn;
 
-test("다가오는 일은 2주 안의 일정과 결제를 날짜와 시각순으로 네 개까지 고른다", () => {
-  const items = upcomingItems(
-    [
-      event({ id: "late", title: "회식", date: "2026-12-24", startTime: "19:00" }),
-      event({ id: "early", title: "리뷰", date: "2026-12-24", startTime: "14:00" }),
-      event({ id: "all", title: "휴가", date: "2027-01-05", allDay: true, startTime: "09:00" }),
-      event({ id: "far", title: "먼 일정", date: "2027-01-06" }),
-    ],
-    [sub({ name: "음악", day: 24 }), sub({ id: 2, name: "멈춤", status: "paused" }), sub({ id: 3, name: "먼 결제", day: 6 })],
-    today,
-  );
-  assert.deepEqual(items.map((item) => [item.date, item.title, item.kind === "event" ? item.time : item.amount]), [
-    ["2026-12-24", "음악", 1000],
-    ["2026-12-24", "리뷰", "14:00"],
-    ["2026-12-24", "회식", "19:00"],
-    ["2027-01-05", "휴가", "종일"],
-  ]);
-  const many = Array.from({ length: 6 }, (_, i) => event({ id: String(i) }));
-  assert.equal(upcomingItems(many, [], today).length, 4);
-});
-
 test("다가오는 일은 배지로 종류를 나누고 비면 안내한다", () => {
   const view = (items: ComponentProps<typeof UpcomingCard>["items"]) => render(h(UpcomingCard, {
-    items, today: TODAY, onOpenCalendar: noop, onOpenEvent: noop, onOpenSub: noop,
+    items, onOpenCalendar: noop, onOpenEvent: noop, onOpenSub: noop,
   }));
-  const filled = view(upcomingItems([event({ title: "리뷰", date: "2026-12-25", startTime: "14:00" })], [sub({ name: "음악" })], today));
+  const filled = view(upcomingItems({
+    events: [event({ title: "리뷰", date: "2026-12-25", startTime: "14:00" })], subs: [sub({ name: "음악" })],
+    nextPayday: new Date(2026, 11, 24), payAmount: 3_000_000, today,
+  }));
   filled.get("region", "다가오는 일");
   assert.match(filled.get("button", /음악/).text, /오늘.*결제.*₩1,000/);
   assert.match(filled.get("button", /리뷰/).text, /25일 금.*일정.*14:00/);
+  assert.match(filled.text, /내일.*입금.*월급 \(예상\).*\+₩3,000,000/);
+  assert.equal(filled.all("button", /월급/).length, 0);
   assert.match(view([]).text, /앞으로 2주 동안 예정된 일이 없어요/);
 });
 
@@ -123,6 +108,10 @@ test("할 일은 체크박스로 보이고 끝낸 일은 접혀 있다", () => {
   const open = tasks({ initialOpen: true, draft: "산책" });
   assert.ok("checked" in open.get("checkbox", "메일 답장").attrs);
   assert.ok(!("disabled" in open.get("button", "할 일 추가").attrs));
+
+  // 검색에서 찾아온 할 일이 끝낸 일이면 접힌 목록을 펼친다.
+  tasks({ foundId: 2 }).get("checkbox", "메일 답장");
+  assert.equal(tasks({ foundId: 1 }).all("checkbox").length, 1);
 
   const empty = tasks({ pending: [], completed: [] });
   empty.field("새 할 일");

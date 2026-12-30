@@ -7,7 +7,7 @@ import { monthlyReport } from "@/lib/monthly-report";
 import { reportText } from "@/screens/txns/reportText";
 import { annualView } from "@/screens/txns/useAnnualReport";
 import { groupLedgerHistory, ledgerFilterCounts } from "@/screens/mobile/tabs/ledgerHistory";
-import { monthCategories, monthSummary, monthTrend } from "@/screens/mobile/tabs/ledgerSummary";
+import { monthCategories, monthDate, monthSummary, monthTrend } from "@/screens/mobile/tabs/ledgerSummary";
 import { CandidateNotice } from "@/screens/mobile/tabs/ledger/AnalysisView";
 import { CategoryCard } from "@/screens/mobile/tabs/ledger/CategoryCard";
 import { DeepAnalysis, ProTeaser } from "@/screens/mobile/tabs/ledger/DeepAnalysis";
@@ -32,11 +32,26 @@ const rows = [
 test("이번 달 요약은 합계·건수와 지난달 비교를 만든다", () => {
   const summary = monthSummary(rows, now);
   assert.deepEqual(summary, {
-    month: "12월", label: "2026년 12월", income: 1_000_000, expense: 11_500, inCount: 1, outCount: 1,
+    current: true, month: "12월", label: "2026년 12월", income: 1_000_000, expense: 11_500, inCount: 1, outCount: 1,
     change: "지난달 이맘때보다 지출 15% 많아요",
   });
   assert.equal(monthSummary([rows[0]], now).change, null);
   assert.equal(monthSummary([rows[0], txn(4, { date: "2026-11-01" })], now).change, "지난달 이맘때와 지출이 같아요");
+});
+
+test("다른 달을 고르면 그 달을 앞 달 전체와 견주고 오지 않은 달은 견주지 않는다", () => {
+  const history = [...rows, txn(5, { date: "2026-11-30", amount: -5_000 }), txn(6, { date: "2026-10-31", amount: -30_000 })];
+  const november = monthSummary(history, now, "2026-11");
+  assert.deepEqual([november.current, november.label, november.expense, november.outCount], [false, "2026년 11월", 15_000, 2]);
+  assert.equal(november.change, "10월보다 지출 50% 적어요");
+  assert.equal(monthSummary(history, now, "2026-10").change, null);
+  assert.equal(monthSummary(history, now, "2027-01").change, null);
+  assert.equal(monthSummary([txn(1, { date: "2026-01-02" }), txn(2, { date: "2025-12-02" })], now, "2026-01").change, "12월과 지출이 같아요");
+
+  const card = render(h(SummaryCard, { budget: computeHomeBudget(history, [], now), summary: november, onAddIncome: noop }));
+  assert.equal(card.get("region").name, "2026년 11월 · 지출");
+  assert.doesNotMatch(card.text, /D-|수입 기록하기/);
+  assert.equal(monthTrend(history, monthDate("2026-11", now)).at(-1)?.label, "11월");
 });
 
 test("요약 카드는 급여 기록이 없으면 지출과 수입 기록하기를 보인다", () => {
@@ -58,9 +73,9 @@ test("거래 아래 한 줄에 시각·분류·상대방을 적는다", () => {
 });
 
 const list = (txns: Txn[], patch: Partial<ComponentProps<typeof HistoryList>> = {}) => render(h(HistoryList, {
-  scope: "all", month: null, counts: ledgerFilterCounts(txns), days: historyDays(groupLedgerHistory(txns, "all"), TODAY),
+  scope: "all", month: "2026-12", earlierMonth: null, counts: ledgerFilterCounts(txns), days: historyDays(groupLedgerHistory(txns, "all"), TODAY),
   hasMore: false, hasTxns: txns.length > 0, status: "success",
-  onScope: noop, onMore: noop, onImport: noop, onAllMonths: noop, onAdd: noop, onOpenTxn: noop, onDeleteTxn: async () => {}, ...patch,
+  onScope: noop, onMore: noop, onImport: noop, onMonth: noop, onAdd: noop, onOpenTxn: noop, onDeleteTxn: async () => {}, ...patch,
 }));
 
 test("내역은 날짜로 묶고 행마다 수정·삭제를 둔다", () => {
@@ -74,8 +89,9 @@ test("내역은 날짜로 묶고 행마다 수정·삭제를 둔다", () => {
   assert.equal(view.get("button", "미분류 0").attrs["aria-pressed"], "false");
   view.get("button", "지난 기록 더 보기");
   view.get("button", "거래 가져오기");
-  assert.equal(view.all("button", "모든 달 보기").length, 0);
-  list(rows, { month: "2026-12" }).get("button", "모든 달 보기");
+  // 이 달을 다 본 뒤에만 앞선 달로 이어 준다.
+  assert.equal(list(rows, { hasMore: true, earlierMonth: "2026-11" }).all("button", /내역 보기/).length, 0);
+  list(rows, { earlierMonth: "2026-11" }).get("button", "2026년 11월 내역 보기");
 });
 
 test("내역이 비면 불러오는 중·실패·기록 없음·조건 없음을 구분한다", () => {
@@ -83,7 +99,8 @@ test("내역이 비면 불러오는 중·실패·기록 없음·조건 없음을
   assert.equal(list([], { status: "error" }).get("alert").text, "거래를 불러오지 못했어요");
   list([]).get("button", "기록하기");
   const filtered = list([], { hasTxns: true });
-  assert.match(filtered.text, /해당 조건의 거래가 없어요/);
+  assert.match(filtered.text, /12월에 기록한 거래가 없어요/);
+  assert.match(list([], { hasTxns: true, scope: "in" }).text, /해당 조건의 거래가 없어요/);
   assert.equal(filtered.all("button", "기록하기").length, 0);
 });
 
@@ -101,7 +118,7 @@ test("소비 리포트는 이번 달 기록이 없어도 이름을 지킨다", (
 test("분류별 지출은 비율과 금액을, 없으면 안내를 보인다", () => {
   const view = render(h(CategoryCard, monthCategories([txn(1, { amount: -300 }), txn(2, { cat: "카페", amount: -100 })], now)));
   assert.match(view.text, /합계 ₩400.*식비 75%.*₩300.*카페 25%.*₩100/);
-  assert.match(render(h(CategoryCard, monthCategories([], now))).text, /이번 달 지출 내역이 없어요/);
+  assert.match(render(h(CategoryCard, monthCategories([], now))).text, /지출 내역이 없어요/);
 });
 
 test("월별 흐름은 이번 달을 끝에 두고 문장 하나로 읽힌다", () => {

@@ -1,6 +1,7 @@
-import { useId, type Ref } from "react";
+import { useId, useState, type Ref } from "react";
+import { Icon } from "@/components/Icon";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
-import { Amount, Badge, Chip, Field } from "@/components/ui";
+import { Amount, Button, Chip, Field } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import type { FrequentRecord, QuickParse } from "@/lib/txn-parse";
 import type { TxnType } from "@/types";
@@ -15,6 +16,10 @@ export interface QuickTxnFieldsProps {
   onTextChange: (text: string) => void;
   /** 해석 결과. 아직 적지 않았으면 null */
   parsed: QuickParse | null;
+  /** 고를 수 있는 분류 */
+  cats: readonly string[];
+  onCat: (cat: string) => void;
+  onDate: (date: string) => void;
   frequent: readonly FrequentRecord[];
   onPick: (record: FrequentRecord) => void;
   saving: boolean;
@@ -22,11 +27,13 @@ export interface QuickTxnFieldsProps {
   inputRef?: Ref<HTMLInputElement>;
 }
 
-/** 유형 → 한 줄 입력 → 해석 결과 → 자주 쓰는 기록 */
+/** 유형 → 한 줄 입력 → 해석 결과(누르면 분류와 날짜를 그 자리에서 고친다) → 자주 쓰는 기록 */
 export function QuickTxnFields({
-  type, onTypeChange, text, onTextChange, parsed, frequent, onPick, saving, onSubmit, inputRef,
+  type, onTypeChange, text, onTextChange, parsed, cats, onCat, onDate, frequent, onPick, saving, onSubmit, inputRef,
 }: QuickTxnFieldsProps) {
   const id = useId();
+  const [editing, setEditing] = useState<"cat" | "date" | null>(null);
+  const toggle = (part: "cat" | "date") => setEditing((current) => (current === part ? null : part));
   return (
     <form
       className={f.form}
@@ -62,14 +69,49 @@ export function QuickTxnFields({
             </p>
             <div className={styles.summary}>
               <span className={cx(fields.ellipsis, styles.label)}>{parsed.label}</span>
-              <Badge tone="highlight">{parsed.cat}</Badge>
-              <Badge className={styles.day}>{parsed.dayLabel}</Badge>
+              <Button className={styles.part} disabled={saving} aria-expanded={editing === "cat"}
+                aria-label={`분류 ${parsed.cat} 고치기`} onClick={() => toggle("cat")}>
+                <span className={fields.ellipsis}>{parsed.cat}</span>
+                <Icon name="chevronDown" size={14} />
+              </Button>
+              <Button className={styles.part} disabled={saving} aria-expanded={editing === "date"}
+                aria-label={`날짜 ${parsed.dayLabel} 고치기`} onClick={() => toggle("date")}>
+                {parsed.dayLabel}
+                <Icon name="chevronDown" size={14} />
+              </Button>
             </div>
           </>
         ) : (
           <p className={styles.empty}>적은 내용이 여기에 보여요</p>
         )}
       </div>
+
+      {parsed && editing === "cat" && (
+        <div className={f.group} role="group" aria-labelledby={`${id}-cat`}>
+          <span id={`${id}-cat`} className={f.groupLabel}>분류 고르기</span>
+          <div className={f.catGrid}>
+            {cats.map((name) => (
+              <Chip
+                key={name}
+                selected={parsed.cat === name}
+                className={name.length > 3 ? f.wide : undefined}
+                disabled={saving}
+                onClick={() => {
+                  onCat(name);
+                  setEditing(null);
+                }}
+              >
+                <span className={fields.ellipsis}>{name}</span>
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+      {parsed && editing === "date" && (
+        <Field label="날짜" labelPosition="inside">
+          <input type="date" value={parsed.date} disabled={saving} onChange={(e) => onDate(e.target.value)} />
+        </Field>
+      )}
 
       {frequent.length > 0 && (
         <div className={f.group} role="group" aria-labelledby={`${id}-freq`}>

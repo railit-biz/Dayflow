@@ -64,6 +64,16 @@ test("거래와 일정 줄은 날짜와 값을 보이고 결제수단은 넣지 
   ]);
 });
 
+test("페이지 다음에는 이름이 맞는 분류를 먼저 두고 화살표 순서도 따른다", () => {
+  const { groups, entries } = searchGroups("장보기", {
+    ...none,
+    txnHits: [txn(1, { label: "이마트", memo: "주말 장보기" })],
+    todoHits: [{ id: 1, text: "장보기", done: false }],
+  }, {}, TODAY);
+  assert.deepEqual(groups.map(({ heading, start }) => [heading, start]), [["할 일 · 1개", 0], ["거래 · 1개", 1]]);
+  assert.deepEqual(entries.map(({ sub }) => sub), ["오늘 할 일", "12.15 화 · 식비 · 메모: 주말 장보기"]);
+});
+
 test("결과는 분류 이름의 영역으로 묶이고 고른 줄만 표시된다", () => {
   const { groups } = searchGroups("없는페이지", { ...none, txnHits: [1, 2, 3, 4].map((id) => txn(id)) }, {}, TODAY);
   const view = results({ groups, cursor: 1 });

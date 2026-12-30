@@ -9,20 +9,20 @@ interface SummaryCardProps {
   onAddIncome: () => void;
 }
 
-/** 이번 달 요약. 급여 기록이 없으면 남은 예산 대신 지출을 보인다. */
+/** 고른 달 요약. 지난달이거나 급여 기록이 없으면 남은 예산 대신 지출을 보인다. */
 export function SummaryCard({ budget, summary, onAddIncome }: SummaryCardProps) {
-  const hasBudget = budget.tone !== "empty" && budget.tone !== "noIncome";
+  const hasBudget = summary.current && budget.tone !== "empty" && budget.tone !== "noIncome";
   return (
     <Card as="section" padding="sm" aria-labelledby="m-led-h" className={styles.summary}>
       <div className={styles.summaryHead}>
         <h2 id="m-led-h">{summary.label} · {hasBudget ? "남은 예산" : "지출"}</h2>
-        {budget.tone !== "empty" && <Badge tone="highlight">{paydayBadge(budget)}</Badge>}
+        {summary.current && budget.tone !== "empty" && <Badge tone="highlight">{paydayBadge(budget)}</Badge>}
       </div>
       <p className={styles.balance}>
         <Amount value={hasBudget ? budget.remaining : summary.expense} size="2xl" className={styles.balanceAmount} />
       </p>
       {summary.change && <p className={styles.summaryNote}>{summary.change}</p>}
-      {budget.tone === "noIncome" && (
+      {summary.current && budget.tone === "noIncome" && (
         <p className={styles.summaryNote}>
           월급을 기록하면 남은 예산을 보여 드려요. <TextLink onClick={onAddIncome}>수입 기록하기</TextLink>
         </p>

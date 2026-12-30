@@ -40,6 +40,26 @@ function usePinDraft() {
   return { draft, setDraft, saving, error, cancel, run };
 }
 
+/** 마지막으로 지운 정보. 되돌리거나 다른 것을 지우거나 새로 추가할 때까지 되돌릴 수 있다. */
+function usePinUndo(restore: (pin: Omit<Pin, "id">) => Promise<unknown>) {
+  const [removed, setRemoved] = useState<Pin | null>(null);
+  const { saving, error, cancel, run } = usePinDraft();
+  return {
+    removed, saving, error,
+    remember: (pin: Pin | null) => {
+      setRemoved(pin);
+      cancel();
+    },
+    undo: async (pin: Pin) => {
+      const { id: _id, ...content } = pin;
+      await run(async () => {
+        await restore(content);
+        setRemoved((current) => (current === pin ? null : current));
+      }, "되돌리지 못했어요. 잠시 후 다시 시도해 주세요.");
+    },
+  };
+}
+
 export type PinnedInfoCardProps = PaperProps;
 
 type Pin = PinnedInfo;
@@ -66,11 +86,15 @@ export interface PinnedInfoViewProps extends PaperProps {
 export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: PinnedInfoViewProps) {
   const { draft, setDraft, saving, error, cancel, run } = usePinDraft();
   const addButton = useRef<HTMLButtonElement>(null);
+  const undo = usePinUndo(upsert);
   const size = onBoard ? "sm" : "md";
   const addPin = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = draft?.trim();
-    if (value) void run(() => upsert({ label: "", value }), SAVE_FAILED);
+    if (value) void run(async () => {
+      await upsert({ label: "", value });
+      undo.remember(null);
+    }, SAVE_FAILED);
   };
 
   return (
@@ -112,7 +136,10 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
             <PinRow
               key={p.id}
               pin={p}
-              onRemove={() => remove(p.id)}
+              onRemove={async () => {
+                await remove(p.id);
+                undo.remember(p);
+              }}
               onUpdate={(next) => upsert(next)}
               addButton={addButton}
               size={size}
@@ -120,7 +147,32 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
           ))}
         </ul>
       )}
+      <UndoLine pin={undo.removed} size={size} saving={undo.saving} error={undo.error}
+        onUndo={(pin) => {
+          void undo.undo(pin);
+          addButton.current?.focus({ preventScroll: true });
+        }} />
     </Panel>
+  );
+}
+
+interface UndoLineProps {
+  pin: Pin | null;
+  size: "sm" | "md";
+  saving: boolean;
+  error: string;
+  onUndo: (pin: Pin) => void;
+}
+
+/** 삭제는 확인 없이 바로 하고, 대신 여기서 되돌린다. 지웠다는 말이 읽히도록 영역은 늘 둔다. */
+export function UndoLine({ pin, size, saving, error, onUndo }: UndoLineProps) {
+  return (
+    <div role="status" className={pin ? styles.pinUndo : undefined}>
+      {pin && <>
+        <span>{error || `"${pinLine(pin)}" 지웠어요`}</span>
+        <Button size={size} variant="ghost" disabled={saving} onClick={() => onUndo(pin)}>되돌리기</Button>
+      </>}
+    </div>
   );
 }
 

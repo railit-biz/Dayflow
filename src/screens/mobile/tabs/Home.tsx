@@ -10,6 +10,7 @@ import { monthProgress } from "@/lib/month-progress";
 import { DailyLogCard } from "@/screens/home/DailyLogCard";
 import { HomeWidgets } from "@/screens/home/HomeWidgets";
 import { PinnedInfoCard } from "@/screens/home/PinnedInfoCard";
+import { upcomingItems } from "@/screens/home/upcomingItems";
 import type { MonthBudget } from "@/screens/mobile/shared/budget";
 import { showToast } from "@/screens/mobile/shared/Toast";
 import type { CalendarEvent, Subscription, Txn, TxnType } from "@/types";
@@ -18,8 +19,8 @@ import { RecentCard } from "./home/RecentCard";
 import { StickyLine } from "./home/StickyLine";
 import { TasksCard } from "./home/TasksCard";
 import { UpcomingCard } from "./home/UpcomingCard";
-import { upcomingItems } from "./home/upcomingItems";
 import { useHomeTasks } from "./home/useHomeTasks";
+import { useTaskTarget, type TaskTarget } from "./home/useTaskTarget";
 import styles from "./Home.module.css";
 
 const RECENT_MAX = 3;
@@ -31,6 +32,9 @@ export interface MobileHomeProps {
   onOpenEvent: (event: CalendarEvent) => void;
   onOpenSub: (sub: Subscription) => void;
   onAddTxn: (type: TxnType) => void;
+  /** 검색에서 고른 할 일. 그 자리까지 스크롤한 뒤 onTaskTargetTaken 으로 비운다. */
+  taskTarget: TaskTarget | null;
+  onTaskTargetTaken: () => void;
 }
 
 /** 모바일 홈 — 값을 모아 카드에 내려 준다. 순서와 숨김은 HomeWidgets 가 정한다. */
@@ -41,6 +45,8 @@ export const MobileHome = ({
   onOpenEvent,
   onOpenSub,
   onAddTxn,
+  taskTarget,
+  onTaskTargetTaken,
 }: MobileHomeProps) => {
   const today = useToday();
   const todayKey = toLocalYmd(today);
@@ -49,7 +55,14 @@ export const MobileHome = ({
   const { all: txns, remove: removeTxn } = useTransactions();
   const { data: stickies } = useStickyNotes();
   const tasks = useHomeTasks();
-  const upcoming = useMemo(() => upcomingItems(events, subs, today), [events, subs, today]);
+  const foundId = useTaskTarget(taskTarget, onTaskTargetTaken);
+  const upcoming = useMemo(() => upcomingItems({
+    events,
+    subs,
+    nextPayday: budget.paydayKnown ? budget.nextPayday : null,
+    payAmount: budget.lastPayAmount,
+    today,
+  }), [events, subs, budget, today]);
   const recentTxns = useMemo(() => selectRecent(txns, RECENT_MAX), [txns]);
 
   return (
@@ -60,7 +73,6 @@ export const MobileHome = ({
         upcoming: (
           <UpcomingCard
             items={upcoming}
-            today={todayKey}
             onOpenCalendar={() => onNavigate("calendar")}
             onOpenEvent={onOpenEvent}
             onOpenSub={onOpenSub}
@@ -78,7 +90,7 @@ export const MobileHome = ({
         sticky: stickies[0] && (
           <StickyLine note={stickies[0]} total={stickies.length} onOpen={() => onNavigate("memo")} />
         ),
-        tasks: <TasksCard {...tasks} />,
+        tasks: <TasksCard {...tasks} foundId={foundId} />,
         log: <DailyLogCard />,
         pinned: <PinnedInfoCard />,
       }} />

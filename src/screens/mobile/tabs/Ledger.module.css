@@ -4,3 +4,10 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+/* 월 이동. 앞 달로 넘어갈 때 포커스를 받지만 누르는 곳은 아니라 테두리는 그리지 않는다. */
+.month {
+  display: flex;
+  justify-content: center;
+  outline: none;
+}

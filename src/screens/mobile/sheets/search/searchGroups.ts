@@ -1,5 +1,6 @@
-import { memoPlainText } from "@/data/memos";
-import { searchGroup } from "@/data/recordSearch";
+import {
+  byRank, eventReason, memoLine, nameRank, searchGroup, stickyLine, stickyName, transactionReason, txnTitle,
+} from "@/data/recordSearch";
 import { formatBillingRule } from "@/data/subscriptions";
 import { inferIcon } from "@/data/transactions";
 import type { CalendarEvent, ChecklistTask, MemoDoc, StickyNote, Subscription, Txn, TxnType } from "@/types";
@@ -46,30 +47,34 @@ export const PER_GROUP = 5;
 const md = (ymd: string) => `${Number(ymd.slice(5, 7))}.${Number(ymd.slice(8, 10))}`;
 const join = (...parts: Array<string | false | undefined>) => parts.filter(Boolean).join(" · ");
 
-/** 찾은 기록을 분류별 목록으로. 결과가 없는 분류는 뺀다. limits 는 분류마다 펼친 개수. */
-export function searchGroups(records: SearchRecords, limits: Readonly<Record<string, number>>): SearchGroup[] {
-  const group = <T,>(label: string, items: T[], toHit: (item: T) => SearchHit): SearchGroup => ({
+/**
+ * 찾은 기록을 분류별 목록으로. 이름이 가장 잘 맞는 분류가 먼저 오고, 결과가 없는 분류는 뺀다.
+ * records 는 분류 안에서 이미 이름순으로 정렬돼 있다. limits 는 분류마다 펼친 개수.
+ */
+export function searchGroups(query: string, records: SearchRecords, limits: Readonly<Record<string, number>>): SearchGroup[] {
+  const group = <T,>(label: string, items: T[], nameOf: (item: T) => string, toHit: (item: T) => SearchHit) => ({
     label,
+    rank: items.length ? nameRank(query, nameOf(items[0])) : 2,
     ...searchGroup(items, limits[label] ?? PER_GROUP, toHit),
   });
 
-  return [
-    group("거래", records.txnHits, (txn) => ({
+  const groups = [
+    group("거래", records.txnHits, txnTitle, (txn) => ({
       key: `t-${txn.id}`,
       icon: inferIcon(txn),
-      title: txn.label || txn.cat || "거래",
-      sub: join(md(txn.date), txn.cat, txn.counterparty),
+      title: txnTitle(txn) || "거래",
+      sub: join(md(txn.date), txn.cat, txn.counterparty, transactionReason(query, txn)),
       amount: { value: txn.amount, type: txn.type === "in" ? "in" : "out" },
       pick: { kind: "txn", txn },
     })),
-    group("일정", records.eventHits, (event) => ({
+    group("일정", records.eventHits, (event) => event.title, (event) => ({
       key: `e-${event.id}`,
       icon: "cal",
       title: event.title,
-      sub: join(md(event.date), event.allDay ? "종일" : event.startTime, event.place),
+      sub: join(md(event.date), event.allDay ? "종일" : event.startTime, event.place, eventReason(query, event)),
       pick: { kind: "event", event },
     })),
-    group("구독", records.subHits, (sub) => ({
+    group("구독", records.subHits, (sub) => sub.name, (sub) => ({
       key: `s-${sub.id}`,
       icon: "repeat",
       title: sub.name,
@@ -77,21 +82,21 @@ export function searchGroups(records: SearchRecords, limits: Readonly<Record<str
       amount: { value: sub.price },
       pick: { kind: "sub", sub },
     })),
-    group("메모", records.memoHits, (memo) => ({
+    group("메모", records.memoHits, (memo) => memo.title, (memo) => ({
       key: `m-${memo.id}`,
       icon: "note",
       title: memo.title || "제목 없음",
-      sub: memoPlainText(memo.body).slice(0, 60),
+      sub: memoLine(query, memo),
       pick: { kind: "memo", memo },
     })),
-    group("스티커", records.stickyHits, (note) => ({
+    group("스티커", records.stickyHits, stickyName, (note) => ({
       key: `n-${note.id}`,
       icon: "pin",
-      title: note.title || note.text.split("\n")[0] || "스티커",
-      sub: note.title ? note.text.split("\n")[0] : "",
+      title: stickyName(note) || "스티커",
+      sub: stickyLine(query, note),
       pick: { kind: "sticky", note },
     })),
-    group("할 일", records.todoHits, (task) => ({
+    group("할 일", records.todoHits, (task) => task.text, (task) => ({
       key: `c-${task.id}`,
       icon: "check",
       title: task.text,
@@ -99,4 +104,5 @@ export function searchGroups(records: SearchRecords, limits: Readonly<Record<str
       pick: { kind: "todo", task },
     })),
   ].filter(({ total }) => total > 0);
+  return byRank(groups);
 }

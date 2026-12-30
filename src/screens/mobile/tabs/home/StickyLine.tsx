@@ -1,7 +1,7 @@
 import { Icon } from "@/components/Icon";
 import { cx } from "@/components/ui/cx";
 import type { StickyNote } from "@/types";
-import { stickyPreview } from "./upcomingItems";
+import { stickyPreview } from "./stickyPreview";
 import styles from "../Home.module.css";
 
 /** 맨 위 스티커 한 장의 미리 보기. 누르면 메모 탭으로 간다. */

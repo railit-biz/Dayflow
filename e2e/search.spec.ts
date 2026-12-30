@@ -25,9 +25,13 @@ test("빠른 검색은 분류마다 3개만 보이고 더 보기를 누르면 �
   // 입력칸으로 돌아와 새로 나온 첫 거래부터 화살표를 이어서 쓴다.
   await expect(input).toBeFocused();
   const status = search.getByRole("status");
-  await expect(status).toHaveText(/표시한 \d+개 중 4번째, /);
+  // 이름이 맞는 분류가 거래보다 먼저 올 수 있어 앞에 보이는 줄 수를 더한다. "더 보기" 는 목록 밖에 있다.
+  const names = await search.getByRole("region").evaluateAll((regions) =>
+    regions.map((region) => ({ txns: region.textContent?.startsWith("거래 ·"), rows: region.querySelectorAll("li").length })));
+  const before = names.slice(0, names.findIndex(({ txns }) => txns)).reduce((sum, { rows }) => sum + rows, 0);
+  await expect(status).toHaveText(new RegExp(`표시한 \\d+개 중 ${before + 4}번째, `));
   await page.keyboard.press("ArrowDown");
-  await expect(status).toHaveText(/표시한 \d+개 중 5번째, /);
+  await expect(status).toHaveText(new RegExp(`표시한 \\d+개 중 ${before + 5}번째, `));
 
   // 검색어를 바꾸면 다시 3개부터 보인다.
   await input.fill("스타벅스");

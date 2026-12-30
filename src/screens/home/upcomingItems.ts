@@ -33,9 +33,9 @@ export interface UpcomingSource {
 }
 
 const RANK = { payday: 0, sub: 1, event: 2 };
-const timeOf = (item: Source) => (item.kind === "event" ? (item.event.startTime ?? "") : "");
+const timeOf = (item: Source) => (item.kind === "event" && !item.event.allDay ? (item.event.startTime ?? "") : "");
 
-/** 오늘부터 14일 동안의 일정·구독 결제와 다음 급여일을 날짜순으로 최대 6줄. 같은 날은 입금, 결제, 일정(시간순) 차례다. */
+/** PC·모바일 홈이 함께 쓴다. 오늘부터 14일 동안의 일정·구독 결제와 다음 급여일을 날짜순으로 최대 6줄. 같은 날은 입금, 결제, 일정(시간순) 차례다. */
 export function upcomingItems({ events, subs, nextPayday, payAmount, today }: UpcomingSource): UpcomingItem[] {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const todayKey = toLocalYmd(start);

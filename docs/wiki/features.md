@@ -71,7 +71,7 @@ flowchart LR
 | 저축 목표 | `?tab=goals` | 목표 목록과 추가·수정 폼 |
 | 반복 · 자동 분류 | `?tab=auto` | 반복 거래, 정기결제 후보, 자동 분류 규칙 |
 
-모바일은 맨 위 칩으로 같은 다섯 보기를 나눈다. 내역은 날짜별로 묶어 더 보기로 늘리고, 요약과 분석은 이번 달만 보여 준다. 정기결제 후보 알림은 분석에 있다. PC 탭은 옮길 때마다 뒤로가기로 돌아오지만, 모바일 칩은 방문 기록을 쌓지 않는다. "예산 보기"·"확인하기" 링크만 쌓는다.
+모바일은 맨 위 칩으로 같은 다섯 보기를 나눈다. 내역과 분석은 맨 위에서 고른 달을 보여 준다. 내역은 날짜별로 묶어 더 보기로 늘리고, 다 보면 앞선 달로 이어 준다. 남은 예산과 예산 초과 알림은 이번 달에만 나온다. 정기결제 후보 알림은 분석에 있다. PC 탭은 옮길 때마다 뒤로가기로 돌아오지만, 모바일 칩은 방문 기록을 쌓지 않는다. "예산 보기"·"확인하기" 링크만 쌓는다.
 
 ```mermaid
 flowchart TD
@@ -168,7 +168,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 거래: `src/lib/txn-parse.ts` 의 `parseQuickTxn`. 금액은 `8천`·`4.5k`·`3만5천`·`12000원` 을 읽고, 숫자가 여럿이면 가장 큰 값을 쓴다. 영문 바로 뒤 숫자(`GS25`)는 상호로 본다. 날짜는 `src/lib/quick-txn-date.ts` (오늘·어제·그제·그저께·내일·모레, `3월 2일`, `3/2`, `2025-12-31`). 분류 학습은 `src/lib/category-history.ts` (같은 거래명에 쓴 분류가 하나뿐일 때만), 상태는 `src/hooks/useQuickTxn.ts`.
+- 거래: `src/lib/txn-parse.ts` 의 `parseQuickTxn`. 금액은 `8천`·`4.5k`·`3만5천`·`12000원` 을 읽고, 숫자가 여럿이면 가장 큰 값을 쓴다. 영문 바로 뒤 숫자(`GS25`)는 상호로 본다. 날짜는 `src/lib/quick-txn-date.ts` (오늘·어제·그제·그저께·내일·모레, `3월 2일`, `3/2`, `2025-12-31`). 분류 학습은 `src/lib/category-history.ts` (같은 거래명에 쓴 분류가 하나뿐일 때만), 상태는 `src/hooks/useQuickTxn.ts`. 모바일에서 해석 결과를 눌러 고친 분류·날짜는 `applyQuickFix` 가 얹는다. 글을 더 적어 해석이 달라지면 고친 값은 버린다.
 - 일정: `src/lib/event-parse.ts` 의 `parseEvent`. 카테고리 → 반복(매일·매주·매월) → 날짜(내일·모레·`5/15`·`다음 주 금요일`·`금요일`) → 종일 → 시간 순으로 토큰을 지우고, 남은 글자를 제목으로 쓴다.
 - 화면: PC 는 `src/screens/ledger/TxnModalQuick.tsx`(상태 `useQuickEntry`, 저장할 수 있는지 `quickEntry.ts`), `src/screens/calendar/EventQuick.tsx`(계산 `quickEvent.ts`). 모바일은 `src/screens/mobile/sheets/AddTxnSheet.tsx`, `src/screens/mobile/sheets/AddEventSheet.tsx`. 홈 상단 입력(`Topbar` 의 `onQuickEntry`)은 거래 모달에 글을 넘긴다.
 - 분류 목록: `OUT_CATS`·`IN_CATS` 는 입력 폼, 가져오기, 반복 거래가 함께 쓴다. 단서가 없으면 지출은 `기타`, 수입은 `월급` 이다(`fallbackCat`). 상호에도 흔한 `카페`·`외식`·`식비` 는 자리를 가려 읽는다(`NAMED_CATS`). "야외식당"은 외식이 아니고 "외식비"는 식비가 아니라 외식이다. 이미 쓰는 분류는 `catsWith` 가 기본 목록 뒤에 붙인다.
@@ -297,7 +297,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- 화면: PC 는 분석 탭(`src/screens/txns/TxnsAnalysis.tsx`)의 `ReportCard` 가 고른 달을, 모바일은 분석 보기(`src/screens/mobile/tabs/ledger/AnalysisView.tsx`)의 `ReportCard` 가 이번 달만 보여 준다. 문장은 `src/screens/txns/reportText.ts` 를 함께 쓴다.
+- 화면: PC 는 분석 탭(`src/screens/txns/TxnsAnalysis.tsx`)의 `ReportCard` 가 고른 달을, 모바일은 분석 보기(`src/screens/mobile/tabs/ledger/AnalysisView.tsx`)의 `ReportCard` 도 고른 달을 보여 준다. 문장은 `src/screens/txns/reportText.ts` 를 함께 쓴다.
 - 로직: `src/lib/monthly-report.ts` 의 `monthlyReport(rows, month, today)`. 미래 달이거나 그 달 기록이 없으면 `null` 을 돌려주고 카드를 숨긴다.
 - 규칙: 이번 달이면 오늘 이후 일자의 거래를 두 달 모두에서 뺀다. 구독 비중은 분류 이름이 정확히 `구독` 인 지출만 센다(구독 화면 데이터와 무관). 예상 수지는 현재 수입에서 일평균 지출 × 그 달 일수를 뺀 값이다.
 - Pro: 분류별 전월·당월 지출과 증감 표(`comparison`)와 절약 가능액(`potential`)을 보여 준다. 절약 가능액은 전월에도 지출이 있던 카페·쇼핑·여가·외식 분류의 증가분 합이다(가정치). PC 는 `SpendingComparison`, 모바일은 `DeepAnalysis` 가 보여 준다. 무료는 연간 분석까지 묶은 안내(PC `DeepAnalysisCard`, 모바일 `ProTeaser`)를 본다. 플랜을 확인하는 중이거나 확인하지 못했으면 둘 다 그리지 않는다(`src/screens/txns/useDeepAnalysis.ts` 를 함께 쓴다).
@@ -323,7 +323,7 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 로직: `src/lib/home-budget.ts` 의 `computeHomeBudget(txns, subs, now, paydaySetting)`.
-- 화면: `src/screens/home/HomePage.tsx`(값은 `useHomeData`), `src/screens/home/BudgetHero.tsx`, `src/screens/home/Upcoming.tsx` (다가오는 일정·구독·월급일, 계산 `upcomingItems.ts`). 모바일은 `src/screens/mobile/tabs/home/BudgetCard.tsx` 와 `src/screens/mobile/shared/budget.ts` 의 `useMonthBudget`, `paydayBadge`.
+- 화면: `src/screens/home/HomePage.tsx`(값은 `useHomeData`), `src/screens/home/BudgetHero.tsx`, `src/screens/home/Upcoming.tsx` (다가오는 일정·구독·월급일, 계산 `upcomingItems.ts` 는 모바일 홈도 쓴다). 모바일은 `src/screens/mobile/tabs/home/BudgetCard.tsx`, `src/screens/mobile/tabs/home/UpcomingCard.tsx` 와 `src/screens/mobile/shared/budget.ts` 의 `useMonthBudget`, `paydayBadge`.
 - 규칙: 예산은 이번 달 오늘까지의 급여 입금 합(`inferPayday`)이다. 급여 기록이 없으면 기본값을 꾸며 넣지 않고 `noIncome` 톤을 쓴다. 오늘의 예산은 (남은 돈 − 다음 급여일 전날까지 결제될 활성 구독료) ÷ 남은 일수이고, 음수면 0 이다. 이번 달 지출로 이미 기록한 결제(같은 날짜·이름·금액)는 예정액에서 한 건만 뺀다(`pendingBills`). 상태는 거래의 분류별 예산과 같은 `budgetUsage`(`src/lib/budget-status.ts`)로 정한다. 85%부터 `tight`("예산이 얼마 안 남았어요"), 쓴 돈이 예산 이상이면 `over` 다. 돈이 조금이라도 남았으면 반올림해 100%로 보여도 `over` 가 아니다.
 
 </details>
@@ -527,7 +527,7 @@ flowchart LR
 
 - 화면: `src/components/SearchOverlay/SearchOverlay.tsx`(상태 `useSearchOverlay`), 결과 묶음과 메뉴 목록은 `src/components/SearchOverlay/searchEntries.ts`, 검색창 틀 `SearchFrame` 은 메모 빠른 검색과 함께 쓴다. 단축키와 결과 이동은 `app/dashboard/layout.tsx` 의 `navigateFromSearch` 에 있다. 모바일은 `src/screens/mobile/sheets/SearchSheet.tsx`(결과 묶음 `search/searchGroups.ts`).
 - 로직: `src/hooks/useRecordSearch.ts` (목록별 필터, PC·모바일 공용), `src/data/recordSearch.ts` (`matchesTransaction`, `matchesEvent`, `matchesMemo`, `searchGroup`).
-- 규칙: 검색어는 호출부에서 trim·소문자로 바꿔 넘긴다. 거래는 금액 숫자와 표시 금액 기호(`₩`, `,`, `+`, `−`)로도 찾고, 일정은 "날짜 시간" 조합으로도 찾는다. 결과를 고르면 거래·일정은 모달, 메모는 `?id=`, 구독·스티커·할 일은 `#sub-…`·`#sticky-…`·`#todo-…` 앵커로 이동한다.
+- 규칙: 검색어는 호출부에서 trim·소문자로 바꿔 넘긴다. 거래는 금액 숫자와 표시 금액 기호(`₩`, `,`, `+`, `−`)로도 찾고, 일정은 "날짜 시간" 조합으로도 찾는다. 이름이 맞는 것(같음 → 들어 있음)이 분류 안에서도, 분류끼리도 먼저 온다(`byName`·`byRank`). 줄에 보이지 않는 곳(거래 메모 등)에서 찾았으면 "메모: …"처럼 까닭을 적는다. PC 에서 결과를 고르면 거래·일정은 모달, 메모는 `?id=`, 구독·스티커·할 일은 `#sub-…`·`#sticky-…`·`#todo-…` 앵커로 이동한다. 모바일은 시트를 열고, 할 일은 홈에서 그 줄까지 스크롤해 잠깐 표시한다(`useTaskTarget`).
 
 </details>
 
