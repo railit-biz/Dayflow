@@ -19,11 +19,18 @@ const results = (props: Partial<SearchResultsProps>) =>
 
 test("검색 결과는 분류마다 5개씩 펼치고 빈 분류는 뺀다", () => {
   const records = { ...none, txnHits: txns, todoHits: [{ id: 9, text: "카페 예약", done: true }] };
-  const first = searchGroups(records, {});
-  assert.deepEqual(first.map((g) => [g.label, g.total, g.hits.length]), [["거래", 7, 5], ["할 일", 1, 1]]);
-  assert.equal(first[0].hits[0].sub, "12.1 · 카페");
-  assert.equal(first[1].hits[0].sub, "끝냄");
-  assert.equal(searchGroups(records, { 거래: 10 })[0].hits.length, 7);
+  const first = searchGroups("카페", records, {});
+  assert.deepEqual(first.map((g) => [g.label, g.total, g.hits.length]), [["할 일", 1, 1], ["거래", 7, 5]]);
+  assert.equal(first[1].hits[0].sub, "12.1 · 카페");
+  assert.equal(first[0].hits[0].sub, "끝냄");
+  assert.equal(searchGroups("카페", records, { 거래: 10 })[1].hits.length, 7);
+});
+
+test("검색은 이름이 맞는 분류부터 보이고 메모에서 찾은 거래는 그 까닭을 적는다", () => {
+  const mart = { ...txns[0], label: "이마트", cat: "식비", note: "주말 장보기" };
+  const groups = searchGroups("장보기", { ...none, txnHits: [mart], todoHits: [{ id: 9, text: "장보기", done: false }] }, {});
+  assert.deepEqual(groups.map((g) => g.label), ["할 일", "거래"]);
+  assert.equal(groups[1].hits[0].sub, "12.1 · 식비 · 메모: 주말 장보기");
 });
 
 test("검색 전에는 바로 가기를, 결과가 없으면 적은 그대로의 낱말을 보인다", () => {
@@ -36,12 +43,12 @@ test("검색 전에는 바로 가기를, 결과가 없으면 적은 그대로의
 });
 
 test("검색 결과는 개수를 알리고 더 있을 때만 더 보기를 둔다", () => {
-  const some = results({ query: "카페", keyword: "카페", groups: searchGroups({ ...none, txnHits: txns }, {}) });
+  const some = results({ query: "카페", keyword: "카페", groups: searchGroups("카페", { ...none, txnHits: txns }, {}) });
   assert.equal(some.get("status").text, "7개 찾았어요");
   assert.match(some.get("region", "거래").text, /7개 중 5개/);
   assert.equal(some.all("button", /스타벅스/).length, 5);
   assert.equal(some.all("button", "거래 더 보기").length, 1);
-  const all = results({ query: "카페", keyword: "카페", groups: searchGroups({ ...none, txnHits: txns }, { 거래: 10 }) });
+  const all = results({ query: "카페", keyword: "카페", groups: searchGroups("카페", { ...none, txnHits: txns }, { 거래: 10 }) });
   assert.equal(all.all("button", /더 보기/).length, 0);
   assert.match(all.get("region", "거래").text, /^거래 ?7개/);
 });

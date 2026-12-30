@@ -527,7 +527,7 @@ flowchart LR
 
 - 화면: `src/components/SearchOverlay/SearchOverlay.tsx`(상태 `useSearchOverlay`), 결과 묶음과 메뉴 목록은 `src/components/SearchOverlay/searchEntries.ts`, 검색창 틀 `SearchFrame` 은 메모 빠른 검색과 함께 쓴다. 단축키와 결과 이동은 `app/dashboard/layout.tsx` 의 `navigateFromSearch` 에 있다. 모바일은 `src/screens/mobile/sheets/SearchSheet.tsx`(결과 묶음 `search/searchGroups.ts`).
 - 로직: `src/hooks/useRecordSearch.ts` (목록별 필터, PC·모바일 공용), `src/data/recordSearch.ts` (`matchesTransaction`, `matchesEvent`, `matchesMemo`, `searchGroup`).
-- 규칙: 검색어는 호출부에서 trim·소문자로 바꿔 넘긴다. 거래는 금액 숫자와 표시 금액 기호(`₩`, `,`, `+`, `−`)로도 찾고, 일정은 "날짜 시간" 조합으로도 찾는다. 결과를 고르면 거래·일정은 모달, 메모는 `?id=`, 구독·스티커·할 일은 `#sub-…`·`#sticky-…`·`#todo-…` 앵커로 이동한다.
+- 규칙: 검색어는 호출부에서 trim·소문자로 바꿔 넘긴다. 거래는 금액 숫자와 표시 금액 기호(`₩`, `,`, `+`, `−`)로도 찾고, 일정은 "날짜 시간" 조합으로도 찾는다. 이름이 맞는 것(같음 → 들어 있음)이 분류 안에서도, 분류끼리도 먼저 온다(`byName`·`byRank`). 줄에 보이지 않는 곳(거래 메모 등)에서 찾았으면 "메모: …"처럼 까닭을 적는다. PC 에서 결과를 고르면 거래·일정은 모달, 메모는 `?id=`, 구독·스티커·할 일은 `#sub-…`·`#sticky-…`·`#todo-…` 앵커로 이동한다. 모바일은 시트를 열고, 할 일은 홈에서 그 줄까지 스크롤해 잠깐 표시한다(`useTaskTarget`).
 
 </details>
 

@@ -109,6 +109,10 @@ test("할 일은 체크박스로 보이고 끝낸 일은 접혀 있다", () => {
   assert.ok("checked" in open.get("checkbox", "메일 답장").attrs);
   assert.ok(!("disabled" in open.get("button", "할 일 추가").attrs));
 
+  // 검색에서 찾아온 할 일이 끝낸 일이면 접힌 목록을 펼친다.
+  tasks({ foundId: 2 }).get("checkbox", "메일 답장");
+  assert.equal(tasks({ foundId: 1 }).all("checkbox").length, 1);
+
   const empty = tasks({ pending: [], completed: [] });
   empty.field("새 할 일");
   assert.equal(empty.all("button", /완료/).length, 0);

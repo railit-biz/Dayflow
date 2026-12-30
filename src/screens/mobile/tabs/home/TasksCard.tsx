@@ -19,14 +19,17 @@ export interface TasksCardProps {
   onAdd: () => Promise<void>;
   onToggle: (task: ChecklistTask) => Promise<boolean>;
   onRemove: (task: ChecklistTask) => Promise<void>;
+  /** 검색에서 찾아온 할 일. 잠깐 색을 칠하고, 끝낸 일이면 완료 목록을 펼친다. */
+  foundId?: ChecklistTask["id"];
   /** 완료 목록을 펼친 채로 시작할지. 펼친 상태는 저장하지 않는다. */
   initialOpen?: boolean;
 }
 
 export function TasksCard({
-  pending, completed, draft, adding, announcement, onDraft, onAdd, onToggle, onRemove, initialOpen = false,
+  pending, completed, draft, adding, announcement, onDraft, onAdd, onToggle, onRemove, foundId, initialOpen = false,
 }: TasksCardProps) {
   const [open, setOpen] = useState(initialOpen);
+  if (!open && foundId !== undefined && completed.some((task) => task.id === foundId)) setOpen(true);
   const list = useRef<HTMLDivElement>(null);
   const doneToggle = useRef<HTMLButtonElement>(null);
 
@@ -46,7 +49,7 @@ export function TasksCard({
   };
 
   const row = (task: ChecklistTask) => (
-    <li key={task.id} id={`m-todo-${task.id}`}>
+    <li key={task.id} id={`m-todo-${task.id}`} tabIndex={-1} className={styles.todoRow}>
       <SwipeRow
         name={task.text}
         actions={[{
@@ -58,7 +61,7 @@ export function TasksCard({
         }]}
       >
         <Checkbox
-          className={styles.todo}
+          className={cx(styles.todo, task.id === foundId && styles.todoFound)}
           checked={task.done}
           onChange={() => void toggle(task)}
           label={
