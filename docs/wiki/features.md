@@ -323,7 +323,7 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 로직: `src/lib/home-budget.ts` 의 `computeHomeBudget(txns, subs, now, paydaySetting)`.
-- 화면: `src/screens/home/HomePage.tsx`(값은 `useHomeData`), `src/screens/home/BudgetHero.tsx`, `src/screens/home/Upcoming.tsx` (다가오는 일정·구독·월급일, 계산 `upcomingItems.ts`). 모바일은 `src/screens/mobile/tabs/home/BudgetCard.tsx` 와 `src/screens/mobile/shared/budget.ts` 의 `useMonthBudget`, `paydayBadge`.
+- 화면: `src/screens/home/HomePage.tsx`(값은 `useHomeData`), `src/screens/home/BudgetHero.tsx`, `src/screens/home/Upcoming.tsx` (다가오는 일정·구독·월급일, 계산 `upcomingItems.ts` 는 모바일 홈도 쓴다). 모바일은 `src/screens/mobile/tabs/home/BudgetCard.tsx`, `src/screens/mobile/tabs/home/UpcomingCard.tsx` 와 `src/screens/mobile/shared/budget.ts` 의 `useMonthBudget`, `paydayBadge`.
 - 규칙: 예산은 이번 달 오늘까지의 급여 입금 합(`inferPayday`)이다. 급여 기록이 없으면 기본값을 꾸며 넣지 않고 `noIncome` 톤을 쓴다. 오늘의 예산은 (남은 돈 − 다음 급여일 전날까지 결제될 활성 구독료) ÷ 남은 일수이고, 음수면 0 이다. 이번 달 지출로 이미 기록한 결제(같은 날짜·이름·금액)는 예정액에서 한 건만 뺀다(`pendingBills`). 상태는 거래의 분류별 예산과 같은 `budgetUsage`(`src/lib/budget-status.ts`)로 정한다. 85%부터 `tight`("예산이 얼마 안 남았어요"), 쓴 돈이 예산 이상이면 `over` 다. 돈이 조금이라도 남았으면 반올림해 100%로 보여도 `over` 가 아니다.
 
 </details>

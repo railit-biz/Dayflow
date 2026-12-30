@@ -10,7 +10,7 @@ import { DailyLogView } from "@/screens/home/DailyLogCard";
 import { panelShift } from "@/screens/home/FocusTimer";
 import { MiniCalendar } from "@/screens/home/MiniCalendar";
 import { miniMonth } from "@/screens/home/miniMonth";
-import { PinnedInfoView } from "@/screens/home/PinnedInfoCard";
+import { PinnedInfoView, UndoLine } from "@/screens/home/PinnedInfoCard";
 import { recentRows } from "@/screens/home/recentRows";
 import { RecentTxns } from "@/screens/home/RecentTxns";
 import { DeskBoardView } from "@/screens/home/StickyNotes";
@@ -82,6 +82,9 @@ test("다가오는 일은 14일 안에서 날짜순 6줄이고 같은 날은 입
   assert.deepEqual(items.map((item) => item.dayLabel).slice(3), ["내일", "1.5 화"]);
   assert.deepEqual(items.map((item) => item.firstOfDay), [true, false, false, false, true]);
   assert.equal(upcomingItems({ ...source, events: Array.from({ length: 9 }, (_, i) => event(i, todayKey)) }).length, 6);
+  // 종일 일정은 예전에 적은 시각이 남아 있어도 그날의 맨 앞에 둔다.
+  const sameDay = upcomingItems({ ...source, events: [event(1, todayKey, { startTime: "09:00" }), event(2, todayKey, { allDay: true, startTime: "18:00" })] });
+  assert.deepEqual(sameDay.map((item) => item.key), [`e-2-${todayKey}`, `e-1-${todayKey}`]);
 });
 
 test("다가오는 일의 일정만 누를 수 있고 날짜와 시각을 함께 읽는다", () => {
@@ -216,6 +219,15 @@ test("자주 쓰는 정보는 줄마다 고치기·복사·삭제를 두고 비�
   const view = render(h(PinnedInfoView, { pins: [{ id: 1, label: "wifi", value: "1234" }], upsert: save, remove: save }));
   assert.deepEqual(view.all("button").map((b) => b.name), ["추가", "wifi / 1234", '"wifi / 1234" 복사', '"wifi / 1234" 삭제']);
   assert.match(render(h(PinnedInfoView, { pins: [], upsert: save, remove: save })).text, /꽂아 둔 정보가 없어요/);
+});
+
+test("지운 정보는 무엇을 지웠는지 알리고 되돌리기를 준다", () => {
+  const line = (props: Partial<Parameters<typeof UndoLine>[0]>) =>
+    render(h(UndoLine, { pin: null, size: "md", saving: false, error: "", onUndo: noop, ...props })).get("status");
+  const pin = { id: 1, label: "wifi", value: "1234" };
+  assert.equal(line({}).text, "");
+  assert.match(line({ pin }).text, /"wifi \/ 1234" 지웠어요.*되돌리기/);
+  assert.match(line({ pin, error: "되돌리지 못했어요" }).text, /되돌리지 못했어요.*되돌리기/);
 });
 
 // ---- 위젯 편집 ----

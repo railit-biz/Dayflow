@@ -10,6 +10,7 @@ import { monthProgress } from "@/lib/month-progress";
 import { DailyLogCard } from "@/screens/home/DailyLogCard";
 import { HomeWidgets } from "@/screens/home/HomeWidgets";
 import { PinnedInfoCard } from "@/screens/home/PinnedInfoCard";
+import { upcomingItems } from "@/screens/home/upcomingItems";
 import type { MonthBudget } from "@/screens/mobile/shared/budget";
 import { showToast } from "@/screens/mobile/shared/Toast";
 import type { CalendarEvent, Subscription, Txn, TxnType } from "@/types";
@@ -18,7 +19,6 @@ import { RecentCard } from "./home/RecentCard";
 import { StickyLine } from "./home/StickyLine";
 import { TasksCard } from "./home/TasksCard";
 import { UpcomingCard } from "./home/UpcomingCard";
-import { upcomingItems } from "./home/upcomingItems";
 import { useHomeTasks } from "./home/useHomeTasks";
 import styles from "./Home.module.css";
 
@@ -49,7 +49,13 @@ export const MobileHome = ({
   const { all: txns, remove: removeTxn } = useTransactions();
   const { data: stickies } = useStickyNotes();
   const tasks = useHomeTasks();
-  const upcoming = useMemo(() => upcomingItems(events, subs, today), [events, subs, today]);
+  const upcoming = useMemo(() => upcomingItems({
+    events,
+    subs,
+    nextPayday: budget.paydayKnown ? budget.nextPayday : null,
+    payAmount: budget.lastPayAmount,
+    today,
+  }), [events, subs, budget, today]);
   const recentTxns = useMemo(() => selectRecent(txns, RECENT_MAX), [txns]);
 
   return (
@@ -60,7 +66,6 @@ export const MobileHome = ({
         upcoming: (
           <UpcomingCard
             items={upcoming}
-            today={todayKey}
             onOpenCalendar={() => onNavigate("calendar")}
             onOpenEvent={onOpenEvent}
             onOpenSub={onOpenSub}
