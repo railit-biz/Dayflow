@@ -28,6 +28,7 @@ export interface TasksCardProps {
 export function TasksCard({
   pending, completed, draft, adding, announcement, onDraft, onAdd, onToggle, onRemove, foundId, initialOpen = false,
 }: TasksCardProps) {
+  const total = pending.length + completed.length;
   const [open, setOpen] = useState(initialOpen);
   if (!open && foundId !== undefined && completed.some((task) => task.id === foundId)) setOpen(true);
   const list = useRef<HTMLDivElement>(null);
@@ -67,7 +68,8 @@ export function TasksCard({
           label={
             <>
               <span className={cx(styles.todoText, task.done && styles.todoDone)}>{task.text}</span>
-              {task.time && <span className={styles.todoTime}>{task.time}</span>}
+              {/* 예전에 직접 추가한 할 일에는 시각 대신 "지금"이 저장돼 있다 */}
+              {task.time && task.time !== "지금" && <span className={styles.todoTime}>{task.time}</span>}
             </>
           }
         />
@@ -82,7 +84,7 @@ export function TasksCard({
       heading="오늘 할 일"
       touchHead
       className={styles.card}
-      actions={<span>{completed.length} / {pending.length + completed.length}</span>}
+      actions={total > 0 ? <span>{completed.length} / {total}</span> : undefined}
     >
       <div ref={list}>
         <p className={styles.srOnly} role="status">{announcement}</p>

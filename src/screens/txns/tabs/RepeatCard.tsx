@@ -23,7 +23,7 @@ interface RepeatCardProps {
 
 export function RepeatCard({ rows, state, pro, busy, editingId, focus, onEdit, onRemove, children }: RepeatCardProps) {
   return (
-    <ManageCard title="반복 거래" tight headingRef={focus?.heading} count={countLabel(rows.length, pro ? null : FREE_RULES)}
+    <ManageCard title="반복 거래" tight={rows.length > 0} headingRef={focus?.heading} count={countLabel(rows.length, pro ? null : FREE_RULES)}
       description="대시보드에 접속할 때 지난 날짜까지 자동 기록해요. 해당 일이 없는 달은 말일로 맞춰요.">
       <ListPlaceholder state={state} loading="반복 거래를 불러오고 있어요…" empty="아직 반복 거래가 없어요. 월세나 월급처럼 매달 같은 거래를 등록해 보세요." />
       {rows.length > 0 && <Table caption="반복 거래" minWidth={640} edge="card" className={styles.repeats}>

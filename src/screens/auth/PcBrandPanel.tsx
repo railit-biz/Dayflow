@@ -19,7 +19,7 @@ export const BrandPanel = ({ t }: { t: AuthText }) => (
       </div>
       <figure className={styles.sample}>
         <Desk className={styles.desk}>
-          <Card padding="sm" className={styles.budget}>
+          <Card padding="md" className={styles.budget}>
             <div className={styles.row}>
               <span className={styles.name}><Icon name="wallet" size={18} />{t.sampleLeft}</span>
               <Badge>{t.samplePayday}</Badge>

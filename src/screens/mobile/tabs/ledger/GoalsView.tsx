@@ -25,15 +25,17 @@ export function GoalsView({ onUpgrade }: { onUpgrade?: () => void }) {
       <GoalList rows={rows} state={listState(rows.length, busy, error)} pro={pro} busy={busy}
         editingId={editing?.id} editForm={goalForm} focus={inline}
         onEdit={(goal) => inline.openEdit(() => form.edit(goal))} onAskRemove={form.reset}
-        onRemove={(goal) => void inline.remove(() => form.remove(goal))} />
-      <Card padding="none" className={styles.panel}>
-        {full ? (
-          <LimitRow title="목표 더 추가하기" onUpgrade={onUpgrade}>
-            무료 플랜은 목표 {FREE_GOALS}개, Pro는 개수 제한 없이 관리할 수 있어요.
-          </LimitRow>
-        ) : adding ? goalForm
-          : <AddButton label="목표 추가" buttonRef={inline.addButton} busy={busy} onClick={inline.openAdd} />}
-      </Card>
+        onRemove={(goal) => void inline.remove(() => form.remove(goal))}>
+        {!full && <div className={styles.foot}>
+          {adding ? goalForm
+            : <AddButton label="목표 추가" buttonRef={inline.addButton} busy={busy} onClick={inline.openAdd} />}
+        </div>}
+      </GoalList>
+      {full && <Card padding="none" className={styles.panel}>
+        <LimitRow title="목표 더 추가하기" onUpgrade={onUpgrade}>
+          무료 플랜은 목표 {FREE_GOALS}개, Pro는 개수 제한 없이 관리할 수 있어요.
+        </LimitRow>
+      </Card>}
     </>
   );
 }

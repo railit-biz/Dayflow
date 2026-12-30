@@ -11,9 +11,9 @@ export const ALL = "all";
 export const categoryLabel = (id: string): string =>
   SUB_CATEGORY_OPTIONS.find((option) => option.id === id)?.label ?? id;
 
-/** "오늘" / "내일" / "3일 후" */
+/** "오늘" / "내일" / "3일 뒤" */
 export const daysAwayLabel = (days: number): string =>
-  days === 0 ? "오늘" : days === 1 ? "내일" : `${days}일 후`;
+  days === 0 ? "오늘" : days === 1 ? "내일" : `${days}일 뒤`;
 
 /** 구독 관리 화면에 그릴 값. 합계와 분류 금액은 연 결제를 12로 나눈 월 환산이다. */
 export function subsView(all: readonly Subscription[], filter: string, today: Date) {

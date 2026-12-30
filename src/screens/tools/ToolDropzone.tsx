@@ -7,8 +7,6 @@ const TIPS = {
   pdf: ["여러 이미지를 한꺼번에 골라요", "페이지 순서를 바꿀 수 있어요", "용지 크기를 선택한 후 내보내요"],
 } as const;
 
-const FORMATS = ["JPG", "PNG", "WebP", "GIF"];
-
 /** 그림 견본. 고른 이미지가 아니라 꾸밈이다. */
 function SamplePhoto({ portrait, turn }: { portrait: boolean; turn: number }) {
   const [w, h] = portrait ? [120, 160] : [160, 120];
@@ -74,9 +72,6 @@ export function ToolDropzone({ tool, onPick, onFiles }: ToolDropzoneProps) {
         </Button>
         <span className={styles.mouseOnly}>클립보드 붙여넣기 (Ctrl/⌘ + V)도 지원해요</span>
       </div>
-      <ul className={styles.formats} aria-label="지원하는 형식">
-        {FORMATS.map((format) => <li key={format}>{format}</li>)}
-      </ul>
       <ol className={styles.tips}>
         {TIPS[tool].map((tip, index) => (
           <li key={tip}>

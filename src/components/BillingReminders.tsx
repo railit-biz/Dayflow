@@ -18,7 +18,7 @@ export function BillingReminders() {
       <ul className={styles.bills}>
         {bills.map(({ sub, days }) => (
           <li key={sub.id}>
-            <Badge tone="highlight">{days === 0 ? "오늘" : days === 1 ? "내일" : `${days}일 후`}</Badge>
+            <Badge tone="highlight">{days === 0 ? "오늘" : days === 1 ? "내일" : `${days}일 뒤`}</Badge>
             <span>{sub.name}</span>
             <strong>{formatAmount(sub.price)}</strong>
           </li>

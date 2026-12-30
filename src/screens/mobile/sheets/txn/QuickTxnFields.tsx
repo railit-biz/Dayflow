@@ -1,7 +1,7 @@
 import { useId, useState, type Ref } from "react";
 import { Icon } from "@/components/Icon";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
-import { Amount, Button, Chip, Field } from "@/components/ui";
+import { Amount, Badge, Button, Chip, Field } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import type { FrequentRecord, QuickParse } from "@/lib/txn-parse";
 import type { TxnType } from "@/types";
@@ -69,15 +69,19 @@ export function QuickTxnFields({
             </p>
             <div className={styles.summary}>
               <span className={cx(fields.ellipsis, styles.label)}>{parsed.label}</span>
-              <Button className={styles.part} disabled={saving} aria-expanded={editing === "cat"}
+              <Button variant="ghost" className={styles.part} disabled={saving} aria-expanded={editing === "cat"}
                 aria-label={`분류 ${parsed.cat} 고치기`} onClick={() => toggle("cat")}>
-                <span className={fields.ellipsis}>{parsed.cat}</span>
-                <Icon name="chevronDown" size={14} />
+                <Badge tone="highlight">
+                  <span className={fields.ellipsis}>{parsed.cat}</span>
+                  <Icon name="chevronDown" size={14} />
+                </Badge>
               </Button>
-              <Button className={styles.part} disabled={saving} aria-expanded={editing === "date"}
+              <Button variant="ghost" className={styles.part} disabled={saving} aria-expanded={editing === "date"}
                 aria-label={`날짜 ${parsed.dayLabel} 고치기`} onClick={() => toggle("date")}>
-                {parsed.dayLabel}
-                <Icon name="chevronDown" size={14} />
+                <Badge className={styles.day}>
+                  {parsed.dayLabel}
+                  <Icon name="chevronDown" size={14} />
+                </Badge>
               </Button>
             </div>
           </>

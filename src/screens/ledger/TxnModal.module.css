@@ -33,13 +33,14 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--line-strong);
 }
-.parsedList dt { font-size: var(--text-xs); color: var(--ink-2); }
+.parsedList dt { font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--ink-2); }
 .parsedList dd {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   margin: var(--space-1) 0 0;
+  font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }

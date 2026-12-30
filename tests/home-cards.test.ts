@@ -8,6 +8,7 @@ import { BudgetHero, budgetHeadline } from "@/screens/home/BudgetHero";
 import { ChecklistView } from "@/screens/home/Checklist";
 import { DailyLogView } from "@/screens/home/DailyLogCard";
 import { panelShift } from "@/screens/home/FocusTimer";
+import { toDomain as taskToDomain } from "@/data/source/mappers/checklist";
 import { MiniCalendar } from "@/screens/home/MiniCalendar";
 import { miniMonth } from "@/screens/home/miniMonth";
 import { PinnedInfoView, UndoLine } from "@/screens/home/PinnedInfoCard";
@@ -151,6 +152,16 @@ test("할 일의 빈 화면, 모두 끝냄, 저장 중, 실패를 구분한다",
   assert.equal(checklist({ error: "저장하지 못했어요" }).get("alert").text, "저장하지 못했어요");
 });
 
+test("할 일의 시각은 24시간으로 적고 없거나 잘못된 값은 비운다", () => {
+  const row = (due_at: string | null) => taskToDomain({ id: "1", content: "장보기", done: false, due_at } as Parameters<typeof taskToDomain>[0]).time;
+  assert.equal(row("2026-12-23T14:05:00"), "14:05");
+  assert.equal(row("2026-12-23T00:30:00"), "00:30");
+  assert.equal(row(null), undefined);
+  assert.equal(row("모름"), undefined);
+  assert.match(checklist().get("checkbox", /할 일1/).name, /12:30/);
+  assert.doesNotMatch(checklist({ pending: [{ id: 1, text: "장보기", done: false }] }).get("checkbox").name, /\d/);
+});
+
 // ---- 미니 캘린더 ----
 const calendar = (events: CalendarEvent[], initialDate?: string) => render(h(MiniCalendar, {
   month: miniMonth(events, today), onOpen: noop, onEditEvent: noop, initialDate,
@@ -172,7 +183,13 @@ test("날짜를 고르면 그날 일정과 일정 추가를 보여 준다", () =
   assert.match(view.text, /12월 25일 일정 0개/);
   assert.match(view.text, /등록된 일정이 없어요/);
   assert.equal(view.all("button", "날짜 선택 해제").length, 1);
-  assert.match(calendar([]).text, /다가오는 일정이 없어요/);
+});
+
+test("미니 캘린더의 가까운 일정은 다가오는 일과 같은 날짜로 적고, 없으면 아래 칸을 그리지 않는다", () => {
+  assert.match(calendar([event(1, "2026-12-24"), event(2, "2027-01-03")]).text, /내일 · .*1\.3 일 · /);
+  const none = calendar([]);
+  assert.match(none.text, /일정 0개/);
+  assert.doesNotMatch(none.text, /일정이 없어요/);
 });
 
 // ---- 내 보드 ----

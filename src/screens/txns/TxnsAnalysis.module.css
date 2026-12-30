@@ -113,12 +113,10 @@
   padding-top: var(--space-4);
   overflow-x: auto;
 }
-/* 오른쪽 여백은 마지막 달 지출 금액이 나올 자리 */
 .chart {
   display: flex;
   gap: var(--space-2);
   min-width: 460px;
-  padding-right: var(--space-3);
 }
 /* 글자를 한 칸에 겹쳐 두면 가장 긴 숫자만큼 칸이 넓어진다 */
 .axis {
@@ -151,11 +149,12 @@
 .zero {
   background: var(--line-strong);
 }
+/* 오른쪽 여백은 마지막 달 지출 금액이 나올 자리 */
 .months {
   position: relative;
   display: flex;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-3) 0 0;
   list-style: none;
 }
 .month {
@@ -234,6 +233,10 @@
 }
 
 /* ── 분류별 지출 ─────────────────────────── */
+/* 분류가 적을 때 옆 카드 높이만큼 비지 않게 */
+.spending {
+  align-self: flex-start;
+}
 .categories {
   display: grid;
   grid-template-columns: fit-content(96px) minmax(40px, 1fr) minmax(48px, max-content) minmax(84px, max-content);

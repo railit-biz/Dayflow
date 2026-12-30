@@ -101,7 +101,7 @@ export function EventForm({ onDelete, onBack, ...options }: EventFormProps) {
 
           {more === "closed" ? (
             <button type="button" className={layout.more} onClick={() => setMore("opened")}>
-              <Icon name="plus" size={14} /> 장소·메모 적기
+              <Icon name="plus" size={16} /> 장소·메모 적기
             </button>
           ) : (
             <>

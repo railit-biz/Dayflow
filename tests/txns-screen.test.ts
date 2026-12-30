@@ -41,8 +41,8 @@ test("알림 줄은 해당할 때만 나타나고 관련 탭으로 잇는다", (
   assert.ok("disabled" in error.get("button", "다시 확인").attrs);
 });
 
-const list = (rows: Txn[], hasMonthTxns: boolean) => render(h(TxnList, {
-  period: "2026년 12월", view: txnPage(rows, 0, 2), hasMonthTxns, today: "2026-12-23", yesterday: "2026-12-22",
+const list = (rows: Txn[], hasMonthTxns: boolean, page = 0) => render(h(TxnList, {
+  period: "2026년 12월", view: txnPage(rows, page, 2), hasMonthTxns, today: "2026-12-23", yesterday: "2026-12-22",
   filters: h(TxnFilters, { type: "all", cat: "all", q: "샐", categories: ["식비"], onType: noop, onCat: noop, onQuery: noop, onClearQuery: noop }),
   onSelect: noop, onPage: noop, onReset: noop, onAdd: noop,
 }));
@@ -54,7 +54,14 @@ test("거래 목록은 고른 줄과 거래 상대, 쪽 범위를 알린다", ()
   assert.equal(view.get("button", /^샐러디/).attrs["aria-pressed"], "false");
   assert.equal(view.get("button", /월급 ?입금자 회사/).attrs["aria-pressed"], "true");
   assert.match(view.get("navigation", "페이지").text, /1–2 \/ 2건/);
-  assert.ok("disabled" in view.get("button", "다음").attrs);
+  assert.equal(view.all("button", /^(이전|다음)$/).length, 0);
+});
+
+test("쪽 이동 단추는 두 쪽부터 나오고 갈 수 없는 쪽은 꺼진다", () => {
+  const rows = Array.from({ length: 13 }, (_, id) => ({ ...lunch, id }));
+  const disabled = (page: number) => ["이전", "다음"].map((name) => "disabled" in list(rows, true, page).get("button", name).attrs);
+  assert.deepEqual(disabled(0), [true, false]);
+  assert.deepEqual(disabled(1), [false, true]);
 });
 
 test("결과가 없어도 필터는 남고, 빈 달과 검색 결과 없음을 구분한다", () => {

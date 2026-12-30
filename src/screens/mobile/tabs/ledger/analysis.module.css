@@ -120,7 +120,6 @@
 }
 .chart {
   display: flex;
-  gap: 2px;
 }
 .month {
   display: flex;
@@ -182,7 +181,14 @@
 .foldTitle {
   font-weight: var(--weight-semibold);
 }
+.feature b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
 .feature > span {
+  line-height: var(--leading-normal);
   font-size: var(--text-sm);
   color: var(--ink-2);
 }

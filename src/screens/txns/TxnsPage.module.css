@@ -75,6 +75,9 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+.detail textarea {
+  resize: none;
+}
 
 /* ── 필터 줄 ─────────────────────────────── */
 .filters {
@@ -100,14 +103,14 @@
   width: 16%;
 }
 .colCat {
-  width: 14%;
+  width: 22%;
 }
 .colAmount {
   width: 20%;
 }
 /* max-width: 0 이어야 긴 이름이 표를 넓히지 않고 말줄임된다 */
 .colLabel {
-  width: 50%;
+  width: 42%;
   max-width: 0;
 }
 /* 줄 전체를 누를 수 있게: 내역 칸의 버튼이 ::after 로 줄을 덮는다 */

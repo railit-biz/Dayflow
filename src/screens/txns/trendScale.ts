@@ -17,9 +17,13 @@ export interface TrendScale {
   height: (amount: number) => number;
 }
 
-/** max: 그래프에 나오는 가장 큰 금액 */
-export function trendScale(max: number): TrendScale {
-  if (!(max > 0)) return { ticks: [0], height: () => 0 };
+/** 적은 금액이 천장까지 차 보이지 않게 그래프 꼭대기는 이보다 낮추지 않는다. */
+const MIN_TOP = 20_000;
+
+/** largest: 그래프에 나오는 가장 큰 금액 */
+export function trendScale(largest: number): TrendScale {
+  if (!(largest > 0)) return { ticks: [0], height: () => 0 };
+  const max = Math.max(largest, MIN_TOP);
   const step = niceFloor(max / 2);
   return {
     ticks: Array.from({ length: Math.floor(max / step) + 1 }, (_, index) => index * step),
@@ -27,12 +31,12 @@ export function trendScale(max: number): TrendScale {
   };
 }
 
-/** 눈금 글자(만원 단위). 만원이 안 되면 소수로 적는다. */
+/** 눈금 글자(만원 단위). 2.5만 간격이면 소수로 적는다. */
 export const tickLabel = (amount: number) =>
-  (amount / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: 4 });
+  (amount / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
 
-/** 막대 위 금액(만원 단위). 0 으로 반올림되면 적지 않는다. */
+/** 막대 위 금액(만원 단위). 10만 원보다 작으면 소수 한 자리까지. 0 으로 반올림되면 적지 않는다. */
 export function barLabel(amount: number): string {
-  const man = Math.round(amount / 10_000);
-  return man > 0 ? man.toLocaleString("ko-KR") : "";
+  const text = (amount / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: amount < 100_000 ? 1 : 0 });
+  return text === "0" ? "" : text;
 }

@@ -153,8 +153,14 @@
 .groupHead b {
   font-weight: var(--weight-semibold);
 }
-.group .groupList {
-  font-size: var(--text-sm);
+/* 좁으면 금액이 아니라 이름표가 줄을 바꾼다. */
+.group .groupList dt {
+  flex: 0 1 auto;
+  max-width: none;
+}
+.group .groupList dd {
+  flex: none;
+  white-space: nowrap;
 }
 .muted {
   color: var(--ink-3);
@@ -169,6 +175,16 @@
 }
 .note p {
   margin: 0;
+}
+
+/* 넓은 폭 — 구분선 위아래를 급여명세서 안쪽 간격(32px)과 맞춘다. */
+@container (width >= 880px) {
+  .payslip {
+    padding-bottom: var(--space-3);
+  }
+  .panel > .part + .deductions {
+    padding-top: var(--space-7);
+  }
 }
 
 /* 좁은 폭 — 두 카드를 풀어 네 구역을 저마다 카드로 만들고, 결과를 입력 바로 아래로 올린다.

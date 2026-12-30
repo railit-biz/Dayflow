@@ -64,6 +64,9 @@ export { DoneMark } from "./DoneMark";
 export { Dot } from "./Dot";
 export type { DotProps } from "./Dot";
 
+export { Kbd } from "./Kbd";
+export type { KbdProps } from "./Kbd";
+
 export { KeyValueList } from "./KeyValueList";
 export type { KeyValueListProps, KeyValueItem } from "./KeyValueList";
 

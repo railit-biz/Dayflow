@@ -28,7 +28,7 @@ export function MonthCard({ title, cells, onSelect }: MonthCardProps) {
         {cells.map((cell) => <DayCell key={cell.date} cell={cell} onSelect={onSelect} />)}
       </div>
       <div className={styles.legend}>
-        <h2 className={styles.legendTitle}>일정 카테고리</h2>
+        <h2 className={styles.legendTitle}>일정 분류</h2>
         <ul className={styles.legendList}>
           {EVENT_CATEGORY_COLORS.map(([name, color]) => (
             <li key={name}><Dot color={color} />{name}</li>

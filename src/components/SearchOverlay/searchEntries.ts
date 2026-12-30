@@ -19,7 +19,7 @@ export type SearchEntry = {
   icon: string;
   /** 오른쪽 값(금액, 날짜) */
   value?: string;
-  valueTone?: "income";
+  valueTone?: "income" | "expense";
 } & (
   | { type: "sub" | "sticky" | "todo"; id: "subs" | "home"; anchor: string }
   | { type: "page"; id: NavKey }
@@ -115,7 +115,7 @@ export function searchGroups(query: string, hits: SearchHits, limits: SearchLimi
       label: txn.label || txn.note || txn.cat || "(이름 없음)",
       sub: joined(searchDate(txn.date, today), txn.cat, txn.counterparty, transactionReason(query, txn)),
       value: formatAmount(txn.amount, { type: txn.type }),
-      valueTone: txn.type === "in" ? "income" : undefined,
+      valueTone: txn.type === "in" ? "income" : "expense",
     }));
     queue("event", "일정", hits.eventHits, (event) => event.title, (event) => ({
       type: "event", id: "calendar", event, icon: "cal",
@@ -129,7 +129,7 @@ export function searchGroups(query: string, hits: SearchHits, limits: SearchLimi
     }));
     queue("sub", "구독", hits.subHits, (sub) => sub.name, (sub) => ({
       type: "sub", id: "subs", anchor: "sub-" + sub.id, icon: "repeat",
-      label: sub.name, sub: sub.cat, value: formatAmount(sub.price),
+      label: sub.name, sub: sub.cat, value: formatAmount(sub.price), valueTone: "expense",
     }));
     queue("sticky", "스티커", hits.stickyHits, stickyName, (note) => ({
       type: "sticky", id: "home", anchor: "sticky-" + note.id, icon: "pin",

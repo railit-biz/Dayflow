@@ -14,6 +14,9 @@ export const SETTINGS_SECTIONS = [
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export type SettingsSectionId = SettingsSection["id"];
 
+/** 바꾸면 바로 저장되는 설정만 있는 섹션. 나머지는 저장 단추가 있거나 바꿀 것이 없다. */
+export const savesInstantly = (id: SettingsSectionId) => id === "appearance" || id === "ledger" || id === "notifications";
+
 /** 주소의 tab 값. 없거나 모르는 값이면 프로필. */
 export function settingsSectionId(tab: string | null): SettingsSectionId {
   return SETTINGS_SECTIONS.find((section) => section.id === tab)?.id ?? "profile";

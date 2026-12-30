@@ -47,6 +47,9 @@
 .body :global(ol) {
   padding-left: var(--space-6);
 }
+.body :global(li)::marker {
+  color: var(--ink-3);
+}
 .body :global(blockquote) {
   margin: var(--space-3) 0;
   padding: 10px var(--space-4);
@@ -96,7 +99,7 @@
   outline-offset: 2px;
 }
 
-/* 체크리스트 — 네모는 16px 그대로 두고 감싼 label 이 줄 높이만큼 눌린다. */
+/* 체크리스트 — 네모는 18px 그대로 두고 감싼 label 이 줄 높이만큼 눌린다. */
 .body :global(ul[data-type="taskList"]) {
   list-style: none;
   padding-left: 0;
@@ -113,12 +116,13 @@
   justify-content: center;
   width: var(--check-size);
   height: var(--check-size);
-  margin: 0 0 0 calc((16px - var(--check-size)) / 2);
+  /* 네모와 글 사이는 10px. 터치는 누르는 자리만으로 이미 13px 이다. */
+  margin: 0 max(0px, 10px - (var(--check-size) - 18px) / 2) 0 calc((18px - var(--check-size)) / 2);
   cursor: pointer;
 }
 .body :global(ul[data-type="taskList"] li > label > input[type="checkbox"]) {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   margin: 0;
   accent-color: var(--ink);
   cursor: pointer;

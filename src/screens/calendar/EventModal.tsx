@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { useModalAction } from "@/components/ModalActions";
+import form from "@/components/ModalForm.module.css";
 import { useToday } from "@/hooks/useToday";
 import type { EventDraft } from "@/types";
 import { EventForm } from "./EventForm";
@@ -29,7 +30,7 @@ export function EventModal({ onClose, editing, onDelete, onSave }: EventModalPro
   };
 
   return (
-    <Modal label="일정" onClose={action.close}>
+    <Modal label="일정" overlayClassName={form.fromTop} onClose={action.close}>
       {draft ? (
         <EventForm
           action={action}

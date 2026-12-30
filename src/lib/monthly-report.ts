@@ -46,7 +46,7 @@ export function monthlyReport(rows: readonly Txn[], month: string, today: Date) 
     row.previous > 0 && flexible.includes(row.cat) ? sum + Math.max(0, row.delta) : sum, 0);
   return {
     comparison, potential,
-    expense, elapsed, noSpend: elapsed - paidDays.size, increase,
+    income, expense, elapsed, noSpend: elapsed - paidDays.size, increase,
     delta: hasPrior ? expense - prior : null,
     subscriptionPct: expense ? Math.round(subscriptions / expense * 100) : 0,
     projectedNet: income - Math.round(expense * days / elapsed),

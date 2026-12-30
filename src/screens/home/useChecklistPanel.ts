@@ -79,7 +79,7 @@ export function useChecklistPanel() {
     const text = input.trim();
     if (!text) return;
     void run(async () => {
-      await upsert({ text, done: false, time: "지금" });
+      await upsert({ text, done: false });
       setInput((current) => current.trim() === text ? "" : current);
     }, SAVE_FAILED, () => {
       // 추가 버튼으로 저장하면 버튼이 비활성이 되므로 이어서 적을 수 있게 입력으로 돌려준다.

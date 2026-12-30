@@ -51,14 +51,14 @@ export function TxnList({ period, view, hasMonthTxns, today, yesterday, filters,
         </Table>
         <nav className={styles.pager} aria-label="페이지">
           <span className={styles.range} aria-live="polite">{view.range}</span>
-          <div className={styles.pagerButtons}>
+          {(view.hasPrevious || view.hasNext) && <div className={styles.pagerButtons}>
             <Button size="sm" disabled={!view.hasPrevious} onClick={() => onPage(view.page - 1)}>
               <Icon name="chevronLeft" size={16} />이전
             </Button>
             <Button size="sm" disabled={!view.hasNext} onClick={() => onPage(view.page + 1)}>
               다음<Icon name="chevronRight" size={16} />
             </Button>
-          </div>
+          </div>}
         </nav>
       </>}
     </Card>

@@ -24,7 +24,7 @@ import { ToolsSection } from "@/screens/settings/sections/Tools";
 import type { DeleteAccountState } from "@/screens/settings/useDeleteAccount";
 import type { PasswordForm } from "@/screens/settings/sections/usePasswordForm";
 import { SettingsNav } from "@/screens/settings/SettingsNav";
-import { filterSettingsSections, settingsSectionId } from "@/screens/settings/settingsSections";
+import { filterSettingsSections, savesInstantly, SETTINGS_SECTIONS, settingsSectionId } from "@/screens/settings/settingsSections";
 import type { Tweaks } from "@/types";
 
 const noop = () => undefined;
@@ -35,6 +35,10 @@ test("주소의 tab 으로 섹션을 고르고, 모르는 값이면 프로필을
   assert.equal(settingsSectionId("account"), "account");
   assert.equal(settingsSectionId("nope"), "profile");
   assert.equal(settingsSectionId(null), "profile");
+});
+
+test("바로 저장된다는 말은 저장 단추가 없는 설정 섹션에만 붙인다", () => {
+  assert.deepEqual(SETTINGS_SECTIONS.map(({ id }) => id).filter(savesInstantly), ["appearance", "ledger", "notifications"]);
 });
 
 test("설정 검색은 섹션 안의 설정 이름까지 찾는다", () => {
@@ -79,6 +83,10 @@ test("외관과 알림은 저장된 값을 보여 준다", () => {
     [["노랑", "false"], ["코랄", "false"], ["민트", "true"], ["라일락", "false"]]);
   const alerts = render(h(NotificationsSection, { tweaks, setTweak: noop }));
   assert.equal(alerts.get("switch", "정기 구독 결제 알림").attrs["aria-checked"], "true");
+  // 왼쪽 목록의 "알림" 을 카드와 묶음 제목이 되풀이하지 않는다.
+  assert.equal(alerts.all("heading", "알림").length, 0);
+  alerts.get("heading", "홈에 표시");
+  alerts.get("list", "푸시 · 이메일");
 });
 
 test("고정 월급일은 1일부터 31일까지만 받는다", () => {

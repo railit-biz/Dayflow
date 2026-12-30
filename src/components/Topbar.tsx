@@ -2,8 +2,9 @@
 // 홈 상단 줄. 표시 전용: 값과 동작은 모두 props 로 받는다.
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
-import { Button, Field, IconButton } from "@/components/ui";
+import { Button, Field, IconButton, Kbd } from "@/components/ui";
 import { DOW, toLocalYmd } from "@/lib/date";
+import { useShortcutLabel } from "@/lib/useShortcutLabel";
 import s from "./Topbar.module.css";
 
 const DEFAULT_HEADLINE = "오늘도 차근차근 적어봐요";
@@ -15,7 +16,7 @@ export interface TopbarProps {
   headline?: string;
   /** 빠른 기록 입력에서 Enter. 주면 입력칸이 보이고, 호출 뒤 입력칸을 비운다. */
   onQuickEntry?: (text: string) => void;
-  /** 검색 버튼(⌘K). 주면 버튼이 보인다. */
+  /** 검색 버튼. 주면 버튼이 보인다. */
   onSearch?: () => void;
   /** 현재 다크 모드 여부 — 테마 버튼 아이콘·이름에 쓴다. */
   dark?: boolean;
@@ -42,6 +43,7 @@ export function Topbar({
   widgetSlot,
 }: TopbarProps) {
   const themeLabel = dark ? "라이트 모드로 바꾸기" : "다크 모드로 바꾸기";
+  const shortcut = useShortcutLabel("K");
 
   return (
     <header className={s.topbar}>
@@ -62,9 +64,7 @@ export function Topbar({
           >
             <Icon name="search" size={16} />
             검색
-            <kbd className={s.kbd} aria-hidden="true">
-              ⌘K
-            </kbd>
+            <Kbd aria-hidden="true">{shortcut}</Kbd>
           </Button>
         )}
         {timerSlot}

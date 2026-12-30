@@ -3,18 +3,23 @@
 .card {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   font-size: var(--text-base);
 }
 .card > :first-child {
   margin: 0;
-  padding: var(--space-5) var(--space-6) var(--space-2);
+  padding: var(--space-6) var(--space-6) var(--space-2);
 }
-/* 옆 캘린더가 길면 표가 남는 높이를 나눠 갖는다 */
+/* 줄 높이는 그대로 두고 남는 높이는 표 아래에 둔다. 표가 카드를 채우면 마지막 줄의 선은 카드 테두리에 가려진다. */
 .card > :last-child {
   flex: 1;
+  margin-bottom: -1px;
 }
-.table {
-  height: 100%;
+.table.table {
+  --table-row: 62px;
+}
+.table tbody tr:last-child > * {
+  border-bottom: 1px solid var(--line);
 }
 
 .colDate {

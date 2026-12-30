@@ -28,11 +28,12 @@ test("다가오는 일은 배지로 종류를 나누고 비면 안내한다", ()
     items, onOpenCalendar: noop, onOpenEvent: noop, onOpenSub: noop,
   }));
   const filled = view(upcomingItems({
-    events: [event({ title: "리뷰", date: "2026-12-25", startTime: "14:00" })], subs: [sub({ name: "음악" })],
+    events: [event({ title: "리뷰", date: "2026-12-25", startTime: "14:00" })], subs: [sub({ name: "음악" }), sub({ id: 2, name: "영화", day: 25 })],
     nextPayday: new Date(2026, 11, 24), payAmount: 3_000_000, today,
   }));
   filled.get("region", "다가오는 일");
   assert.match(filled.get("button", /음악/).text, /오늘.*결제.*₩1,000/);
+  // 같은 날의 둘째 줄은 날짜를 눈에만 감추고 읽어 준다.
   assert.match(filled.get("button", /리뷰/).text, /25일 금.*일정.*14:00/);
   assert.match(filled.text, /내일.*입금.*월급 \(예상\).*\+₩3,000,000/);
   assert.equal(filled.all("button", /월급/).length, 0);
@@ -59,6 +60,7 @@ test("예산 카드는 기록·급여·초과에 맞춰 안내를 바꾼다", ()
 
   const noIncome = view([txn({})]);
   noIncome.get("region", "이번 달 지출");
+  assert.match(noIncome.text, /−₩9,500/);
   noIncome.get("button", "수입 기록하기");
   assert.equal(noIncome.all("img").length, 0);
 
@@ -105,6 +107,9 @@ test("할 일은 체크박스로 보이고 끝낸 일은 접혀 있다", () => {
   closed.get("button", "장보기 삭제");
   assert.ok("disabled" in closed.get("button", "할 일 추가").attrs);
 
+  // 예전에 저장된 "지금"은 시각이 아니라서 적지 않는다.
+  assert.equal(tasks({ pending: [{ id: 1, text: "장보기", done: false, time: "지금" }] }).get("checkbox").name, "장보기");
+
   const open = tasks({ initialOpen: true, draft: "산책" });
   assert.ok("checked" in open.get("checkbox", "메일 답장").attrs);
   assert.ok(!("disabled" in open.get("button", "할 일 추가").attrs));
@@ -115,7 +120,13 @@ test("할 일은 체크박스로 보이고 끝낸 일은 접혀 있다", () => {
 
   const empty = tasks({ pending: [], completed: [] });
   empty.field("새 할 일");
+  assert.doesNotMatch(empty.text, /0 \/ 0/);
   assert.equal(empty.all("button", /완료/).length, 0);
+});
+
+test("기록이 적을 때의 제목은 한 줄에 들어가게 짧다", () => {
+  assert.equal(budgetHeadline({ tone: "empty", remaining: 0 }), "오늘도 적어봐요");
+  assert.equal(budgetHeadline({ tone: "noIncome", remaining: 0 }), "오늘도 적어봐요");
 });
 
 test("예산에 딱 맞게 쓴 날의 제목은 넘었다고 하지 않는다", () => {

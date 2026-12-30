@@ -91,34 +91,56 @@ test("추이 눈금은 큰 금액과 작은 금액, 0에서도 깨지지 않는�
   assert.equal(height(4_132_000), TREND_BAR_MAX);
   assert.equal(height(0), 0);
   assert.deepEqual(trendScale(1_250_000_000).ticks.map(tickLabel), ["0", "50,000", "100,000"]);
-  assert.deepEqual(trendScale(6000).ticks.map(tickLabel), ["0", "0.25", "0.5"]);
+  // 적은 금액만 있으면 꼭대기를 2만 원에 두어 막대가 천장까지 차지 않는다.
+  const small = trendScale(9000);
+  assert.deepEqual(small.ticks.map(tickLabel), ["0", "1", "2"]);
+  assert.equal(small.height(20_000), TREND_BAR_MAX);
+  assert.ok(small.height(9000) < TREND_BAR_MAX / 2);
+  assert.deepEqual(trendScale(80_000).ticks.map(tickLabel), ["0", "2.5", "5", "7.5"]);
   assert.deepEqual(trendScale(0).ticks, [0]);
   assert.equal(trendScale(0).height(0), 0);
   for (const max of [1, 3, 999, 10_000, 99_999, 7_300_000]) {
     const scale = trendScale(max).ticks;
-    assert.ok(scale.length >= 2 && scale.length <= 5 && scale[scale.length - 1] <= max, `${max}: ${scale}`);
+    assert.ok(scale.length >= 2 && scale.length <= 5 && scale[scale.length - 1] <= Math.max(max, 20_000), `${max}: ${scale}`);
   }
   assert.equal(barLabel(4_132_000), "413");
-  assert.equal(barLabel(3000), "");
+  assert.equal(barLabel(9000), "0.9");
+  assert.equal(barLabel(99_999), "10");
+  assert.equal(barLabel(104_000), "10");
+  assert.equal(barLabel(400), "");
+  assert.equal(barLabel(0), "");
 });
 
 const report: MonthlyReportData = {
-  comparison: [], potential: 0, expense: 1, elapsed: 23, noSpend: 2, increase: { cat: "식비", amount: 93_700 },
+  comparison: [], potential: 0, income: 3_000_000, expense: 1, elapsed: 23, noSpend: 2, increase: { cat: "식비", amount: 93_700 },
   delta: 170_100, subscriptionPct: 3, projectedNet: 1_973_996, partial: true,
 };
 
 test("소비 리포트 문장은 이번 달과 지난 달, 비교 기록이 없는 달을 구분한다", () => {
   const now = reportText(report, "2026-12", "2026-12");
   assert.equal(now.headline, "지난달 같은 기간보다 ₩170,100 더 썼어요.");
+  assert.deepEqual([now.lead, now.strong], ["지난달 같은 기간보다", "₩170,100 더 썼어요."]);
   assert.equal(now.detail, "식비 분류가 가장 많이 늘었어요 (+₩93,700).");
   assert.equal(now.metrics[2].label, "월말 예상 수지");
   assert.match(now.note ?? "", /^1~23일 기록 기준/);
   const past = reportText({ ...report, delta: null, increase: null, partial: false }, "2026-11", "2026-12");
-  assert.equal(past.headline, "지난달 비교 기록이 없어요.");
+  assert.equal(past.headline, "비교할 지난달 기록이 없어요.");
+  assert.equal(past.strong, null);
   assert.equal(past.detail, null);
   assert.equal(past.metrics[2].label, "월 수지");
   assert.equal(past.note, null);
   assert.equal(reportText({ ...report, delta: 0 }, "2026-11", "2026-12").headline, "지난달과 지출이 같아요.");
+  const first = reportText({ ...report, delta: null, increase: null }, "2026-12", "2026-12");
+  assert.equal(first.headline, "아직 비교할 지난달 기록이 없어요.");
+  assert.equal(first.detail, "기록이 쌓이면 얼마나 달라졌는지 보여 드려요.");
+});
+
+test("수입을 아직 적지 않은 진행 중인 달에는 예상 수지를 계산해 보이지 않는다", () => {
+  const now = reportText({ ...report, income: 0, projectedNet: -12_130 }, "2026-12", "2026-12");
+  assert.deepEqual(now.metrics[2], { label: "월말 예상 수지", value: "수입 기록 전" });
+  assert.equal(now.note, "1~23일 기록 기준이에요.");
+  const past = reportText({ ...report, income: 0, projectedNet: -9000, partial: false }, "2026-11", "2026-12");
+  assert.deepEqual(past.metrics[2], { label: "월 수지", value: "−₩9,000" });
 });
 
 test("연간 분석은 올해를 이번 달까지만 보이고 다음 해로 넘어가지 않는다", () => {

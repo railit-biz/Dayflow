@@ -53,6 +53,9 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
+.label .plain {
+  font-weight: var(--weight-regular);
+}
 .note {
   color: var(--ink-3);
   font-size: var(--text-sm);

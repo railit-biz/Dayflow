@@ -31,7 +31,7 @@
 
 .topbarActions {
   display: flex;
-  flex: 1 1 640px;
+  flex: 1 1 700px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
@@ -40,18 +40,9 @@
 }
 
 .quickEntry {
-  flex: 1 1 260px;
+  flex: 1 1 200px;
   max-width: 340px;
 }
-
-.kbd {
-  padding: 0 var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-normal);
+.quickEntry input {
+  text-overflow: ellipsis;
 }

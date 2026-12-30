@@ -28,6 +28,7 @@ export function Upcoming({ items, today, reserved, onEditEvent }: UpcomingProps)
       {items.length === 0 ? (
         <EmptyState
           compact
+          className={styles.empty}
           title="앞으로 2주 동안 예정된 일이 없어요"
           description="일정을 추가하면 여기에서 먼저 보여드려요."
           action={
@@ -57,7 +58,7 @@ function UpcomingRow({ item, today, onEditEvent }: {
 }) {
   const id = useId();
   return (
-    <li className={styles.row}>
+    <li className={cx(styles.row, !item.firstOfDay && styles.sameDay)}>
       <span className={cx(styles.day, item.date === today && styles.today)}>
         <time id={`${id}-day`} dateTime={item.date} className={item.firstOfDay ? undefined : accessibility.visuallyHidden}>
           {item.dayLabel}

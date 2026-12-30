@@ -70,15 +70,18 @@ export function MenuView({
           title={<label htmlFor="m-menu-payday">월급일</label>}
           sub={<span id="m-menu-payday-sub">홈의 남은 예산 기준</span>}
           trailing={
-            <select
-              id="m-menu-payday"
-              className={styles.select}
-              aria-describedby="m-menu-payday-sub"
-              value={payday}
-              onChange={(event) => onPayday(event.target.value)}
-            >
-              {PAYDAY_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            <span className={styles.payday}>
+              <select
+                id="m-menu-payday"
+                className={styles.select}
+                aria-describedby="m-menu-payday-sub"
+                value={payday}
+                onChange={(event) => onPayday(event.target.value)}
+              >
+                {PAYDAY_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <Icon name="chevronDown" size={16} />
+            </span>
           }
         />
         <MenuRow icon="moon" title="테마 · 모양" sub="다크 모드 · 포인트 컬러" onClick={() => onNavigate("theme")} />

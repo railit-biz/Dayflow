@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useAuth } from "@/data/auth";
-import { canSubmitLogin, FALLBACK_ERROR } from "./authForm";
+import { canSubmitLogin, FALLBACK_ERROR, LOGIN_INPUT_ERROR } from "./authForm";
 import { useCooldown } from "./useAuthShared";
 
 const REMEMBER_KEY = "dayflow.rememberedEmail";
@@ -41,13 +41,15 @@ export function useLoginForm({ remember: withRemember = false } = {}) {
   const [resending, setResending] = useState(false);
   const unconfirmed = unconfirmedEmail !== null && unconfirmedEmail === email.trim();
 
-  const canSubmit = canSubmitLogin(email, pwd) && !submitting && !resending;
-
   const submit = async () => {
-    if (!canSubmit || submitPending.current || resendPending.current) return;
+    if (submitPending.current || resendPending.current) return;
+    setNotice(null);
+    if (!canSubmitLogin(email, pwd)) {
+      setError(LOGIN_INPUT_ERROR);
+      return;
+    }
     submitPending.current = true;
     setError(null);
-    setNotice(null);
     setUnconfirmedEmail(null);
     setSubmitting(true);
     try {
@@ -97,7 +99,6 @@ export function useLoginForm({ remember: withRemember = false } = {}) {
     remember,
     setRemember,
     submitting,
-    canSubmit,
     submit,
     error,
     notice,

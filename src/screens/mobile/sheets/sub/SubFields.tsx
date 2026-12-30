@@ -1,5 +1,4 @@
 import { useId, type FormEvent } from "react";
-import { Icon } from "@/components/Icon";
 import { Chip, Field, Segmented } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import { subscriptionCategoryOptions } from "@/data/subscriptions";
@@ -137,7 +136,6 @@ const upTo = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
 function BillingFields({ cycle, setCycle, month, setMonth, day, setDay, limit, hint }: SubBillingValues) {
   const id = useId();
   const yearly = cycle === "년";
-  const arrow = <span className={styles.arrow}><Icon name="chevronDown" size={16} /></span>;
   return (
     <div className={f.group} role="group" aria-labelledby={`${id}-label`}>
       <span id={`${id}-label`} className={f.groupLabel}>결제 주기와 결제일</span>
@@ -152,13 +150,13 @@ function BillingFields({ cycle, setCycle, month, setMonth, day, setDay, limit, h
           options={CYCLE_OPTIONS}
         />
         {yearly && (
-          <Field label="결제 월" hideLabel className={styles.select} trailing={arrow}>
+          <Field label="결제 월" hideLabel className={styles.select}>
             <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
               {upTo(12).map((n) => <option key={n} value={n}>{n}월</option>)}
             </select>
           </Field>
         )}
-        <Field label="결제일" hideLabel className={styles.select} trailing={arrow}>
+        <Field label="결제일" hideLabel className={styles.select}>
           <select
             value={day}
             aria-describedby={hint ? `${id}-hint` : undefined}

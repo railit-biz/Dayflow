@@ -13,6 +13,13 @@
   accent-color: var(--ink);
   cursor: pointer;
 }
+/* 다크의 빈 체크박스는 브라우저 기본이 회색으로 차 있어 잠긴 칸처럼 보인다 */
+:is(:global(body.dark), [data-theme="dark"]) .box:not(:checked) {
+  appearance: none;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--surface);
+}
 .box:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;

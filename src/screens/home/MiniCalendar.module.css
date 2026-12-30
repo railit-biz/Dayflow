@@ -5,6 +5,9 @@
   flex-direction: column;
   padding-bottom: var(--space-3);
 }
+.calCard.calOnly {
+  padding-bottom: var(--space-6);
+}
 /* 화살표 버튼의 안쪽 여백만큼 머리줄을 당긴다 */
 .calCard > :first-child {
   margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) var(--space-2) 0;

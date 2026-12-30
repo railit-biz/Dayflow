@@ -13,8 +13,8 @@ export interface NotificationsSectionProps {
 
 export const NotificationsSection = ({ tweaks, setTweak }: NotificationsSectionProps) => (
   <>
-    <SettingsCard heading="알림">
-      <SettingRow label="정기 구독 결제" sub="결제 3일 전부터 당일까지 홈에 표시">
+    <SettingsCard heading="홈에 표시">
+      <SettingRow label="정기 구독 결제" sub="결제 3일 전부터 당일까지 보여요">
         <Switch aria-label="정기 구독 결제 알림" checked={!!tweaks.billingReminders}
           onChange={(value) => setTweak("billingReminders", value)} />
       </SettingRow>

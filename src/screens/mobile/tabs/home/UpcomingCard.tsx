@@ -41,7 +41,7 @@ function UpcomingRow({ item, onOpenEvent, onOpenSub }: { item: UpcomingItem } & 
     <Row
       height={48}
       onClick={onClick}
-      leading={<><span className={styles.when}>{item.dayLabel}</span>{badge}</>}
+      leading={<><span className={styles.when}><span className={item.firstOfDay ? undefined : styles.srOnly}>{item.dayLabel}</span></span>{badge}</>}
       title={<span className={styles.clamp}>{title}</span>}
       trailing={trailing}
     />

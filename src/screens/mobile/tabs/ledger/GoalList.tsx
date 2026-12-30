@@ -21,9 +21,11 @@ interface GoalListProps {
   onRemove: (goal: SavingsGoal) => void;
   /** 삭제를 묻기 시작하면 고치던 폼을 닫는다. */
   onAskRemove: () => void;
+  /** 목록 아래의 추가 버튼·폼 */
+  children?: ReactNode;
 }
 
-export function GoalList({ rows, state, pro, busy, editingId, editForm, focus, onEdit, onRemove, onAskRemove }: GoalListProps) {
+export function GoalList({ rows, state, pro, busy, editingId, editForm, focus, onEdit, onRemove, onAskRemove, children }: GoalListProps) {
   return (
     <Panel title="저축 목표" headingRef={focus?.heading} count={countLabel(rows.length, pro ? null : FREE_GOALS)}
       description="현재까지 모은 금액을 직접 입력해요. 이번 달부터 목표일이 있는 달까지 남은 금액을 나눠 계산해요.">
@@ -58,6 +60,7 @@ export function GoalList({ rows, state, pro, busy, editingId, editForm, focus, o
           );
         })}
       </ul>}
+      {children}
     </Panel>
   );
 }

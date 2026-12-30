@@ -7,13 +7,15 @@ import styles from "./MemoEditor.module.css";
 export interface MemoMetaProps {
   folder: string;
   tags: readonly string[];
+  /** 폴더 옆에 적는 편집 시각(모바일). PC 는 바닥의 상태 줄에 적는다. */
+  updatedLabel?: string;
   onFolder: (folder: string) => void;
   onAddTag: (tag: string) => void;
   onRemoveTag: (tag: string) => void;
 }
 
 /** 제목 아래의 폴더와 태그. */
-export function MemoMeta({ folder, tags, onFolder, onAddTag, onRemoveTag }: MemoMetaProps) {
+export function MemoMeta({ folder, tags, updatedLabel, onFolder, onAddTag, onRemoveTag }: MemoMetaProps) {
   const folderId = useId();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
@@ -45,6 +47,7 @@ export function MemoMeta({ folder, tags, onFolder, onAddTag, onRemoveTag }: Memo
         </select>
         <Icon name="chevronDown" size={14} />
       </span>
+      {updatedLabel !== undefined && <span className={styles.updated}>최종 편집 {updatedLabel}</span>}
       <div className={styles.tags} role="group" aria-label="태그 목록">
         {tags.map((tag) => (
           <span key={tag} className={styles.tag}>

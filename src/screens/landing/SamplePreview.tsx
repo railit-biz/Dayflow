@@ -37,7 +37,7 @@ function SampleBudget({ phone = false }: { phone?: boolean }) {
       />
       <div className={cx(s.split, s.label)}>
         <span>쓴 돈 <Amount value={m.expense} className={s.strong} /> · {m.usedPercent}%</span>
-        {!phone && <span>예산 <Amount value={m.budget} /></span>}
+        {!phone && <span>예산 <Amount value={m.budget} className={s.plain} /></span>}
       </div>
       {!phone && (
         <div className={cx(s.wide, s.categories)}>
@@ -113,7 +113,7 @@ export function PhonePreview() {
                 <span className={s.upcomingDate}>{upcomingDayLabel(item.date, SAMPLE_TODAY)}</span>
                 <Badge>{item.kind}</Badge>
                 <span className={s.upcomingTitle}>{item.title}</span>
-                <span className={s.label}>{"time" in item ? item.time : <Amount value={item.amount} />}</span>
+                <span className={s.label}>{"time" in item ? item.time : <Amount value={item.amount} className={s.plain} />}</span>
               </li>
             ))}
           </ul>

@@ -26,7 +26,7 @@ const email = "user@example.invalid";
 const login = (form: Partial<LoginFormProps["form"]> = {}, props: Partial<LoginFormProps> = {}) => render(h(LoginForm, {
   t, google, callbackError: null, ...props,
   form: {
-    email: "", setEmail: noop, pwd: "", setPwd: noop, remember: false, setRemember: noop, submitting: false, canSubmit: false,
+    email: "", setEmail: noop, pwd: "", setPwd: noop, remember: false, setRemember: noop, submitting: false,
     submit: idle, error: null, notice: null, unconfirmed: false, resendConfirmation: idle, resending: false, resendRemaining: 0, ...form,
   },
 }));
@@ -67,7 +67,9 @@ test("로그인은 구글 안내와 입력칸, 이동 버튼을 갖추고 아이
   view.get("button", "비밀번호 보기");
   view.get("button", "비밀번호를 잊으셨나요?");
   view.get("button", "가입하기");
-  assert.ok(disabled(view.get("button", "로그인")));
+  assert.equal(view.field("비밀번호").attrs.placeholder, "비밀번호 입력");
+  // 빈 칸이어도 눌러서 무엇이 빠졌는지 알 수 있어야 한다. 누른 뒤의 안내는 e2e/login.spec.ts 에서 본다.
+  assert.ok(!disabled(view.get("button", "로그인")));
   assert.equal(view.all("checkbox").length, 0);
   login({}, { wide: true }).get("checkbox", "아이디 기억하기");
 });
@@ -87,7 +89,8 @@ test("인증하지 않은 계정은 인증 메일을 다시 받을 수 있고, �
   assert.ok(disabled(waiting.get("button", "인증 메일 다시 보내기")));
   assert.match(waiting.text, /42초 뒤에 다시 보낼 수 있어요/);
   assert.equal(waiting.get("status").text, "다시 보냈어요");
-  assert.ok(disabled(login({ unconfirmed: true, resending: true }).get("button", "메일 보내는 중…")));
+  const resending = login({ unconfirmed: true, resending: true, email, pwd: "short" });
+  for (const name of ["메일 보내는 중…", "로그인"]) assert.ok(disabled(resending.get("button", name)), name);
 });
 
 test("로그인하는 동안에는 입력과 버튼을 잠근다", () => {

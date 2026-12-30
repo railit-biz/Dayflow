@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, type KeyboardEventHandler, type ReactNode, type RefObject } from "react";
 import { Icon } from "@/components/Icon";
-import { IconButton } from "@/components/ui";
+import { IconButton, Kbd } from "@/components/ui";
 import a11y from "@/components/ui/visuallyHidden.module.css";
 import { useDialog } from "@/hooks/useDialog";
+import { useShortcutLabel } from "@/lib/useShortcutLabel";
 import styles from "./SearchFrame.module.css";
 
 // 전체 검색(⌘K)과 메모 빠른 검색이 함께 쓰는 검색창 틀. 열려 있을 때만 그린다.
@@ -24,7 +25,7 @@ export interface SearchFrameProps {
   announcement: string;
   /** 고른 줄이 바뀔 때마다 달라지는 값. 그 줄이 보이게 스크롤한다. */
   activeKey: string;
-  /** 바닥 오른쪽 "⌘K 다시 열기" 의 설명 */
+  /** 바닥 오른쪽 단축키의 설명 */
   shortcutHint: string;
   onClose: () => void;
   children: ReactNode;
@@ -34,6 +35,7 @@ export function SearchFrame({
   label, inputLabel, placeholder, query, onQuery, onKeyDown, inputRef, count, announcement, activeKey, shortcutHint, onClose, children,
 }: SearchFrameProps) {
   const panel = useDialog(true, onClose);
+  const shortcut = useShortcutLabel("K");
   const results = useRef<HTMLDivElement>(null);
   useEffect(() => {
     results.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
@@ -64,10 +66,10 @@ export function SearchFrame({
         <span className={a11y.visuallyHidden} role="status" aria-atomic="true">{announcement}</span>
         <div ref={results} className={styles.results}>{children}</div>
         <div className={styles.foot}>
-          <span><kbd>↑</kbd> <kbd>↓</kbd> 이동</span>
-          <span><kbd>↵</kbd> 선택</span>
-          <span><kbd>ESC</kbd> 닫기</span>
-          <span className={styles.shortcut}><kbd>⌘K</kbd> {shortcutHint}</span>
+          <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> 이동</span>
+          <span><Kbd>↵</Kbd> 선택</span>
+          <span><Kbd>ESC</Kbd> 닫기</span>
+          <span className={styles.shortcut}><Kbd>{shortcut}</Kbd> {shortcutHint}</span>
         </div>
       </div>
     </div>
@@ -79,7 +81,7 @@ export interface SearchRowProps {
   title: string;
   sub?: string;
   value?: string;
-  valueTone?: "income";
+  valueTone?: "income" | "expense";
   active: boolean;
   onPick: () => void;
   onHover: () => void;
@@ -95,7 +97,7 @@ export function SearchRow({ icon, title, sub, value, valueTone, active, onPick, 
         {sub && <span className={styles.sub}>{sub}</span>}
       </span>
       {value && <span className={styles.value} data-tone={valueTone}>{value}</span>}
-      {active && <kbd aria-hidden="true">↵</kbd>}
+      {active && <Kbd aria-hidden="true">↵</Kbd>}
     </button>
   );
 }

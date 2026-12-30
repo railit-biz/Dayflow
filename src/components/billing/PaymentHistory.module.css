@@ -36,6 +36,14 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) 0;
+}
+.row:first-child {
+  padding-top: 0;
+}
+.row:last-child {
+  padding-bottom: 0;
+}
+.row + .row {
   border-top: 1px solid var(--line);
 }
 .row:focus-visible {

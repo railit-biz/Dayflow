@@ -42,3 +42,8 @@
   font-size: var(--text-xs);
   line-height: var(--leading-normal);
 }
+/* 안내는 체크 줄에 딸린 글이다. 오류가 사이에 오면 당기지 않는다. */
+.label + .note {
+  position: relative;
+  margin-top: calc(var(--space-2) * -1);
+}

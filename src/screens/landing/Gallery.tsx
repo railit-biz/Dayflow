@@ -1,5 +1,6 @@
 import { Desk } from "@/components/Paper";
 import { Amount, Card, Table } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
 import accessibility from "@/components/ui/visuallyHidden.module.css";
 import { dayLabel } from "@/lib/day-label";
 import { SAMPLE_MONTH, SAMPLE_TODAY, SAMPLE_TXNS } from "./sample";
@@ -15,7 +16,7 @@ export function Gallery() {
       </SectionHead>
       <div className={s.gallery}>
         <figure className={s.figure}>
-          <Desk className={s.desk}>
+          <Desk className={cx(s.desk, s.tableDesk)}>
             <LedgerTable />
             <LedgerList />
           </Desk>

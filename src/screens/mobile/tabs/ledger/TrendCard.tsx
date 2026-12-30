@@ -27,8 +27,8 @@ export function TrendCard({ trend, summary }: TrendCardProps) {
         {trend.map((item) => (
           <div key={item.label} className={cx(styles.month, item.current && styles.current)}>
             <span className={styles.bars}>
-              <i className={styles.income} style={{ height: `${item.incomeHeight}%` }} />
-              <i className={styles.expense} style={{ height: `${item.expenseHeight}%` }} />
+              {item.incomeHeight > 0 && <i className={styles.income} style={{ height: `${item.incomeHeight}%` }} />}
+              {item.expenseHeight > 0 && <i className={styles.expense} style={{ height: `${item.expenseHeight}%` }} />}
             </span>
             <span className={styles.monthName}>{item.current ? item.label : item.label.replace("월", "")}</span>
           </div>
