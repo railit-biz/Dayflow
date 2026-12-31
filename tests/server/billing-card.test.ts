@@ -77,7 +77,7 @@ test("바꾼 뒤 청구 작업은 새 카드로 원래 날짜에 한 번만 청�
   await env.service.runDue();
   assert.deepEqual(env.charges, ["pro_order_0001", "pro_order_0002"]);
   assert.equal(env.chargedWith.get("pro_order_0002"), card);
-  assert.equal(env.row().currentPeriodEnd, "2027-02-26T03:00:00.000Z");
+  assert.equal(env.row().currentPeriodEnd, "2027-02-28T03:00:00.000Z");
 });
 
 test("결제가 밀린 상태에서 바꾸면 정해진 다음 청구 때 새 카드로 청구하고 결제일을 지킨다", async () => {
@@ -88,7 +88,7 @@ test("결제가 밀린 상태에서 바꾸면 정해진 다음 청구 때 새 �
   env.advance(1);
   assert.equal((await env.service.runDue()).paid, 1);
   assert.equal(env.chargedWith.get("pro_order_0002"), env.row().billingKey);
-  assert.equal(env.row().nextChargeAt, "2027-01-26T03:00:00.000Z");
+  assert.equal(env.row().nextChargeAt, "2027-01-30T03:00:00.000Z");
   assert.equal(env.row().failedCount, 0);
 });
 
@@ -198,7 +198,7 @@ test("청구 작업이 목록을 읽은 뒤 카드가 바뀌면 지운 카드로
   assert.deepEqual(env.charges, []);
   assert.equal((await env.service.runDue()).paid, 1);
   assert.deepEqual([...env.chargedWith.values()], [env.row().billingKey]);
-  assert.equal(env.row().nextChargeAt, "2027-01-26T03:00:00.000Z");
+  assert.equal(env.row().nextChargeAt, "2027-01-30T03:00:00.000Z");
 });
 
 test("그사이 해지하면 새 카드를 지우고 구독을 되살리지 않는다", async () => {

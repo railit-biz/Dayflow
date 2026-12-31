@@ -393,7 +393,7 @@ test("결과를 모르는 주문을 두 실행이 동시에 확인해도 돈은 
   assert.equal(first.paid + second.paid, 1);
   assert.deepEqual([...new Set(env.toss.chargeKeys)], ["pro_order_0001"]);
   assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
-  assert.equal(env.row().nextChargeAt, "2027-01-26T03:00:00.000Z");
+  assert.equal(env.row().nextChargeAt, "2027-01-30T03:00:00.000Z");
 });
 
 test("승인 뒤 저장에 실패해도 다음 실행이 같은 주문으로 반영하고 다시 청구하지 않는다", async () => {
@@ -458,7 +458,7 @@ test("두 번 실패한 뒤 성공하면 횟수를 0 으로 되돌려 다음 달
   assert.equal((await env.service.runDue()).paid, 1);
   assert.equal(env.row().failedCount, 0);
   assert.equal(env.row().status, "active");
-  assert.equal(env.row().nextChargeAt, "2027-01-26T03:00:00.000Z", "늦게 결제돼도 원래 결제일을 지킨다");
+  assert.equal(env.row().nextChargeAt, "2027-01-30T03:00:00.000Z", "늦게 결제돼도 원래 결제일을 지킨다");
 
   env.advance(30);
   env.toss.next(() => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED);

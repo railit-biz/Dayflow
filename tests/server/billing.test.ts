@@ -218,9 +218,9 @@ test("다른 사람의 고객 키나 거절된 카드로는 등록하지 않는�
 test("체험이 끝나면 주문번호를 멱등키로 청구하고 다음 결제일을 한 달 뒤로 잡는다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(1);
+  env.advance(TRIAL_DAYS - 1);
   assert.equal((await env.service.runDue()).paid, 0);
-  env.advance(2);
+  env.advance(1);
   assert.deepEqual(await env.service.runDue(), {
     paid: 1, failed: 0, expired: 0, unknown: 0, busy: 0, retry: 0, ended: 0, refunded: 0, skipped: 0, errors: 0, halted: false,
   });
@@ -231,7 +231,7 @@ test("체험이 끝나면 주문번호를 멱등키로 청구하고 다음 결�
   const row = env.rows.get("user-1")!;
   assert.equal(row.status, "active");
   assert.equal(row.pendingOrderId, null);
-  assert.equal(row.nextChargeAt, "2027-01-26T03:00:00.000Z");
+  assert.equal(row.nextChargeAt, "2027-01-30T03:00:00.000Z");
   assert.equal(env.payments.get("pro_order_0001")!.status, "done");
   // 같은 날 다시 돌려도 청구하지 않는다.
   assert.equal((await env.service.runDue()).paid, 0);
@@ -251,7 +251,7 @@ test("청구 결과를 모르면 같은 주문으로 다시 물어보고 한 번
   assert.equal((await env.service.runDue()).paid, 1);
   assert.deepEqual(env.charges.map((charge) => charge.orderId), ["pro_order_0001", "pro_order_0001"]);
   // 결제일은 체험 종료일 기준이다.
-  assert.equal(env.rows.get("user-1")!.nextChargeAt, "2027-01-26T03:00:00.000Z");
+  assert.equal(env.rows.get("user-1")!.nextChargeAt, "2027-01-30T03:00:00.000Z");
 });
 
 test("동시에 두 번 실행돼도 같은 구독을 한 번만 청구한다", async () => {
@@ -324,7 +324,7 @@ test("체험을 쓴 뒤 재가입하면 바로 청구하고, 실패하면 카드
   const env = setup();
   await subscribe(env);
   await env.service.cancel("user-1");
-  env.advance(4); // 체험 종료 후 만료
+  env.advance(TRIAL_DAYS + 1); // 체험 종료 후 만료
   await env.service.runDue();
   assert.equal(env.rows.get("user-1")!.status, "expired");
 
@@ -336,7 +336,7 @@ test("체험을 쓴 뒤 재가입하면 바로 청구하고, 실패하면 카드
 
   const paid = await subscribe(env);
   assert.deepEqual(paid, { ok: true, status: "active" });
-  assert.equal(env.rows.get("user-1")!.nextChargeAt, new Date(Date.UTC(2027, 0, 27, 3)).toISOString());
+  assert.equal(env.rows.get("user-1")!.nextChargeAt, new Date(Date.UTC(2027, 0, 31, 3)).toISOString());
   assert.deepEqual(env.plans.at(-1), ["user-1", "pro"]);
 });
 
@@ -344,7 +344,7 @@ test("재가입 즉시 청구의 결과를 모르면 Pro 를 열지 않고 청�
   const env = setup();
   await subscribe(env);
   await env.service.cancel("user-1");
-  env.advance(4);
+  env.advance(TRIAL_DAYS + 1);
   await env.service.runDue();
   const plansBefore = env.plans.length;
 
@@ -405,7 +405,7 @@ test("다른 실행이 먼저 청구한 구독을 옛 목록으로 다시 청구
   env.stale.due = readByB;
   assert.equal((await env.service.runDue()).busy, 1); // B 는 옛 목록으로 선점하지 못한다
   assert.equal(env.charges.length, 1);
-  assert.equal(env.rows.get("user-1")!.nextChargeAt, "2027-01-26T03:00:00.000Z");
+  assert.equal(env.rows.get("user-1")!.nextChargeAt, "2027-01-30T03:00:00.000Z");
 });
 
 test("청구 작업이 읽은 뒤 해지하면 그 구독은 청구하지 않고 Pro 도 되살리지 않는다", async () => {
@@ -426,7 +426,7 @@ test("해지 만료 작업이 읽은 뒤 재가입하면 새 구독을 만료하
   const env = setup();
   await subscribe(env);
   await env.service.cancel("user-1");
-  env.advance(4);
+  env.advance(TRIAL_DAYS + 1);
   env.stale.ending = await env.store.ending(env.at(), 20);
   // 만료 작업보다 먼저 재가입(체험을 썼으므로 즉시 청구)이 끝난다.
   const row = env.rows.get("user-1")!;
@@ -489,7 +489,7 @@ test("상태 조회는 다른 경로로 받은 Pro 를 내리지 않고, 청구�
   const env = setup();
   await subscribe(env);
   await env.service.cancel("user-1");
-  env.advance(4);
+  env.advance(TRIAL_DAYS + 1);
   await env.service.runDue();
   const before = env.plans.length;
   await env.service.status({ ...account, tier: "pro" });

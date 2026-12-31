@@ -2,6 +2,7 @@
 // 등록을 시작한 때와 구독이 달라졌으면 그 주소로는 아무것도 하지 않는지 본다.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import { createSupabaseBillingStore } from "@/lib/billing/store";
@@ -24,7 +25,7 @@ async function rejoinable() {
   const env = setup();
   assert.ok((await (await address(env))()).ok);
   await env.service.cancel(USER);
-  env.advance(4);
+  env.advance(TRIAL_DAYS + 1);
   await env.service.runDue();
   assert.equal(env.row().status, "expired");
   return env;
@@ -94,7 +95,7 @@ test("등록창이 열린 사이 남은 기간이 끝나면, 지금 결제되지
   await (await address(env))();
   await env.service.cancel(USER);
   const open = await address(env);
-  env.advance(4);
+  env.advance(TRIAL_DAYS + 1);
   await env.service.runDue();
   assert.deepEqual(await open(), CLOSED);
   assert.deepEqual(env.charges, []);

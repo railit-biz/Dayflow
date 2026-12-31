@@ -64,7 +64,7 @@ test("예약한 뒤 승인된 것으로 확인되면 그 기간 끝까지 Pro �
   assert.equal((await env.service.runDue()).paid, 1);
   const row = env.row();
   assert.equal(row.status, "canceled");
-  assert.equal(row.currentPeriodEnd, "2027-01-26T03:00:00.000Z");
+  assert.equal(row.currentPeriodEnd, "2027-01-30T03:00:00.000Z");
   assert.equal(row.currentPeriodEnd, env.payment().periodEnd);
   assert.deepEqual([row.nextChargeAt, row.billingKey, row.cardLabel, row.pendingOrderId, row.cancelRequestedAt], [null, null, null, null, null]);
   assert.equal(env.deleted.length, 1);
