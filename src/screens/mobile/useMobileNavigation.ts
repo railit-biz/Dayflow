@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   mobileBackHref,
   mobileLocation,
@@ -19,8 +19,15 @@ interface OpenSheets {
   requestClose: () => void;
 }
 
+/**
+ * 모바일 화면은 모두 이미 받아 둔 MobileApp 안에 있다. 주소만 바꿔 서버를 기다리지 않고 바로 그린다.
+ * Next 가 이 변경을 usePathname·useSearchParams 에 반영한다.
+ */
+function changeUrl(href: string, replace: boolean) {
+  window.history[replace ? "replaceState" : "pushState"](null, "", href);
+}
+
 export function useMobileNavigation(initialTab: MobileTab, sheets: OpenSheets) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { tab, stackTop, memoId } = mobileLocation(pathname, searchParams, initialTab);
@@ -56,14 +63,14 @@ export function useMobileNavigation(initialTab: MobileTab, sheets: OpenSheets) {
     if (href === window.location.pathname + window.location.search) return;
     overlay.leave((replace) => {
       pendingHref.current = href;
-      router[replace ? "replace" : "push"](href, { scroll: false });
+      changeUrl(href, replace);
     });
   };
 
   const backOrReplace = (fallback: string) => {
     overlay.whenSettled(() => {
-      if (window.history.state?.dayflowMobileVisit) router.back();
-      else router.replace(fallback, { scroll: false });
+      if (window.history.state?.dayflowMobileVisit) window.history.back();
+      else changeUrl(fallback, true);
     });
   };
 

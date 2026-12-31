@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { NextRequest } from "next/server";
-import { proxy } from "../proxy";
+import { config, proxy } from "../proxy";
 import {
   authCallbackUrl,
   authLoginUrl,
@@ -225,4 +225,9 @@ test("가입과 비밀번호 찾기로 전환해도 원래 화면을 기억한�
     assert.equal(target, next);
   }
   assert.equal(authNextFromSearch("?next=%2F%2Fother.test"), DEFAULT_AFTER_AUTH);
+});
+
+test("대시보드 첫 진입만 서버에서 로그인을 확인하고 앱 안의 이동은 기다리게 하지 않는다", () => {
+  const rule = config.matcher.find((item) => typeof item === "object");
+  assert.deepEqual(rule, { source: "/dashboard/:path*", missing: [{ type: "header", key: "rsc" }] });
 });

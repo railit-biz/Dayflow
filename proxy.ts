@@ -91,5 +91,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // / 와 /dashboard/* 만 대상. 나머지(/login, /tools/* 등)는 proxy 를 통과시켜
   // 매 요청마다 Supabase auth 왕복이 붙는 비용을 제거.
-  matcher: ["/", "/dashboard/:path*"],
+  // 앱 안에서 메뉴를 옮기거나 미리 받는 요청(rsc)도 뺀다. 대시보드 화면 파일에는 개인 정보가 없고,
+  // 로그인은 첫 진입에서 여기가, 그 뒤로는 app/dashboard/layout.tsx 와 DB 의 RLS 가 확인한다.
+  matcher: ["/", { source: "/dashboard/:path*", missing: [{ type: "header", key: "rsc" }] }],
 };

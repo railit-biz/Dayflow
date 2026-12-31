@@ -3,7 +3,7 @@
 
 import { LedgerProvider } from "@/data/LedgerProvider";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSelectedLayoutSegment } from "next/navigation";
 import {
   AppFrame,
   LoadingScreen,
@@ -102,6 +102,15 @@ export default function AppLayout({
 
   const isMobileScreen = useIsMobileScreen();
   const isMobile = tweaks.forceMobile || isMobileScreen;
+
+  // 모바일은 주소만 바꾸고 화면은 받지 않는다. 창을 넓혀 PC 로 바뀌면 지금 주소의 화면을 받아 온다.
+  const segment = useSelectedLayoutSegment();
+  const stalePage = !isMobile && pathname !== "/dashboard" + (segment ? `/${segment}` : "");
+  useEffect(() => {
+    if (!stalePage) return;
+    const { pathname, search, hash } = window.location;
+    router.replace(pathname + search + hash, { scroll: false });
+  }, [stalePage, router]);
 
   // 모바일 화면 코드를 데이터 조회와 함께 받기 시작한다. 실패는 화면을 그릴 때 lazy 가 처리한다.
   useEffect(() => {
@@ -261,7 +270,7 @@ export default function AppLayout({
       <UpgradeReturnWatcher />
       <AppFrame sidebar={<Sidebar active={active} />} top={<DemoBanner />}>
         <main id={MAIN_ID} className={styles.main} data-screen-label={active ?? undefined}>
-          <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+          <Suspense fallback={<PageSkeleton />}>{stalePage ? <PageSkeleton /> : children}</Suspense>
         </main>
       </AppFrame>
 

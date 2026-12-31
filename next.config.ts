@@ -16,6 +16,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // 미리 받은 메뉴 화면을 30분 동안 다시 받지 않는다(기본 5분). 내용은 화면이 뜬 뒤 따로 읽는다.
+  experimental: { staleTimes: { static: 1800 } },
   // Next 16: next lint 제거. lint 는 npm run lint 가 담당.
   typescript: { ignoreBuildErrors: false },
   // package.json version 을 클라이언트에 build-time 주입 (앱 정보 표시용).

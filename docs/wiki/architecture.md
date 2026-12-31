@@ -43,7 +43,7 @@ flowchart LR
 <details>
 <summary>단계별 설명</summary>
 
-1. **`proxy.ts`** — `config.matcher` 가 `["/", "/dashboard/:path*"]` 라서 `/login`, `/tools/*`, `/api/*` 는 거치지 않는다.
+1. **`proxy.ts`** — `config.matcher` 가 `/` 와 `/dashboard/*` 만 고르므로 `/login`, `/tools/*`, `/api/*` 는 거치지 않는다. 앱 안에서 메뉴를 옮기거나 미리 받는 요청(`rsc` 헤더)도 뺀다. 매번 Supabase 를 기다리면 메뉴가 늦게 바뀌고, 화면 파일에는 개인 정보가 없다.
    - Supabase env(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`)가 없으면 모두 통과시킨다.
    - `/` 에 `code`·`token_hash`·`error`·`error_code` 쿼리가 붙어 오면 `/auth/callback` 으로 넘긴다(Supabase 가 사이트 루트로 돌려보낸 경우).
    - `/` 는 세션 쿠키(`sb-…-auth-token`)가 있을 때만 `getUser()` 를 부른다. 쿠키 없는 랜딩 방문은 Supabase 왕복이 없다.
@@ -135,7 +135,7 @@ flowchart TD
 
 **PC 화면 연결**: `app/dashboard/<이름>/page.tsx` → `<이름>Client.tsx`("use client") → `src/screens/<이름>/<이름>Page.tsx`. Client 파일은 `useModalStore().openTxn` 같은 전역 동작을 화면 props 로 넘기는 일만 한다. 화면 안에서는 계산(순수 함수)·상태와 저장(`use*.ts`)·그리기(props 만 받는 컴포넌트)를 나눈다([화면을 나누는 방법](frontend.md#화면을-나누는-방법)).
 
-**모바일은 라우트를 따로 두지 않는다.** 대시보드 레이아웃이 `children` 대신 `MobileApp` 을 그리고, `useMobileNavigation` → `mobileLocation()`(`src/screens/mobile/navigation.ts`)이 같은 URL 을 탭·스택 화면으로 해석한다. 예: `/dashboard/txns` → 거래 탭, `/dashboard/settings` → 프로필, `/dashboard/settings?tab=appearance` → 테마. 거래 탭 안의 보기는 PC 와 같은 `?tab=` 을 `useLedgerView()`(`src/screens/mobile/tabs/ledger/useLedgerView.ts`)가 읽는다. 칩으로 바꾸면 방문 기록을 쌓지 않고 주소만 바꾸며, "예산 보기"·"확인하기" 링크는 기록을 쌓아 뒤로가기로 돌아온다.
+**모바일은 라우트를 따로 두지 않는다.** 탭을 누르면 `history.pushState` 로 주소만 바꾸고 서버에서 받지 않는다. 창을 넓혀 PC 로 바뀌면 레이아웃이 지금 주소의 화면을 받아 온다. 대시보드 레이아웃이 `children` 대신 `MobileApp` 을 그리고, `useMobileNavigation` → `mobileLocation()`(`src/screens/mobile/navigation.ts`)이 같은 URL 을 탭·스택 화면으로 해석한다. 예: `/dashboard/txns` → 거래 탭, `/dashboard/settings` → 프로필, `/dashboard/settings?tab=appearance` → 테마. 거래 탭 안의 보기는 PC 와 같은 `?tab=` 을 `useLedgerView()`(`src/screens/mobile/tabs/ledger/useLedgerView.ts`)가 읽는다. 칩으로 바꾸면 방문 기록을 쌓지 않고 주소만 바꾸며, "예산 보기"·"확인하기" 링크는 기록을 쌓아 뒤로가기로 돌아온다.
 
 **모바일 판정**은 `MOBILE_QUERY` 하나다. 폭 768px 이하이거나, 가로로 돌린 터치 폰(기기의 짧은 변 500px 이하)이다. 그래서 폰을 돌려도 입력하던 화면이 PC 화면으로 바뀌지 않는다. 대시보드와 인증 화면이 같이 쓰고, 인증 뼈대의 CSS(`app/(auth)/AuthSkeleton.module.css`)에 같은 조건이 한 번 더 있다(`tests/screen-mode.test.ts` 가 대조).
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Button, Notice, PageHeader, SegmentedNav } from "@/components/ui";
 import type { Txn, TxnDraft } from "@/types";
@@ -35,7 +35,6 @@ interface TxnsPageProps {
 }
 
 export function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
-  const router = useRouter();
   const tab = parseTxnTab(useSearchParams().get("tab"));
   const page = useTxnsPage();
   const { all, index, month } = page;
@@ -45,7 +44,7 @@ export function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
 
   const showImportedMonth = (imported: string) => {
     page.showMonth(imported);
-    if (tab !== "list") router.push(txnTabHref("list"));
+    if (tab !== "list") window.history.pushState(null, "", txnTabHref("list"));
   };
 
   return (
