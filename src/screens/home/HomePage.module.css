@@ -6,29 +6,44 @@
   gap: var(--space-5);
 }
 
-/* 한 줄에서 늘어나는 카드끼리 높이를 맞춘다. 기준 폭의 % 는 세 번째 카드가 같은 줄에 끼어들지
-   못하게 하는 값이고, px 는 한 줄에 둘이 들어가지 않으면 아래로 내리는 값이다. */
+/* 넓은 단과 좁은 단. 카드는 내용만큼만 길어지고 옆 단의 높이에 맞추지 않는다. */
 .grid {
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
+  align-items: flex-start;
   gap: var(--space-5);
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.wide {
+  flex: 2 1 0;
+}
+.narrow {
+  flex: 1 1 0;
+}
+/* 좁은 카드만 켰으면 둘씩 나란히 둔다 */
+.narrow:only-child {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
 .cell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  max-width: 100%;
 }
-.wide {
-  flex: 2 1 max(560px, 55%);
-}
-.narrow {
-  flex: 1 1 max(300px, 28%);
-}
-.half {
-  flex: 1 1 max(300px, 40%);
-}
-.full {
-  flex: 1 1 100%;
+/* 두 단이 들어가지 않으면 단을 풀고 정한 순서(order)대로 한 줄로 쌓는다. 탭 이동도 보이는 순서를 따르게 한다. */
+@media (max-width: 1180px) {
+  .grid {
+    flex-direction: column;
+    align-items: stretch;
+    reading-flow: flex-visual;
+  }
+  .column,
+  .narrow:only-child {
+    display: contents;
+  }
 }
