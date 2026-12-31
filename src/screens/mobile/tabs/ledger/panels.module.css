@@ -143,6 +143,9 @@
   gap: var(--space-2) var(--space-3);
   min-height: 44px;
 }
+.candidateLine {
+  min-height: 48px;
+}
 .line > .lines {
   flex: 1 1 88px;
 }
@@ -191,6 +194,7 @@
   word-break: keep-all;
 }
 .limitText > span {
+  line-height: var(--leading-normal);
   font-size: var(--text-sm);
   color: var(--ink-2);
 }
@@ -203,7 +207,6 @@
   min-width: 0;
 }
 /* 카드 끝에 펼친 추가 폼. 항목 안의 수정 폼은 항목이 여백을 갖고 있다. */
-.panel > .form,
 .foot > .form {
   padding: var(--space-4);
 }

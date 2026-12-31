@@ -6,6 +6,7 @@ import { CalendarEventRow } from "@/components/CalendarEventRow";
 import { Button, Card, IconButton } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import { DOW } from "@/lib/date";
+import { upcomingDayLabel } from "@/lib/day-label";
 import type { EventDraft } from "@/types";
 import type { MiniDay, MiniMonth } from "./miniMonth";
 import styles from "./MiniCalendar.module.css";
@@ -21,12 +22,6 @@ export interface MiniCalendarProps {
   initialDate?: string;
 }
 
-/** "YYYY-MM-DD" → "12/17 (수)" */
-function shortDate(ymd: string): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return `${m}/${d} (${DOW[new Date(y, m - 1, d).getDay()]})`;
-}
-
 /** 홈 미니 캘린더 — 날짜를 누르면 그날 일정, 아니면 가까운 일정 2개. */
 export function MiniCalendar({ month: view, onOpen, onEditEvent, initialDate }: MiniCalendarProps) {
   const [picked, setPicked] = useState<string | undefined>(initialDate);
@@ -34,10 +29,13 @@ export function MiniCalendar({ month: view, onOpen, onEditEvent, initialDate }: 
   const selected = view.days.find((day) => !day.muted && day.date === picked);
   const events = selected ? view.events.filter((o) => o.date === selected.date) : view.upcoming;
 
+  // 고른 날도 가까운 일정도 없으면 아래 칸을 비워 두지 않고 뺀다.
+  const showEvents = selected !== undefined || events.length > 0;
+
   return (
     <Card
       as="section"
-      className={styles.calCard}
+      className={cx(styles.calCard, !showEvents && styles.calOnly)}
       heading={`${view.year}년 ${view.month}월`}
       actions={
         <>
@@ -58,39 +56,41 @@ export function MiniCalendar({ month: view, onOpen, onEditEvent, initialDate }: 
         ))}
       </div>
 
-      <div className={styles.events}>
-        {selected && (
-          <div className={styles.selHead}>
-            <span>{view.month}월 {selected.day}일 일정 {events.length}개</span>
-            <div className={styles.selActions}>
-              <Button size="sm" variant="ghost" onClick={() => onEditEvent({ date: selected.date })}>
-                <Icon name="plus" size={16} />
-                일정 추가
-              </Button>
-              <IconButton size="sm" variant="ghost" aria-label="날짜 선택 해제" onClick={() => setPicked(undefined)}>
-                <Icon name="x" size={16} />
-              </IconButton>
+      {showEvents && (
+        <div className={styles.events}>
+          {selected && (
+            <div className={styles.selHead}>
+              <span>{view.month}월 {selected.day}일 일정 {events.length}개</span>
+              <div className={styles.selActions}>
+                <Button size="sm" variant="ghost" onClick={() => onEditEvent({ date: selected.date })}>
+                  <Icon name="plus" size={16} />
+                  일정 추가
+                </Button>
+                <IconButton size="sm" variant="ghost" aria-label="날짜 선택 해제" onClick={() => setPicked(undefined)}>
+                  <Icon name="x" size={16} />
+                </IconButton>
+              </div>
             </div>
-          </div>
-        )}
-        {events.length === 0 ? (
-          <p className={styles.empty}>{selected ? "등록된 일정이 없어요" : "다가오는 일정이 없어요"}</p>
-        ) : (
-          <ul className={styles.list}>
-            {events.map(({ event, date }, i) => (
-              <li key={`${event.id}-${date}`}>
-                <CalendarEventRow
-                  event={event}
-                  onEdit={onEditEvent}
-                  compact
-                  upcoming={!selected && i === 0}
-                  dateLabel={!selected && date !== view.today ? shortDate(date) : undefined}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+          )}
+          {events.length === 0 ? (
+            <p className={styles.empty}>등록된 일정이 없어요</p>
+          ) : (
+            <ul className={styles.list}>
+              {events.map(({ event, date }, i) => (
+                <li key={`${event.id}-${date}`}>
+                  <CalendarEventRow
+                    event={event}
+                    onEdit={onEditEvent}
+                    compact
+                    upcoming={!selected && i === 0}
+                    dateLabel={!selected && date !== view.today ? upcomingDayLabel(date, view.today) : undefined}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

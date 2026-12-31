@@ -4,20 +4,16 @@
 
 import type { ChecklistTask } from "@/types";
 import type { TablesInsert, Tables } from "@/data/source/db.types";
+import { toLocalHm } from "@/lib/date";
 
 type Row = Tables<"checklist_items">;
 type Insert = TablesInsert<"checklist_items">;
 
-/** "10:30" → "오전 10:30" / "14:05" → "오후 2:05" */
-function formatKoreanTime(due_at: string | null): string | undefined {
+/** 다른 카드와 같은 24시간 "HH:MM". 값이 없거나 잘못되면 비운다. */
+function dueTime(due_at: string | null): string | undefined {
   if (!due_at) return undefined;
   const d = new Date(due_at);
-  if (isNaN(d.getTime())) return undefined;
-  const h = d.getHours();
-  const m = d.getMinutes();
-  const period = h < 12 ? "오전" : "오후";
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${period} ${h12}:${String(m).padStart(2, "0")}`;
+  return isNaN(d.getTime()) ? undefined : toLocalHm(d);
 }
 
 export function toDomain(row: Row): ChecklistTask {
@@ -25,7 +21,7 @@ export function toDomain(row: Row): ChecklistTask {
     id: row.id,
     text: row.content,
     done: row.done,
-    time: formatKoreanTime(row.due_at),
+    time: dueTime(row.due_at),
     completedAt: row.completed_at ?? undefined,
   };
 }
@@ -37,6 +33,6 @@ export function toRow(input: Partial<ChecklistTask>, userId: string): Insert {
     content: input.text ?? "",
     done: input.done ?? false,
     completed_at: input.completedAt ?? null,
-    // due_at은 도메인 time(한국어)에서 역변환 어려움 — 입력은 별도 시간 picker로 처리 예정
+    // due_at은 도메인 time(HH:MM, 날짜 없음)에서 역변환 어려움 — 입력은 별도 시간 picker로 처리 예정
   };
 }

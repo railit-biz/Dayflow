@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { useModalAction, type ModalAction } from "@/components/ModalActions";
+import form from "@/components/ModalForm.module.css";
 import { useTransactions } from "@/data/transactions";
 import type { TxnDraft, TxnType } from "@/types";
 import { TxnModalForm } from "./TxnModalForm";
@@ -35,7 +36,7 @@ export function TxnModal({
   const fromQuick = !editing;
   const action = useModalAction(onClose);
   return (
-    <Modal label="거래" onClose={action.close}>
+    <Modal label="거래" overlayClassName={form.fromTop} onClose={action.close}>
       {draft ? (
         <TxnModalForm
           action={action}

@@ -6,29 +6,54 @@
   gap: var(--space-5);
 }
 
-/* 한 줄에서 늘어나는 카드끼리 높이를 맞춘다. 기준 폭의 % 는 세 번째 카드가 같은 줄에 끼어들지
-   못하게 하는 값이고, px 는 한 줄에 둘이 들어가지 않으면 아래로 내리는 값이다. */
+/* 넓은 단과 좁은 단. 카드는 내용만큼만 길어지고 옆 단의 높이에 맞추지 않는다. */
 .grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
+  display: grid;
+  grid-auto-flow: dense;
+  align-items: start;
   gap: var(--space-5);
+}
+.wideFirst {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.narrowFirst {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.wideOnly {
+  grid-template-columns: minmax(0, 1fr);
+}
+.narrowOnly {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wideFirst > .wide,
+.narrowFirst > .narrow {
+  grid-column: 1;
+}
+.wideFirst > .narrow,
+.narrowFirst > .wide {
+  grid-column: 2;
 }
 .cell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  max-width: 100%;
 }
-.wide {
-  flex: 2 1 max(560px, 55%);
+
+/* 두 단이 들어갈 때만 HomeGrid 가 잰 높이로 단마다 따로 쌓는다. 카드 사이 간격도 줄 수에 넣는다. */
+@media (min-width: 1181px) {
+  .grid[data-packed] {
+    grid-auto-rows: 1px;
+    row-gap: 0;
+  }
+  .grid[data-packed] > .cell {
+    grid-row-end: span calc(var(--rows) + 20);
+  }
 }
-.narrow {
-  flex: 1 1 max(300px, 28%);
-}
-.half {
-  flex: 1 1 max(300px, 40%);
-}
-.full {
-  flex: 1 1 100%;
+/* 들어가지 않으면 정한 순서대로 한 줄로 쌓는다. */
+@media (max-width: 1180px) {
+  .grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
 }

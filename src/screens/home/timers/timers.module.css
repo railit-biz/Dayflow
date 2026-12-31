@@ -37,6 +37,10 @@
   width: 200px;
   height: 200px;
 }
+/* 안내 줄(.foot)이 없는 타이머는 그 높이만큼 원 위아래를 비워 단추가 같은 자리에 있게 한다 */
+.dial:has(+ .controls) {
+  margin-block: calc((var(--text-sm) * var(--leading-normal) + var(--space-4)) / 2);
+}
 .ring {
   position: absolute;
   inset: 0;
@@ -91,6 +95,7 @@
 .foot {
   margin: 0;
   font-size: var(--text-sm);
+  line-height: var(--leading-normal);
   text-align: center;
   color: var(--ink-2);
 }

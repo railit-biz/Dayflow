@@ -27,15 +27,17 @@ export function BudgetView({ rows, onUpgrade }: { rows: readonly Txn[]; onUpgrad
       <BudgetList rows={budgets} state={listState(budgets.length, busy, error)} pro={form.pro} busy={busy}
         editingId={editingId} editForm={<AmountForm {...formProps} />} focus={inline}
         onEdit={(id) => inline.openEdit(() => form.edit(id))}
-        onRemove={(id) => void inline.remove(() => form.remove(id))} />
-      <Card padding="none" className={styles.panel}>
-        {form.full ? (
-          <LimitRow title="예산 더 추가하기" onUpgrade={onUpgrade}>
-            무료 한도에 도달했어요. Pro에서는 개수 제한 없이 등록할 수 있어요.
-          </LimitRow>
-        ) : adding ? <BudgetForm {...formProps} />
-          : <AddButton label="예산 추가" buttonRef={inline.addButton} busy={busy} onClick={inline.openAdd} />}
-      </Card>
+        onRemove={(id) => void inline.remove(() => form.remove(id))}>
+        {!form.full && <div className={styles.foot}>
+          {adding ? <BudgetForm {...formProps} />
+            : <AddButton label="예산 추가" buttonRef={inline.addButton} busy={busy} onClick={inline.openAdd} />}
+        </div>}
+      </BudgetList>
+      {form.full && <Card padding="none" className={styles.panel}>
+        <LimitRow title="예산 더 추가하기" onUpgrade={onUpgrade}>
+          무료 한도에 도달했어요. Pro에서는 개수 제한 없이 등록할 수 있어요.
+        </LimitRow>
+      </Card>}
     </>
   );
 }

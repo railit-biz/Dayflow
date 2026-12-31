@@ -111,7 +111,7 @@ export function SubFormDialog(props: UseSubFormOptions) {
 
           <div className={layout.group}>
             <span id={`${formId}-cat`} className={layout.cap}>
-              카테고리
+              분류
             </span>
             <div
               className={layout.chipRow}

@@ -75,8 +75,8 @@ export function TransactionImport({ onClose, onImported }: Props) {
           <h3 ref={heading} tabIndex={-1} aria-live="polite">{title}</h3>
           {!saved && <small>{subtitle}</small>}
         </div>
-        <IconButton variant="ghost" aria-label="가져오기 닫기" onClick={() => leave("close")} disabled={busy}>
-          <Icon name="close" size={20} />
+        <IconButton variant="ghost" className="modal-close" aria-label="가져오기 닫기" onClick={() => leave("close")} disabled={busy}>
+          <Icon name="close" size={18} />
         </IconButton>
       </div>
 

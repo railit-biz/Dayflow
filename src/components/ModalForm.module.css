@@ -1,6 +1,26 @@
 /* 모달 안 폼의 공용 뼈대 — 일정(EventModal) · 거래(TxnModal) 가 같이 쓴다.
    모달 골격(.modal-head/.modal-body/.modal-foot)은 글로벌 chrome. */
 
+/* 적는 동안 창이 늘어나도 입력칸이 제자리에 있게 위쪽에 고정한다.
+   낮은 화면에서는 바닥 줄을 두고 본문만 스크롤한다. */
+@media (min-width: 901px) {
+  .fromTop:global(.modal-overlay) {
+    align-items: start;
+    padding-top: 8vh;
+  }
+  .fromTop > :global(.modal) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(92vh - var(--space-5));
+  }
+  .fromTop :global(.modal-body) {
+    overflow-y: auto;
+  }
+  .fromTop :global(.modal-body) > * {
+    flex-shrink: 0;
+  }
+}
+
 .form {
   display: flex;
   flex-direction: column;
@@ -51,10 +71,10 @@
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-height: 36px;
-  padding: 0 var(--space-2);
-  margin-left: calc(var(--space-2) * -1);
+  padding: 0 var(--space-3);
+  margin-left: calc(var(--space-3) * -1);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;

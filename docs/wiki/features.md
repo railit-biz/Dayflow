@@ -40,7 +40,7 @@ flowchart LR
 | [구독](#구독) | `/dashboard/subs` | `src/lib/subscription-billing.ts`, `src/data/subscriptions.ts` | `tests/subscriptions.test.ts`, `tests/subs-model.test.ts`, `tests/subs-screen.test.ts`, `e2e/mobile-subscriptions.spec.ts` |
 | [캘린더·반복 일정](#캘린더반복-일정) | `/dashboard/calendar` | `src/lib/event-occurrences.ts`, `src/lib/event-time.ts` | `tests/events.test.ts`, `tests/event-time.test.ts`, `tests/month-boundaries.test.ts`, `tests/calendar-month.test.ts`, `tests/calendar-screen.test.ts` |
 | [메모](#메모) | `/dashboard/memo?id=` | `src/screens/memo/RichTextEditor.tsx`, `src/screens/memo/memoEdits.ts` | `tests/memo-edits.test.ts`, `tests/desktop-memo.test.ts`, `tests/memo-view.test.ts` |
-| [홈 위젯 편집](#홈-위젯-편집) | `/dashboard` "위젯 편집" | `src/lib/home-widgets.ts`, `src/screens/home/WidgetEditor.tsx`, `src/screens/home/homeCells.ts` | `tests/financial-goals.test.ts`, `tests/home-screen.test.ts` |
+| [홈 위젯 편집](#홈-위젯-편집) | `/dashboard` "위젯 편집" | `src/lib/home-widgets.ts`, `src/screens/home/WidgetEditor.tsx`, `src/screens/home/homeColumns.ts` | `tests/financial-goals.test.ts`, `tests/home-screen.test.ts` |
 | [홈 보드](#홈-보드-스티커체크리스트데일리-로그고정-정보) | `/dashboard` | `src/screens/home/StickyNotes.tsx`, `src/data/plan/sticky-limit.ts` | `tests/sticky-limit.test.ts`, `tests/home-cards.test.ts`, `e2e/sticky-resize.spec.ts` |
 | [통합 검색](#통합-검색) | ⌘K · 모바일 검색 시트 | `src/data/recordSearch.ts`, `src/hooks/useRecordSearch.ts` | `tests/record-search.test.ts`, `tests/search-overlay.test.ts`, `e2e/desktop.spec.ts` |
 | [데이터 내보내기](#데이터-내보내기) | 설정 → 데이터, 거래 화면 | `src/lib/exportData.ts` | `tests/settings-export.test.ts` |
@@ -459,7 +459,7 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 코드: `src/lib/home-widgets.ts`(`widgetNames`, 플랫폼별 기본 순서, `homeLayout`, `moveWidget`, `toggleWidget`), 저장한 배치 `src/screens/home/useHomeLayout.ts`, 편집 중인 배치 `src/screens/home/useWidgetDraft.ts`. PC 는 `src/screens/home/WidgetEditor.tsx`, 모바일은 `src/screens/home/HomeWidgets.tsx` 이고 목록 `WidgetList` 를 함께 쓴다.
-- PC 배치: `src/screens/home/homeCells.ts` 가 순서대로 읽으며 줄로 묶는다. 넓은 위젯(예산·내 보드·최근 거래)과 좁은 위젯이 이웃하면 2:1, 좁은 것끼리는 반반, 짝이 없으면 한 줄 전체다. 기본은 예산 + 다가오는 일, 내 보드 + 오늘 할 일, 최근 거래 + 미니 캘린더의 세 줄이다. `HomeGrid` 는 줄마다 감싸는 요소를 두지 않는다. 배치가 바뀌어도 적던 글과 포커스가 남게 하려는 것이다.
+- PC 배치: `src/screens/home/homeColumns.ts` 가 넓은 단(예산·내 보드·최근 거래)과 좁은 단을 정하고, `HomeGrid` 가 카드 높이를 재서 단마다 따로 쌓는다. 맨 앞 위젯이 있는 단이 왼쪽이고, 창이 1180px 이하면 정한 순서대로 한 줄로 쌓는다. 위젯은 단으로 감싸지 않고 정한 순서대로 둔다. 배치가 바뀌어도 적던 글과 포커스가 남게 하려는 것이다.
 - 저장: 환경설정(`usePreferences`)의 `desktopWidgets`·`mobileWidgets`. 환경설정은 `profiles.preferences` 로 동기화되므로 계정별로 남는다.
 - 규칙: `homeLayout` 은 저장된 값에서 모르는 위젯과 중복을 지우고 빠진 위젯을 뒤에 붙인다. 전부 숨기면 숨김을 무시한다. 새 위젯을 추가할 때는 `widgetNames` 와 기본 순서 배열에 넣으면 기존 사용자 배치 끝에 자동으로 붙는다.
 

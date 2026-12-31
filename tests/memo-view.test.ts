@@ -87,6 +87,9 @@ test("폴더와 태그를 고친다", () => {
   assert.equal(view.all("option", "없어진 폴더").length, 1);
   view.get("button", "회고 태그 빼기");
   view.get("button", "태그");
+  // 편집 시각은 모바일에서만 넘긴다. PC 는 상태 줄에 적는다.
+  assert.ok(!view.text.includes("최종 편집"));
+  assert.ok(render(h(MemoMeta, { ...props, updatedLabel: "오늘 14:14" })).text.includes("최종 편집 오늘 14:14"));
 });
 
 test("실패가 없으면 안내를 그리지 않고, 저장 실패에만 다시 저장이 있다", () => {

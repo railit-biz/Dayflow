@@ -1,8 +1,9 @@
 "use client";
 
 import { Icon } from "@/components/Icon";
-import { Button, Card, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { Button, Card, EmptyState, Kbd, Notice, PageHeader } from "@/components/ui";
 import { memoUpdatedLabel } from "@/data/memos";
+import { useShortcutLabel } from "@/lib/useShortcutLabel";
 import { MemoEditor } from "./MemoEditor";
 import { MemoFolders } from "./MemoFolders";
 import { memoFolderItems, memoListSummary } from "./memoList";
@@ -13,6 +14,7 @@ import styles from "./MemoPage.module.css";
 
 export function MemoPage() {
   const page = useMemoPage();
+  const shortcut = useShortcutLabel("K");
   const { active, filtered, search } = page;
   const newButton = (
     <Button variant="primary" onClick={page.newMemo} disabled={page.busy}>
@@ -28,10 +30,10 @@ export function MemoPage() {
         subPlacement="inline"
         actions={
           <>
-            <Button onClick={() => page.setQuickOpen(true)} aria-keyshortcuts="Meta+K Control+K" title="빠른 검색 (⌘K)">
+            <Button onClick={() => page.setQuickOpen(true)} aria-keyshortcuts="Meta+K Control+K" title={`빠른 검색 (${shortcut})`}>
               <Icon name="search" size={16} />
               빠른 검색
-              <kbd className={styles.kbd} aria-hidden="true">⌘K</kbd>
+              <Kbd aria-hidden="true">{shortcut}</Kbd>
             </Button>
             {newButton}
           </>

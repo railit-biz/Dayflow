@@ -38,6 +38,8 @@ test("홈 상단 줄은 받은 날짜를 쓰고 정한 순서로 버튼을 놓�
   assert.equal(view.get("heading").name, "오늘도 차근차근 적어봐요");
   assert.equal(view.field("빠른 기록").attrs.type, "text");
   assert.deepEqual(view.all("button").map((button) => button.name), ["검색", "집중 타이머", "위젯 편집", "다크 모드로 바꾸기"]);
+  // 기기를 알기 전에는 맥 기호를 보이지 않는다.
+  assert.match(view.text, /검색\s*Ctrl K/);
 });
 
 test("모달 바닥 줄은 추가·수정·삭제 확인·저장 중을 구분한다", () => {

@@ -24,7 +24,7 @@ export const LEDGER_SOON: readonly ComingSoonGroup[] = [
 
 export const NOTIFICATIONS_SOON: readonly ComingSoonGroup[] = [
   {
-    title: "알림",
+    title: "푸시 · 이메일",
     items: [
       { label: "포모도로 종료", sub: "집중 / 휴식 끝났을 때 알림", value: OFF },
       { label: "할 일 마감 임박", sub: "마감 1시간 전 알림", value: OFF },

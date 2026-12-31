@@ -128,7 +128,7 @@ export function TxnModalForm({
             </Field>
           ) : (
             <button type="button" className={form.more} onClick={() => setShowNote(true)}>
-              <Icon name="plus" size={14} /> 메모 적기
+              <Icon name="plus" size={16} /> 메모 적기
             </button>
           )}
         </fieldset>

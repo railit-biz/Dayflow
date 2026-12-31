@@ -20,9 +20,11 @@ interface BudgetListProps {
   focus?: Pick<InlineForm, "heading" | "trigger">;
   onEdit: (id: string) => void;
   onRemove: (id: string) => void;
+  /** 목록 아래의 추가 버튼·폼 */
+  children?: ReactNode;
 }
 
-export function BudgetList({ rows, state, pro, busy, editingId, editForm, focus, onEdit, onRemove }: BudgetListProps) {
+export function BudgetList({ rows, state, pro, busy, editingId, editForm, focus, onEdit, onRemove, children }: BudgetListProps) {
   return (
     <Panel title="이번 달 분류별 예산" headingRef={focus?.heading} count={countLabel(rows.length, pro ? null : FREE_RULES)}
       description="매달 같은 금액을 적용하고, 이번 달 지출이 넘으면 이곳에 알려드려요.">
@@ -44,6 +46,7 @@ export function BudgetList({ rows, state, pro, busy, editingId, editForm, focus,
           );
         })}
       </ul>}
+      {children}
     </Panel>
   );
 }

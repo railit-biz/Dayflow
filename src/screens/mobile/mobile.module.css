@@ -65,6 +65,7 @@
 .dfmTitleLong {
   display: -webkit-box;
   white-space: normal;
+  text-wrap: balance;
   word-break: keep-all;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;

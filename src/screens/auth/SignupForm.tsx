@@ -107,18 +107,20 @@ export function SignupForm({ t, form, google, onLogin }: SignupFormProps) {
           onToggle={() => setShowPwd((s) => !s)}
           strength
         />
-        <AgreeCheck
-          name="agree"
-          checked={form.agree}
-          onChange={form.setAgree}
-          disabled={busy}
-          error={form.fieldErrors.agree ? t.agreeRequired : null}
-          requiredLabel={t.required}
-          note={<PrivacyNote />}
-        >
-          <AgreeText />
-        </AgreeCheck>
-        <div>
+        <div className={styles.apart}>
+          <AgreeCheck
+            name="agree"
+            checked={form.agree}
+            onChange={form.setAgree}
+            disabled={busy}
+            error={form.fieldErrors.agree ? t.agreeRequired : null}
+            requiredLabel={t.required}
+            note={<PrivacyNote />}
+          >
+            <AgreeText />
+          </AgreeCheck>
+        </div>
+        <div className={styles.apart}>
           <AuthFeedback error={form.error ?? google.error} />
           <Button block variant="primary" size="lg" type="submit" disabled={busy}>
             {form.submitting ? t.creating : t.create}

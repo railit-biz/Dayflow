@@ -60,9 +60,11 @@ test("요약 카드는 급여 기록이 없으면 지출과 수입 기록하기�
   }));
   const normal = view(rows);
   assert.equal(normal.get("region").name, "2026년 12월 · 남은 예산");
+  assert.equal(normal.get("heading").text, "남은 예산");
   assert.match(normal.text, /D-18.*₩988,500.*수입 1건 \+₩1,000,000 지출 1건 −₩11,500/);
   const noIncome = view([rows[0]]);
   assert.equal(noIncome.get("region").name, "2026년 12월 · 지출");
+  assert.match(noIncome.text, /^지출.*−₩11,500.*지출 1건 −₩11,500/);
   noIncome.get("button", "수입 기록하기");
   assert.doesNotMatch(view([]).text, /D-/);
 });
@@ -111,6 +113,12 @@ test("소비 리포트는 이번 달 기록이 없어도 이름을 지킨다", (
   const region = view.get("region", "12월 소비 리포트");
   assert.match(region.text, /12월 지출 1건 −₩11,500 지난달 같은 기간보다 ₩1,500 더 썼어요/);
   assert.match(region.text, /무지출.*구독 지출 비중.*월말 예상 수지.*1~23일 기록 기준/);
+  assert.match(view.html, /기간보다 <b>₩1,500 더 썼어요\.<\/b>/);
+  const first = monthlyReport([rows[0]], "2026-12", now);
+  assert.ok(first);
+  const alone = render(h(ReportCard, { summary: monthSummary([rows[0]], now), report: reportText(first, "2026-12", "2026-12") }));
+  assert.match(alone.text, /아직 비교할 지난달 기록이 없어요.*월말 예상 수지 ?수입 기록 전/);
+  assert.doesNotMatch(alone.html, /<b>/);
   const empty = render(h(ReportCard, { summary: monthSummary([], now), report: null }));
   assert.match(empty.get("region", "12월 소비 리포트").text, /지출 0건 ₩0 .*기록하면/);
 });

@@ -74,7 +74,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-1) var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-1) var(--space-4) var(--space-4);
   touch-action: none;
 }
 .headText {
@@ -91,7 +91,7 @@
 .desc {
   margin: 2px 0 0;
   font-size: var(--text-sm);
-  line-height: var(--leading-snug);
+  line-height: var(--leading-normal);
   color: var(--ink-2);
 }
 

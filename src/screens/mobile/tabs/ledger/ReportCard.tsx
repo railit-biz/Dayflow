@@ -17,7 +17,9 @@ export function ReportCard({ summary, report }: ReportCardProps) {
         <Amount value={summary.expense} type="out" size="2xl" className={styles.totalAmount} />
       </p>
       {report ? <>
-        <p className={styles.sentence}><b>{report.headline}</b> {report.detail}</p>
+        <p className={report.strong ? styles.sentence : styles.note}>
+          {report.lead} {report.strong && <b>{report.strong}</b>} {report.detail}
+        </p>
         <dl className={styles.metrics}>
           {report.metrics.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
         </dl>

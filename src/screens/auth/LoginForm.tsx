@@ -55,7 +55,7 @@ export function LoginForm({ t, form, google, callbackError, wide = false, onForg
           value={form.pwd}
           onChange={(e) => form.setPwd(e.target.value)}
           onKeyDown={onEnter}
-          placeholder="••••••••"
+          placeholder={t.loginPwdPlaceholder}
           readOnly={busy}
           shown={showPwd}
           onToggle={() => setShowPwd((s) => !s)}
@@ -92,7 +92,7 @@ export function LoginForm({ t, form, google, callbackError, wide = false, onForg
               onClick={form.resendConfirmation}
             />
           )}
-          <Button block variant="primary" size="lg" onClick={form.submit} disabled={!form.canSubmit || busy}>
+          <Button block variant="primary" size="lg" onClick={form.submit} disabled={busy}>
             {form.submitting ? t.signingIn : t.signin}
           </Button>
         </div>

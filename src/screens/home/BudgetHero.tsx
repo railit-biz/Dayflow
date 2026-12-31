@@ -88,7 +88,7 @@ export function BudgetHero({ budget: b, monthPct, onAdd }: BudgetHeroProps) {
           <div className={styles.todayRow} aria-hidden="true">
             <span
               className={styles.todayLabel}
-              style={{ left: `${monthPct}%`, transform: `translateX(-${monthPct}%)` }}
+              style={{ left: `clamp(48px, ${monthPct}%, calc(100% - 48px))` }}
             >
               오늘 · 이번 달 {monthPct}%
             </span>
@@ -146,7 +146,7 @@ export function BudgetHero({ budget: b, monthPct, onAdd }: BudgetHeroProps) {
             <div className={styles.summaryRow}>
               <dt>수입</dt>
               <dd>
-                <Amount value={b.inflow} type="in" size="lg" />
+                <Amount value={b.inflow} type={b.inflow > 0 ? "in" : undefined} size="lg" className={b.inflow > 0 ? undefined : styles.zero} />
               </dd>
             </div>
             <div className={styles.summaryRow}>

@@ -10,8 +10,8 @@
 .stickyHeading {
   margin: 0;
   color: var(--ink);
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
 }
 .stickyCount {
   color: var(--ink-3);
@@ -92,7 +92,7 @@
   overflow: hidden;
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
-  line-height: var(--leading-snug);
+  line-height: var(--leading-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -103,7 +103,7 @@
   min-height: 0;
   overflow: hidden;
   font-size: var(--text-sm);
-  line-height: var(--leading-snug);
+  line-height: var(--leading-normal);
   overflow-wrap: anywhere;
   white-space: pre-line;
   -webkit-line-clamp: 4;

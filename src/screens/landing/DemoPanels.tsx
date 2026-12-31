@@ -1,5 +1,5 @@
 import { Icon } from "@/components/Icon";
-import { Amount, Button, Checkbox, Field, IconButton } from "@/components/ui";
+import { Amount, Button, Checkbox, Field, IconButton, Kbd } from "@/components/ui";
 import { memoStats, type DemoTodo } from "./demo";
 import { SAMPLE_CATEGORIES, SAMPLE_MONTH } from "./sample";
 import { SampleCategories } from "./SamplePreview";
@@ -64,7 +64,7 @@ export function TodoDemo({ items, draft, onDraft, onAdd, onToggle, onRemove }: T
           ))}
         </ul>
       )}
-      <p className={s.foot}>할 일을 적고 <kbd>Enter</kbd>로 추가</p>
+      <p className={s.foot}>할 일을 적고 <Kbd>Enter</Kbd>로 추가</p>
     </div>
   );
 }

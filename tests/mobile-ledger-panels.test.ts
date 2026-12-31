@@ -128,7 +128,7 @@ test("정기결제 후보는 예상일과 등록 결과를 알리고 Pro 에게 
   const props = { candidates: [item], status: "", busy: false, pro: false, full: false, onSubscribe: noop, onRepeat: noop };
   const free = render(h(CandidateList, props));
   assert.equal(free.get("heading").attrs.id, "payment-suggestions");
-  assert.match(free.text, /1건.*매월 5일 예상 · 다음 2027\.01\.05\s*₩17,000\s*등록/);
+  assert.match(free.text, /1건.*매월 5일 예상\s*₩17,000\s*등록/);
   assert.doesNotMatch(free.text, /연간 예상/);
   assert.equal(free.get("button", "넷플릭스 등록 방법 선택").attrs["aria-expanded"], "false");
   assert.match(render(h(CandidateList, { ...props, pro: true })).text, /연간 예상 ₩204,000/);

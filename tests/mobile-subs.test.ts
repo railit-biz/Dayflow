@@ -45,8 +45,13 @@ test("구독 화면은 결제일·분류·일시정지를 글로 알린다", () 
   const total = render(h(SubsTotal, view));
   assert.match(total.get("region", "매달 나가는 돈 · 월 환산").text, /₩17,800.*사용 중 4개.*업무 도구.*₩12,000/);
 
+  // 분류가 하나면 합계와 같은 금액을 한 번 더 적지 않는다.
+  const one = render(h(SubsTotal, subsView([all[1]], ALL, today))).text;
+  assert.match(one, /₩12,000/);
+  assert.doesNotMatch(one, /업무 도구/);
+
   const upcoming = render(h(SubsUpcoming, { upcoming: view.upcoming, onEdit: noop }));
-  assert.match(upcoming.get("button", /도메인/).text, /7일 후.*매년 12월 30일.*₩24,000/);
+  assert.match(upcoming.get("button", /도메인/).text, /7일 뒤.*매년 12월 30일.*₩24,000/);
   assert.equal(render(h(SubsUpcoming, { upcoming: [], onEdit: noop })).html, "");
 
   const list = render(h(SubsAll, { ...view, onFilter: noop, onEdit: noop }));

@@ -6,6 +6,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { Icon } from "@/components/Icon";
 import { cx } from "./cx";
 import styles from "./Field.module.css";
 import accessibility from "./visuallyHidden.module.css";
@@ -14,6 +15,7 @@ import accessibility from "./visuallyHidden.module.css";
 // 라벨 + 입력 상자(44px) + 도움말/오류 문구.
 // 입력 컨트롤은 children 으로 하나만 넣는다 (<input>, <select>, <textarea>).
 // Field 가 컨트롤에 id · aria-describedby · aria-invalid 를 채워 라벨/문구와 연결한다.
+// <select> 에는 브라우저 화살표 대신 공용 화살표를 붙인다 → 화면에서 따로 넣지 않는다.
 // labelPosition="inside" 는 상자 안 왼쪽에 라벨을 둔다(모바일 시트). 진짜 <label> 이라 연결은 같다.
 // 컨트롤 자체의 테두리·바탕은 지우고 바깥 상자가 그린다 → 화면 쪽 스타일 불필요.
 //
@@ -117,6 +119,9 @@ export function Field({
         {inside && labelElement}
         {hasContent(leading) && <span className={styles.affix}>{leading}</span>}
         {control}
+        {children.type === "select" && (
+          <span className={styles.arrow}><Icon name="chevronDown" size={16} /></span>
+        )}
         {hasContent(trailing) && (
           <span className={styles.affix}>{trailing}</span>
         )}

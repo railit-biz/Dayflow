@@ -29,10 +29,11 @@
   font-size: var(--text-base);
   transition: border-color 0.12s;
 }
+/* 포커스는 테두리에 붙여 한 겹(2px)으로 보인다. 떨어진 테두리를 또 두르지 않는다. */
 .box:focus-within {
   border-color: var(--ink);
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 1px solid var(--ink);
+  outline-offset: 0;
 }
 .box:has(> :is(input, select, textarea):disabled) {
   background: var(--sunken);
@@ -62,6 +63,20 @@
   color: inherit;
   font: inherit;
 }
+/* 화살표를 고르기 칸 위에 겹쳐, 화살표를 눌러도 목록이 열리게 한다 */
+.box > select {
+  margin-right: calc(-1 * var(--space-6));
+  padding-right: var(--space-6);
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.arrow {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-2);
+  pointer-events: none;
+}
 .box :where(textarea) {
   min-height: 88px;
   padding: 10px 0;
@@ -72,7 +87,7 @@
   color: var(--ink-3);
   opacity: 1;
 }
-.box :where(:disabled) {
+.box :disabled {
   cursor: not-allowed;
 }
 

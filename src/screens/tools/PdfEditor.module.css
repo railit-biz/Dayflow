@@ -44,6 +44,10 @@
   padding: 0;
   list-style: none;
 }
+/* 추가 칸은 이름과 버튼이 없어 옆 종이의 윗선에 맞춘다. */
+.pages > li:last-child {
+  align-self: start;
+}
 .compact .pages {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5) var(--space-3);

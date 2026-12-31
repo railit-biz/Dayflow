@@ -72,7 +72,7 @@ test.describe("작은 폰", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });
 
-  test("새 메모는 제목이 비어 있고 폴더와 태그 추가가 한 줄에 있다", async ({ page }) => {
+  test("새 메모는 제목이 비어 있고 폴더와 편집 시각이 한 줄, 태그 추가가 다음 줄에 있다", async ({ page }) => {
     await page.goto("/dashboard/memo");
     await page.getByRole("button", { name: "새 메모", exact: true }).tap();
     const memo = page.getByRole("dialog", { name: "메모 편집", exact: true });
@@ -80,8 +80,11 @@ test.describe("작은 폰", () => {
     await expect(title).toHaveValue("");
     await expect(title).toHaveAttribute("placeholder", "제목을 입력하세요…");
     const folder = (await memo.getByLabel("폴더", { exact: true }).boundingBox())!;
+    const updated = (await memo.getByText(/^최종 편집/).boundingBox())!;
     const tag = (await memo.getByRole("button", { name: "태그", exact: true }).boundingBox())!;
-    expect(Math.abs(folder.y - tag.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(folder.y + folder.height / 2 - (updated.y + updated.height / 2))).toBeLessThanOrEqual(1);
+    expect(updated.x).toBeGreaterThanOrEqual(folder.x + folder.width);
+    expect(tag.y).toBeGreaterThanOrEqual(folder.y + folder.height);
     await memo.getByRole("button", { name: "뒤로", exact: true }).tap();
     await expect(page.getByRole("main").getByRole("button", { name: /제목 없음/ })).toBeVisible();
   });

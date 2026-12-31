@@ -83,7 +83,7 @@
   font-size: clamp(28px, 3.6vw, var(--text-2xl));
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-2xl);
-  line-height: 1.25;
+  line-height: var(--leading-tight);
 }
 .notes {
   display: grid;

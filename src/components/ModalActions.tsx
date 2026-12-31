@@ -12,7 +12,7 @@ export type ModalAction = ReturnType<typeof useFormAction>;
 export function ModalCloseButton({ action }: { action: ModalAction }) {
   return (
     <IconButton variant="ghost" className="modal-close" onClick={action.close} disabled={action.busy} aria-label="닫기">
-      <Icon name="x" size={16} />
+      <Icon name="x" size={18} />
     </IconButton>
   );
 }

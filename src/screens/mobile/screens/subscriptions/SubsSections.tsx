@@ -5,7 +5,7 @@ import type { Subscription } from "@/types";
 import { ALL, categoryLabel, daysAwayLabel, type SubsView } from "./subsView";
 import styles from "../Subscriptions.module.css";
 
-/** 매달 나가는 돈과 금액이 큰 분류 */
+/** 매달 나가는 돈과 금액이 큰 분류. 분류가 하나면 합계와 같은 금액이라 나누지 않는다. */
 export function SubsTotal({ total, activeCount, topCategories }: Pick<SubsView, "total" | "activeCount" | "topCategories">) {
   return (
     <Card as="section" padding="none" className={styles.total} aria-labelledby="m-subs-total">
@@ -14,7 +14,7 @@ export function SubsTotal({ total, activeCount, topCategories }: Pick<SubsView, 
         <Amount value={total} size="2xl" className={styles.totalAmount} />
         <span>사용 중 {activeCount}개</span>
       </p>
-      {topCategories.length > 0 && (
+      {topCategories.length > 1 && (
         <dl className={styles.categories}>
           {topCategories.map(([category, amount]) => (
             <div key={category}>

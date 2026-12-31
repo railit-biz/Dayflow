@@ -37,9 +37,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     word: 612,
     excerpt:
       "primary / secondary / surface 3-tier로 재정리. 다크 모드 대응은 oklch로…",
-    body: `# 디자인 시스템 v2 — 컬러 토큰 정리
-
-오늘 회의에서 결정된 사항 정리.
+    body: `오늘 회의에서 결정된 사항 정리.
 
 ## 토큰 구조
 3단 구조로 간소화한다:
@@ -72,9 +70,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     updated: "어제",
     word: 384,
     excerpt: "잘한 것: 디자인 시스템 안정화, 신규 기능 3건 출시. 아쉬운 것…",
-    body: `# 이번 분기 회고
-
-## 잘한 것
+    body: `## 잘한 것
 - 디자인 시스템 v1 안정화
 - 신규 기능 3건 출시
 - 팀원 1명 멘토링 — 막내 디자이너 성장 도움
@@ -99,9 +95,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     updated: "그저께",
     word: 142,
     excerpt: "성수 — 어니언, 대림창고. 연남 — 카멜커피, 피어커피…",
-    body: `# 주말 카페 리스트
-
-## 성수
+    body: `## 성수
 - 어니언 — 빵이 정말 맛있음
 - 대림창고 — 사진 찍기 좋음
 - 카페 할아버지공장 — 오래 앉아있기 좋은 공간
@@ -124,9 +118,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     updated: WEEKDAYS[seedDay(-4).getDay()] + "요일",
     word: 256,
     excerpt: "타겟: 20-30대 직장인. 핵심 가치: 일과 삶의 분리…",
-    body: `# 신규 프로젝트 — 아이디어 노트
-
-## 타겟
+    body: `## 타겟
 - 20-30대 직장인
 - 출퇴근 1시간 이상
 
@@ -147,9 +139,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     updated: "지난주",
     word: 521,
     excerpt: "관찰, 형상화, 추상, 패턴인식… 13가지 생각도구.",
-    body: `# 『생각의 탄생』 — 핵심 정리
-
-## 13가지 생각도구
+    body: `## 13가지 생각도구
 1. 관찰
 2. 형상화
 3. 추상
@@ -174,7 +164,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     updated: toMonthDot(seedDay(-24)),
     word: 84,
     excerpt: "캐시미어 머플러? 안마의자는 부담스럽고…",
-    body: `# 엄마 생신 (${toKoMonthDay(seedDay(13))})
+    body: `생신은 ${toKoMonthDay(seedDay(13))}.
 
 ## 후보
 - 캐시미어 머플러 (베이지 / 카멜)
@@ -194,9 +184,7 @@ export const MEMO_SEEDS: MemoDoc[] = [
     updated: toMonthDot(seedDay(-26)),
     word: 402,
     excerpt: "본인 소개, 강점/약점, 갈등 해결 사례, 실패 경험…",
-    body: `# 인터뷰 준비
-
-## 자주 받는 질문
+    body: `## 자주 받는 질문
 - 자기소개 (1분 / 3분 버전)
 - 강점과 약점
 - 갈등 해결 경험

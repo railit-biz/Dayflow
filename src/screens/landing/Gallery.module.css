@@ -1,6 +1,6 @@
 .gallery {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   gap: var(--space-7);
 }
 .figure {
@@ -23,6 +23,9 @@
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: clamp(var(--space-4), 3vw, var(--space-7)) var(--space-5);
+}
+.tableDesk {
+  padding-inline: clamp(var(--space-4), 3vw, var(--space-7));
 }
 .name {
   font-size: var(--text-md);

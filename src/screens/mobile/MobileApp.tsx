@@ -18,6 +18,7 @@ import type { TaskTarget } from "@/screens/mobile/tabs/home/useTaskTarget";
 import type { MobileTab } from "@/screens/mobile/navigation";
 import { useMobileNavigation } from "@/screens/mobile/useMobileNavigation";
 
+import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { ToastHost } from "@/screens/mobile/shared/Toast";
 import {
@@ -146,7 +147,14 @@ const MobileApp = ({ initialTab = "home" }: { initialTab?: MobileTab }) => {
   } else if (stackTop === "salary" || stackTop === "loan") {
     // 계산기는 PC 와 같은 화면을 쓴다. onBack 을 주면 뒤로 버튼이 있는 머리줄을 그린다.
     page = (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <>
+            <SubHeader title={stackTop === "salary" ? "연봉 계산기" : "대출 이자 계산기"} onBack={popStack} />
+            <MobileScreenState tone="status" title="불러오는 중이에요…" />
+          </>
+        }
+      >
         {stackTop === "salary" ? <SalaryCalcPage onBack={popStack} /> : <LoanCalcPage onBack={popStack} />}
       </Suspense>
     );

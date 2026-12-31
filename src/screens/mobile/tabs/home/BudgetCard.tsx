@@ -40,7 +40,7 @@ export function BudgetCard({ budget, monthPct, onAddTxn }: BudgetCardProps) {
       {tone === "noIncome" && (
         <>
           <p className={styles.budgetValue}>
-            <Amount value={budget.expense} size="2xl" className={styles.budgetAmount} />
+            <Amount value={budget.expense} type="out" size="2xl" className={styles.budgetAmount} />
           </p>
           <p className={styles.empty}>이번 달 월급을 기록하면 남은 예산을 계산해 드려요.</p>
           <Button className={styles.budgetAction} onClick={() => onAddTxn("in")}>수입 기록하기</Button>

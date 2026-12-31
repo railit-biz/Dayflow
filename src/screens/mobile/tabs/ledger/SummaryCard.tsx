@@ -12,14 +12,15 @@ interface SummaryCardProps {
 /** 고른 달 요약. 지난달이거나 급여 기록이 없으면 남은 예산 대신 지출을 보인다. */
 export function SummaryCard({ budget, summary, onAddIncome }: SummaryCardProps) {
   const hasBudget = summary.current && budget.tone !== "empty" && budget.tone !== "noIncome";
+  const heading = hasBudget ? "남은 예산" : "지출";
   return (
-    <Card as="section" padding="sm" aria-labelledby="m-led-h" className={styles.summary}>
+    <Card as="section" padding="sm" aria-label={`${summary.label} · ${heading}`} className={styles.summary}>
       <div className={styles.summaryHead}>
-        <h2 id="m-led-h">{summary.label} · {hasBudget ? "남은 예산" : "지출"}</h2>
+        <h2>{heading}</h2>
         {summary.current && budget.tone !== "empty" && <Badge tone="highlight">{paydayBadge(budget)}</Badge>}
       </div>
       <p className={styles.balance}>
-        <Amount value={hasBudget ? budget.remaining : summary.expense} size="2xl" className={styles.balanceAmount} />
+        <Amount value={hasBudget ? budget.remaining : summary.expense} type={hasBudget ? undefined : "out"} size="2xl" className={styles.balanceAmount} />
       </p>
       {summary.change && <p className={styles.summaryNote}>{summary.change}</p>}
       {summary.current && budget.tone === "noIncome" && (

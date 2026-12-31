@@ -1,8 +1,10 @@
 "use client";
 
+import { useId, type ChangeEvent } from "react";
 import { Chip, Field } from "@/components/ui";
 import type { Mood } from "@/data/daily-log";
 import { MOODS } from "@/data/lookups";
+import { cx } from "@/components/ui/cx";
 import { toLocalYmd } from "@/lib/date";
 import { Panel, SaveError, type PaperProps } from "./BoardPanel";
 import { useDailyLog } from "./useDailyLog";
@@ -34,6 +36,15 @@ export interface DailyLogViewProps extends PaperProps {
 export function DailyLogView({
   className, onBoard, today, mood, line, failed, reason, onMood, onLine, onCommit, onRetry,
 }: DailyLogViewProps) {
+  const countId = useId();
+  const count = `${line.length} / ${MAX_ONE_LINE}`;
+  const input = {
+    value: line,
+    onChange: (event: ChangeEvent<HTMLTextAreaElement>) => onLine(event.target.value),
+    onBlur: onCommit,
+    placeholder: "오늘 어땠어요? 한 줄로 남겨 보세요",
+    maxLength: MAX_ONE_LINE,
+  };
   return (
     <Panel
       onBoard={onBoard}
@@ -45,7 +56,7 @@ export function DailyLogView({
         </time>
       }
     >
-      <div className={styles.moodPick} role="group" aria-label="오늘 기분">
+      <div className={cx(styles.moodPick, onBoard && styles.moodPaper)} role="group" aria-label="오늘 기분">
         {MOODS.map((m) => (
           <Chip
             key={m.value}
@@ -58,16 +69,17 @@ export function DailyLogView({
           </Chip>
         ))}
       </div>
-      <Field label="오늘의 한 줄" hideLabel hint={`${line.length} / ${MAX_ONE_LINE}`} className={styles.lineField}>
-        <textarea
-          value={line}
-          onChange={(e) => onLine(e.target.value)}
-          onBlur={onCommit}
-          placeholder="오늘 어땠어요? 한 줄로 남겨 보세요"
-          maxLength={MAX_ONE_LINE}
-          rows={2}
-        />
-      </Field>
+      {onBoard ? (
+        // 종이 자체가 입력칸이다. 상자 안에 상자를 또 두지 않는다.
+        <>
+          <textarea {...input} className={styles.lineText} aria-label="오늘의 한 줄" aria-describedby={countId} rows={3} />
+          <div id={countId} className={styles.lineFoot}>{count}</div>
+        </>
+      ) : (
+        <Field label="오늘의 한 줄" hideLabel hint={count} className={styles.lineField}>
+          <textarea {...input} rows={2} />
+        </Field>
+      )}
       {failed && <SaveError reason={reason} onRetry={onRetry} />}
     </Panel>
   );

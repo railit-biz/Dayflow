@@ -48,9 +48,9 @@ export function DataMenu({ sync, txnCount, onExport }: DataMenuProps) {
 export function AppMenu({ supportEmail, version }: { supportEmail: string; version: string }) {
   return (
     <MenuGroup title="앱 정보">
-      <MenuRow icon="edit" title="문의하기" sub={supportEmail} href={`mailto:${supportEmail}`} />
+      <MenuRow icon="mail" title="문의하기" sub={supportEmail} href={`mailto:${supportEmail}`} />
       <MenuRow icon="note" title="이용약관" href={TERMS_PATH} external />
-      <MenuRow icon="note" title="개인정보처리방침" href={PRIVACY_PATH} external />
+      <MenuRow icon="shield" title="개인정보처리방침" href={PRIVACY_PATH} external />
       <MenuRow icon="sparkle" title="버전" trailing={<span className={styles.version}>v{version}</span>} />
     </MenuGroup>
   );

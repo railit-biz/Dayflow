@@ -43,6 +43,16 @@ test("안쪽 라벨도 입력칸 이름이 되고 오류가 도움말을 대신�
   assert.equal(failed.get("alert").text, "금액을 적어 주세요");
 });
 
+test("고르기 칸에만 공용 화살표를 하나 붙이고 뒤의 단위는 남긴다", () => {
+  const field = (control: "select" | "input") => render(h(Field, { label: "결제일", trailing: "마다",
+    children: control === "select" ? h("select", {}, h("option", { value: "1" }, "1일")) : h("input") }));
+  const select = field("select");
+  assert.ok(select.field("결제일"));
+  assert.equal(select.html.match(/<svg/g)?.length, 1);
+  assert.match(select.html, /<\/svg><\/span><span[^>]*>마다/);
+  assert.equal(field("input").html.match(/<svg/g), null);
+});
+
 test("주소 탭은 지금 탭 하나만 현재 위치로 알린다", () => {
   const view = render(h(SegmentedNav, { "aria-label": "거래 보기", items: [
     { href: "/dashboard/txns", label: "내역", current: false }, { href: "/dashboard/txns?tab=budget", label: "예산", current: true },

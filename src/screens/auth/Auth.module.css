@@ -40,6 +40,8 @@
   gap: var(--space-3);
   color: var(--ink-3);
   font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
 }
 .divider::before,
 .divider::after {
@@ -54,13 +56,17 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
+/* 입력칸 묶음과 그 아래 동의·실행 단추를 나눈다 */
+.apart {
+  margin-top: var(--space-2);
+}
 .options {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   column-gap: var(--space-4);
-  margin: calc(var(--space-3) * -1) 0;
+  margin: calc(var(--space-3) * -1) 0 0;
 }
 .remember {
   color: var(--ink-2);

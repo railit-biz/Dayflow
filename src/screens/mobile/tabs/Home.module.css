@@ -8,6 +8,9 @@
 
 /* 줄 목록은 카드 양 끝까지 넓혀 밀어서 나오는 버튼이 카드 가장자리에 닿게 한다.
    아래도 8px 당겨 줄 높이만큼 비어 보이는 여백을 줄인다. */
+.card {
+  overflow: hidden; /* 줄의 네모난 바탕이 둥근 모서리의 테두리를 덮지 않게 한다 */
+}
 .card .rows {
   margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
 }
@@ -35,13 +38,14 @@
   font-weight: var(--weight-medium);
   color: var(--ink-2);
 }
+/* 형광펜 두께가 글자 크기를 따르므로 크기는 바깥에 둔다. 좁은 화면을 넘지 않게 줄인다. */
 .budgetValue {
   margin: 0;
+  font-size: clamp(var(--text-xl), 9vw, var(--text-2xl));
   line-height: var(--leading-tight);
 }
-/* 큰 금액이 좁은 화면을 넘지 않게 줄인다 */
 .budgetValue .budgetAmount {
-  font-size: clamp(var(--text-xl), 9vw, var(--text-2xl));
+  font-size: inherit;
   overflow-wrap: anywhere;
   white-space: normal;
 }

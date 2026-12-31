@@ -122,7 +122,7 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
       className={cx(styles.pins, className)}
       heading="자주 쓰는 정보"
       actions={
-        <Button ref={addButton} size={size} variant="ghost" onClick={() => setDraft("")} disabled={draft !== null}>
+        <Button ref={addButton} className={styles.pinAdd} size={size} variant="ghost" onClick={() => setDraft("")} disabled={draft !== null}>
           <Icon name="plus" size={16} />
           추가
         </Button>

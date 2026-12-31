@@ -4,6 +4,7 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/auth/flow";
 // 인증 폼의 계산. 상태와 API 호출은 use*.ts 훅이 맡는다.
 
 export const FALLBACK_ERROR = "문제가 생겼어요. 잠시 후 다시 시도해 주세요.";
+export const LOGIN_INPUT_ERROR = "이메일과 비밀번호를 확인해 주세요.";
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 

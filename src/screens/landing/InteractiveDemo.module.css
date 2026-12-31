@@ -45,12 +45,6 @@
 .panel > .foot:last-child {
   margin-top: auto;
 }
-.foot kbd {
-  padding: 1px 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  font: inherit;
-}
 
 /* ---- 할 일 ---- */
 .entry {

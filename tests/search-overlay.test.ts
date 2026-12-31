@@ -53,11 +53,12 @@ test("분류마다 처음 세 개를 보이고 화면 순서와 화살표 순서
 test("거래와 일정 줄은 날짜와 값을 보이고 결제수단은 넣지 않는다", () => {
   const { entries } = searchGroups("없는페이지", {
     ...none,
-    txnHits: [txn(1, { type: "in", amount: 450000, cat: "부수입", counterparty: "디자인 프로젝트", pay: "현대카드" })],
+    txnHits: [txn(1, { type: "in", amount: 450000, cat: "부수입", counterparty: "디자인 프로젝트", pay: "현대카드" }), txn(2)],
     eventHits: [event("1", { place: "온라인" }), event("2", { date: "2027-01-10", startTime: undefined, cat: "금융" }), event("3", { allDay: true })],
   }, {}, TODAY);
   assert.deepEqual(entries.map(({ sub, value, valueTone }) => [sub, value, valueTone]), [
     ["12.15 화 · 부수입 · 디자인 프로젝트", "+₩450,000", "income"],
+    ["12.15 화 · 식비", "−₩3,200", "expense"],
     ["온라인", "12.24 목 14:00", undefined],
     ["금융", "2027.01.10 일", undefined],
     ["", "12.24 목 종일", undefined],

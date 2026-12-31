@@ -2,29 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hasVisibleWidget, homeLayout, moveWidget, toggleWidget, visibleWidgets } from "@/lib/home-widgets";
 import { neighborTask, splitTasks, taskInHash } from "@/screens/home/checklistOrder";
-import { homeCells } from "@/screens/home/homeCells";
+import { homeColumns } from "@/screens/home/homeColumns";
 import { monthProgress } from "@/lib/month-progress";
 import { keepFocus } from "@/screens/home/keepFocus";
 import type { ChecklistTask } from "@/types";
 
-const sizes = (ids: Parameters<typeof homeCells>[0]) => homeCells(ids).map(({ id, size }) => `${id} ${size}`);
-
-test("기본 홈은 세 줄을 모두 2:1 로 나눈다", () => {
-  assert.deepEqual(sizes(homeLayout(false).order), [
-    "budget wide", "upcoming narrow", "board wide", "tasks narrow", "recent wide", "calendar narrow",
-  ]);
+test("PC 홈은 맨 앞 위젯이 있는 단을 왼쪽에 둔다", () => {
+  assert.equal(homeColumns(homeLayout(false).order), "wideFirst");
+  assert.equal(homeColumns(moveWidget(homeLayout(false), "budget", 1).order), "narrowFirst");
 });
 
-test("위젯 하나를 옮기거나 숨겨도 이웃한 넓은 카드와 좁은 카드는 2:1 로 묶인다", () => {
-  assert.deepEqual(sizes(moveWidget(homeLayout(false), "budget", 1).order).slice(0, 2), ["upcoming narrow", "budget wide"]);
-  assert.deepEqual(sizes(["budget", "upcoming", "board", "tasks", "recent"]).at(-1), "recent full");
-  assert.deepEqual(sizes(["budget", "board", "tasks"]), ["budget full", "board wide", "tasks narrow"]);
-});
-
-test("좁은 카드끼리는 반반, 짝이 없으면 한 줄을 채운다", () => {
-  assert.deepEqual(sizes(["upcoming", "tasks", "calendar"]), ["upcoming half", "tasks half", "calendar full"]);
-  assert.deepEqual(sizes(["board"]), ["board full"]);
-  assert.deepEqual(sizes([]), []);
+test("한쪽 위젯만 켜면 그 단이 전체 폭을 쓴다", () => {
+  assert.equal(homeColumns(["board"]), "wideOnly");
+  assert.equal(homeColumns(["upcoming", "tasks"]), "narrowOnly");
 });
 
 test("위젯은 켜 두고 그릴 수도 있을 때만 화면에 나온다", () => {

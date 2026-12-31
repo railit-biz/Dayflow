@@ -24,7 +24,7 @@ const KIND_LABEL: Record<TxnType, string> = { out: "지출", in: "수입" };
 export function CategoryRulesCard({ form, headingRef, partyRef, onSubmit, onRemove }: CategoryRulesCardProps) {
   const { rows, busy, pro, error } = form;
   return (
-    <ManageCard title="자동 분류" tight headingRef={headingRef} count={countLabel(rows.length, pro ? null : FREE_CATEGORIES)}
+    <ManageCard title="자동 분류" tight={rows.length > 0} headingRef={headingRef} count={countLabel(rows.length, pro ? null : FREE_CATEGORIES)}
       description="은행 내역을 가져올 때 상대방 이름이 일치하면 분류를 채워요. 상대방이 없는 일반 거래는 원래 거래명을 사용해요.">
       <ListPlaceholder state={listState(rows.length, busy, error)} loading="자동 분류를 불러오고 있어요…" empty="아직 자동 분류 규칙이 없어요." />
       {rows.length > 0 && <ul aria-label="자동 분류 규칙" className={styles.rules}>

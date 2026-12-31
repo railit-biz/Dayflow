@@ -25,6 +25,7 @@ import styles from "./TxnsPage.module.css";
 
 // ============================================================
 // 거래(PC) — 제목 + 월 이동 + 액션 → 탭 다섯 개(?tab=) → 탭 내용.
+// 월 이동과 CSV 내보내기는 고른 달을 따르는 내역·분석 탭에만 있다.
 // 달·필터·쪽은 여기 남아 탭을 옮겨도 유지된다.
 // ============================================================
 
@@ -40,6 +41,7 @@ export function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
   const { all, index, month } = page;
   const [importOpen, setImportOpen] = useState(false);
   const period = monthLabel(month);
+  const monthly = tab === "list" || tab === "analysis";
 
   const showImportedMonth = (imported: string) => {
     page.showMonth(imported);
@@ -56,10 +58,10 @@ export function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
         title="거래"
         actions={
           <>
-            <Button onClick={page.downloadCsv} disabled={page.filteredCount === 0}>
+            {monthly && <Button onClick={page.downloadCsv} disabled={page.filteredCount === 0}>
               <Icon name="download" size={16} />
               CSV 내보내기
-            </Button>
+            </Button>}
             <Button onClick={() => setImportOpen(true)} aria-haspopup="dialog">
               <Icon name="upload" size={16} />
               거래 가져오기
@@ -71,12 +73,12 @@ export function TxnsPage({ onAdd, onEditTxn }: TxnsPageProps) {
           </>
         }
       >
-        <MonthNavigation label={period} onPrevious={() => page.changeMonth(-1)} onNext={() => page.changeMonth(1)} />
+        {monthly && <MonthNavigation label={period} onPrevious={() => page.changeMonth(-1)} onNext={() => page.changeMonth(1)} />}
       </PageHeader>
       <SegmentedNav aria-label="거래 보기"
         items={TXN_TABS.map(({ value, label, href }) => ({ label, href, current: value === tab }))} />
 
-      {(tab === "list" || tab === "analysis") &&
+      {monthly &&
         <TxnsSummary period={period} {...index.totals(month)} count={index.monthRows(month).length} />}
       {tab === "list" && <ListTab page={page} period={period} onAdd={onAdd} onEditTxn={onEditTxn} />}
       {tab === "analysis" && <TxnsAnalysis index={index} rows={all} month={month} />}

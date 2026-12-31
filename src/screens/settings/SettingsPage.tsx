@@ -11,6 +11,7 @@ import { ProfileSection } from "./sections/Profile";
 import { SecuritySection } from "./sections/Security";
 import { ToolsSection } from "./sections/Tools";
 import { SettingsNav } from "./SettingsNav";
+import { savesInstantly } from "./settingsSections";
 import { useSettingsTab } from "./useSettingsTab";
 import styles from "./SettingsPage.module.css";
 
@@ -25,7 +26,7 @@ export function SettingsPage({ tweaks, setTweak }: SettingsPageProps) {
 
   return (
     <div className={styles.page} data-screen-label="04 환경설정">
-      <PageHeader className={styles.head} title="환경설정" sub="바꾼 설정은 바로 저장돼요" subPlacement="inline" />
+      <PageHeader className={styles.head} title="환경설정" sub={savesInstantly(section) ? "바꾼 설정은 바로 저장돼요" : undefined} subPlacement="inline" />
       <div className={styles.layout}>
         <SettingsNav current={section} onSelect={setSection} query={query} onQuery={setQuery} />
         <div className={styles.main}>

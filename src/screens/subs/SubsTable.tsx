@@ -40,7 +40,7 @@ export function SubsTable({ rows, sortBy, onSort, onEdit }: SubsTableProps) {
         <thead>
           <tr>
             <th scope="col">구독</th>
-            <th scope="col">카테고리</th>
+            <th scope="col">분류</th>
             <th scope="col">결제일</th>
             <th scope="col">다음 결제</th>
             <th scope="col">시작</th>

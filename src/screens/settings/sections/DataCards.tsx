@@ -15,7 +15,7 @@ export const ExportCard = ({ csvReady, jsonReady, exporting, error, exportCsv, e
     </SettingRow>
     <SettingRow
       label="주요 기록 내보내기"
-      sub="JSON 형식 · 거래, 일정, 메모, 스티커, 할 일, 구독, 고정 정보, 오늘의 한 줄, 예산·반복 거래, 자동 분류, 저축 목표"
+      sub="JSON 형식 · 거래, 일정, 메모, 할 일, 구독 등 주요 기록"
     >
       <Button onClick={exportJson} disabled={!jsonReady || exporting}
         aria-label={exporting ? "주요 기록 준비 중…" : "주요 기록 다운로드"}>

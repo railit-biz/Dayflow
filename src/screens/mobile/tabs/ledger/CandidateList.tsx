@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { useConfirmFocus } from "@/components/ConfirmActions";
 import { Amount, Button, formatAmount } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
 import { dotDate } from "@/lib/day-label";
 import { countLabel } from "@/screens/txns/tabs/ManageCard";
 import { CANDIDATES_ID } from "@/screens/txns/txnTabs";
@@ -35,14 +36,14 @@ interface CandidateProps extends Pick<CandidateListProps, "busy" | "pro" | "full
 }
 
 function Candidate({ candidate, busy, pro, full, onSubscribe, onRepeat }: CandidateProps) {
-  const { label, amount, day, nextDate, dates } = candidate;
+  const { label, amount, day, dates } = candidate;
   const confirm = useConfirmFocus(busy);
   return (
     <li className={styles.compact} data-editing={confirm.open || undefined}>
-      <div className={styles.line}>
+      <div className={cx(styles.line, styles.candidateLine)}>
         <span className={styles.lines}>
           <b>{label}</b>
-          <span className={styles.caption}>매월 {day}일 예상 · 다음 {dotDate(nextDate)}</span>
+          <span className={styles.caption}>매월 {day}일 예상</span>
         </span>
         <Amount value={amount} />
         <Button ref={confirm.trigger} size="sm" className={styles.touch} disabled={busy} aria-expanded={confirm.open}
