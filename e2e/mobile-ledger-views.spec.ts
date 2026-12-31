@@ -44,6 +44,8 @@ test("모바일 거래에서 보기를 여러 번 바꿔도 뒤로가기 한 번
 });
 
 test("모바일 거래에서 다른 보기에 다녀와도 내역 필터가 남는다", async ({ page }) => {
+  // 월초에는 이번 달 급여가 아직 없어 수입 줄과 "남은 예산"이 나오지 않는다.
+  await page.clock.setFixedTime(new Date("2026-12-31T09:30:00+09:00"));
   await page.goto("/dashboard/txns");
   const history = page.getByRole("region", { name: "내역", exact: true });
   const income = history.getByRole("group", { name: "거래 필터", exact: true }).getByRole("button", { name: /^수입/ });

@@ -81,6 +81,8 @@ test("빠른 기록에서 분류와 날짜를 그 자리에서 고쳐 저장한�
 
 for (const from of ["/dashboard", "/dashboard/txns"]) {
   test(`${from} 에서 검색한 할 일을 고르면 홈의 그 줄까지 간다`, async ({ page }) => {
+    // 월초에는 이번 달 급여가 아직 없어 수입 줄과 "남은 예산"이 나오지 않는다.
+    await page.clock.setFixedTime(new Date("2026-12-31T09:30:00+09:00"));
     await page.goto(from);
     await page.getByRole("button", { name: "검색", exact: true }).tap();
     const search = page.getByRole("dialog", { name: "검색", exact: true });
