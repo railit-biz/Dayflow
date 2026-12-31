@@ -93,7 +93,7 @@ export function QuickTxnFields({
       {parsed && editing === "cat" && (
         <div className={f.group} role="group" aria-labelledby={`${id}-cat`}>
           <span id={`${id}-cat`} className={f.groupLabel}>분류 고르기</span>
-          <div className={f.catGrid}>
+          <div className={cx(f.catGrid, fields.quiet)}>
             {cats.map((name) => (
               <Chip
                 key={name}
@@ -120,7 +120,7 @@ export function QuickTxnFields({
       {frequent.length > 0 && (
         <div className={f.group} role="group" aria-labelledby={`${id}-freq`}>
           <span id={`${id}-freq`} className={f.groupLabel}>자주 쓰는 기록</span>
-          <div className={styles.frequent}>
+          <div className={cx(styles.frequent, fields.quiet)}>
             {frequent.map((record) => (
               <Chip
                 key={`${record.label}-${record.cat ?? ""}`}

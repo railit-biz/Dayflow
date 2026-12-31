@@ -52,7 +52,7 @@ test("거래 폼은 금액 기호를 값과 이름에 섞지 않고 날짜·시�
   assert.match(out.text, /−₩/);
   assert.equal(out.field("날짜").attrs.type, "date");
   assert.equal(out.field("시간").attrs.type, "time");
-  assert.equal(out.description(out.field("내용")), "비워 두면 분류 이름으로 저장해요");
+  assert.equal(out.field("내용").attrs.placeholder, "비우면 분류 이름으로 저장해요");
   assert.equal(out.get("button", "식비").attrs["aria-pressed"], "true");
   assert.equal(out.all("textbox", "받는 분").length, 1);
 

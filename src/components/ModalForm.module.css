@@ -66,6 +66,11 @@
   gap: var(--space-2);
 }
 
+/* 고른 것만 눈에 띄게 나머지 칩의 테두리를 옅게 한다 */
+.chipRow > button:not([aria-pressed="true"], :hover) {
+  border-color: var(--line-strong);
+}
+
 /* 선택 입력을 펼치는 글자 버튼 ("메모 적기") */
 .more {
   display: inline-flex;

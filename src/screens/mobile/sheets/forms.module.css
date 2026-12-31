@@ -32,12 +32,6 @@
   gap: var(--space-3);
 }
 
-/* 라벨을 안에 둔 날짜·시간 두 칸. 칸이 168 보다 좁아지면 한 줄씩 쌓는다. */
-.pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
-  gap: var(--space-3);
-}
 /* 분류 칩 격자 — 넓어도 6열, 320px 에서는 5열. 긴 이름은 .wide 로 두 칸을 쓴다. */
 .catGrid {
   display: grid;

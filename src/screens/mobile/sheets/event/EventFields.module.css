@@ -12,11 +12,6 @@
   margin-top: calc(var(--text-xs) * var(--leading-snug) + var(--space-2));
 }
 
-/* 반 칸 폭에서도 "시간 지정"이 한 줄에 들어가게 한다 */
-.pair .timeMode button {
-  padding: 0 var(--space-1);
-}
-
 .cats {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

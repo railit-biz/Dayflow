@@ -1,7 +1,6 @@
 "use client";
 import { useId, useState } from "react";
 import { useTransactions } from "@/data/transactions";
-import { formatDateWithDow } from "@/lib/date";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { SheetFormActions } from "@/screens/mobile/sheets/SheetFormActions";
 import { DELETE_FAILED, SAVE_FAILED, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
@@ -43,7 +42,6 @@ export function TxnDetailSheet({ open, txn, onClose }: TxnDetailSheetProps) {
       open={open}
       onClose={close}
       title="거래 수정"
-      description={`${formatDateWithDow(new Date(`${txn.date}T00:00:00`))}${txn.time ? ` · ${txn.time}` : ""}`}
       error={error}
       footer={
         <SheetFormActions

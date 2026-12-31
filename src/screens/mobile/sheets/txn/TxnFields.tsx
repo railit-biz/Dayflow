@@ -43,7 +43,7 @@ export function TxnFields({
     <form id={id} className={f.form} onSubmit={submit} noValidate>
       <TxnTypeSelector size="lg" value={type} onChange={changeType} />
 
-      <div className={fields.stack}>
+      <div className={fields.rows}>
         <Field
           label="금액"
           labelPosition="inside"
@@ -61,20 +61,19 @@ export function TxnFields({
             onChange={(e) => setAmount(e.target.value)}
           />
         </Field>
-
-        <div className={cx(f.pair, fields.dates)}>
-          <Field label="날짜" labelPosition="inside" error={dateError}>
-            <input type="date" value={date} required onChange={(e) => setDate(e.target.value)} />
-          </Field>
-          <Field label="시간" labelPosition="inside">
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </Field>
-        </div>
+        <Field label="내용" labelPosition="inside">
+          <input
+            value={label}
+            enterKeyHint="next"
+            placeholder="비우면 분류 이름으로 저장해요"
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </Field>
       </div>
 
       <div className={f.group} role="group" aria-labelledby={`${id}-cat`}>
         <span id={`${id}-cat`} className={f.groupLabel}>분류</span>
-        <div className={f.catGrid}>
+        <div className={cx(f.catGrid, fields.quiet)}>
           {cats.map((name) => (
             <Chip
               key={name}
@@ -89,14 +88,12 @@ export function TxnFields({
         </div>
       </div>
 
-      <div className={fields.stack}>
-        <Field label="내용" labelPosition="inside" hint="비워 두면 분류 이름으로 저장해요">
-          <input
-            value={label}
-            enterKeyHint="next"
-            placeholder={income ? "예: 12월 월급" : "예: 김밥천국 점심"}
-            onChange={(e) => setLabel(e.target.value)}
-          />
+      <div className={fields.rows}>
+        <Field label="날짜" labelPosition="inside" error={dateError}>
+          <input type="date" value={date} required onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label="시간" labelPosition="inside">
+          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </Field>
         <Field label={income ? "입금자" : "받는 분"} labelPosition="inside">
           <input

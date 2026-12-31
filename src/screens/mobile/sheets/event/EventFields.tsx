@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { Button, Chip, Dot, Field, Segmented } from "@/components/ui";
+import { Button, Checkbox, Chip, Dot, Field, Segmented } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import { eventColor } from "@/lib/categories";
 import { fmtDate, fmtTime, type ParsedEvent } from "@/lib/event-parse";
@@ -8,11 +8,6 @@ import { eventCategories, type EventErrors, type EventValues } from "./eventForm
 import fields from "../fields.module.css";
 import f from "../forms.module.css";
 import styles from "./EventFields.module.css";
-
-const TIME_OPTIONS = [
-  { value: "time", label: "시간 지정" },
-  { value: "allDay", label: "종일" },
-] as const;
 
 const REPEAT_OPTIONS: ReadonlyArray<{ value: EventRepeat; label: string }> = [
   { value: "none", label: "안 함" },
@@ -46,7 +41,7 @@ export function EventFields({ id, quick, values, errors, savedColor, onChange, o
     <form id={id} className={f.form} onSubmit={onSubmit} noValidate>
       {quick && <EventQuick {...quick} />}
 
-      <div className={fields.stack}>
+      <div className={fields.rows}>
         <Field label="제목" labelPosition="inside" error={errors.title}>
           <input
             value={values.title}
@@ -56,49 +51,43 @@ export function EventFields({ id, quick, values, errors, savedColor, onChange, o
           />
         </Field>
 
-        <div className={cx(f.pair, fields.dates, styles.pair)}>
-          <Field label="날짜" labelPosition="inside" error={errors.date}>
+        <Field label="날짜" labelPosition="inside" error={errors.date}>
+          <input
+            type="date"
+            value={values.date}
+            required
+            onChange={(e) => onChange({ date: e.target.value })}
+          />
+        </Field>
+        <Checkbox
+          label="하루 종일"
+          className={fields.check}
+          checked={values.allDay}
+          onChange={(e) => onChange({ allDay: e.target.checked })}
+        />
+        {!values.allDay && (
+          <Field label="시작" labelPosition="inside" error={errors.start}>
             <input
-              type="date"
-              value={values.date}
-              required
-              onChange={(e) => onChange({ date: e.target.value })}
+              type="time"
+              value={values.start}
+              onChange={(e) => onChange({ start: e.target.value })}
             />
           </Field>
-          <Segmented
-            size="lg"
-            aria-label="시간"
-            block
-            className={styles.timeMode}
-            value={values.allDay ? "allDay" : "time"}
-            onChange={(v) => onChange({ allDay: v === "allDay" })}
-            options={TIME_OPTIONS}
-          />
-        </div>
-
+        )}
         {!values.allDay && (
-          <div className={cx(f.pair, fields.dates)}>
-            <Field label="시작" labelPosition="inside" error={errors.start}>
-              <input
-                type="time"
-                value={values.start}
-                onChange={(e) => onChange({ start: e.target.value })}
-              />
-            </Field>
-            <Field label="끝" labelPosition="inside" error={errors.end}>
-              <input
-                type="time"
-                value={values.end}
-                onChange={(e) => onChange({ end: e.target.value })}
-              />
-            </Field>
-          </div>
+          <Field label="끝" labelPosition="inside" error={errors.end}>
+            <input
+              type="time"
+              value={values.end}
+              onChange={(e) => onChange({ end: e.target.value })}
+            />
+          </Field>
         )}
       </div>
 
       <div className={f.group} role="group" aria-labelledby={`${id}-cat`}>
         <span id={`${id}-cat`} className={f.groupLabel}>분류</span>
-        <div className={styles.cats}>
+        <div className={cx(styles.cats, fields.quiet)}>
           {eventCategories(values.cat).map((cat) => (
             <Chip
               key={cat}
@@ -125,7 +114,7 @@ export function EventFields({ id, quick, values, errors, savedColor, onChange, o
         />
       </div>
 
-      <div className={fields.stack}>
+      <div className={fields.rows}>
         <Field label="장소" labelPosition="inside">
           <input
             value={values.place}

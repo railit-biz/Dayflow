@@ -58,8 +58,7 @@ test("저장할 값은 종일이면 시간을 비우고, 폼에 없는 값과 �
 test("종일이면 시간 칸을 숨기고, 수정에는 빠르게 적기가 없다", () => {
   assert.equal(view().field("시작").attrs.type, "time");
   const allDay = view({ values: { ...blank, allDay: true } });
-  assert.equal(allDay.get("button", "종일").attrs["aria-pressed"], "true");
-  assert.equal(allDay.all("group", "시간").length, 1);
+  assert.notEqual(allDay.get("checkbox", "하루 종일").attrs.checked, undefined);
   assert.doesNotMatch(allDay.html, /type="time"/);
   assert.equal(allDay.all("textbox", "빠르게 적기").length, 0);
 });
