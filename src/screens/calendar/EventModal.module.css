@@ -46,8 +46,7 @@
 }
 .quickInput:focus-visible {
   border-color: var(--ink);
-  outline: 1px solid var(--ink);
-  outline-offset: 0;
+  outline: 2px solid transparent;
 }
 .quickInput:disabled {
   background: var(--sunken);

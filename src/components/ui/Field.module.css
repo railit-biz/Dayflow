@@ -29,11 +29,10 @@
   font-size: var(--text-base);
   transition: border-color 0.12s;
 }
-/* 포커스는 테두리에 붙여 한 겹(2px)으로 보인다. 떨어진 테두리를 또 두르지 않는다. */
+/* 포커스는 테두리 색만 진하게 한다. 투명한 테두리는 고대비 모드에서만 보인다. */
 .box:focus-within {
   border-color: var(--ink);
-  outline: 1px solid var(--ink);
-  outline-offset: 0;
+  outline: 2px solid transparent;
 }
 .box:has(> :is(input, select, textarea):disabled) {
   background: var(--sunken);

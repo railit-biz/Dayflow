@@ -287,8 +287,7 @@
 }
 .folderSelect select:focus-visible {
   border-color: var(--ink);
-  outline: 1px solid var(--ink);
-  outline-offset: 0;
+  outline: 2px solid transparent;
 }
 .folderSelect select option {
   color: var(--ink);
@@ -371,8 +370,7 @@
   font-size: var(--input-size);
 }
 .tagInput:focus-visible {
-  outline: 1px solid var(--ink);
-  outline-offset: 0;
+  outline: 2px solid transparent;
 }
 .tagInput::placeholder {
   color: var(--ink-3);

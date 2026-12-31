@@ -122,23 +122,30 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
       className={cx(styles.pins, className)}
       heading="자주 쓰는 정보"
       actions={
-        <Button ref={addButton} className={styles.pinAdd} size={size} variant="ghost" onClick={() => setDraft("")} disabled={draft !== null}>
-          <Icon name="plus" size={16} />
-          추가
+        <Button ref={addButton} className={styles.pinAdd} size={size} variant="ghost" disabled={saving}
+          onClick={() => (draft === null ? setDraft("") : cancel())}>
+          {draft === null ? <><Icon name="plus" size={16} />추가</> : "취소"}
         </Button>
       }
     >
       {draft !== null && (
         <form className={styles.pinForm} onSubmit={addPin}>
-          <Field label="자주 쓰는 정보">
-            <input ref={addInput} autoFocus readOnly={saving} value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <Field label="자주 쓰는 정보" hideLabel>
+            <input
+              ref={addInput}
+              autoFocus
+              readOnly={saving}
+              value={draft}
+              placeholder="예: 배송 주소, 계좌번호"
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || event.nativeEvent.isComposing || saving) return;
+                cancel();
+                addButton.current?.focus({ preventScroll: true });
+              }}
+            />
           </Field>
-          <Button type="submit" size={size} disabled={saving || !draft.trim()}>
-            저장
-          </Button>
-          <Button variant="ghost" size={size} disabled={saving} onClick={cancel}>
-            취소
-          </Button>
+          <Button type="submit" variant="primary" disabled={saving || !draft.trim()}>저장</Button>
           {error && <p role="alert">{error}</p>}
         </form>
       )}
