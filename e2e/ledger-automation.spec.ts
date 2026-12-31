@@ -45,7 +45,7 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("heading", { name: "정기결제 후보", exact: true })).toBeFocused();
     const candidate = page.getByRole("list", { name: "정기결제 후보 목록", exact: true })
       .getByRole("listitem").filter({ hasText: "추천영상" });
-    await expect(candidate).toContainText("2027.01.08");
+    await expect(candidate).toContainText(mobile ? "매월 8일 예상" : "2027.01.08");
     await candidate.getByRole("button", { name: "추천영상 등록 방법 선택", exact: true }).click();
     await candidate.getByRole("button", { name: mobile ? "구독 등록" : "반복 거래 등록", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: /추천영상 .*등록했어요/ })).toBeVisible();

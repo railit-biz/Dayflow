@@ -459,7 +459,7 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 코드: `src/lib/home-widgets.ts`(`widgetNames`, 플랫폼별 기본 순서, `homeLayout`, `moveWidget`, `toggleWidget`), 저장한 배치 `src/screens/home/useHomeLayout.ts`, 편집 중인 배치 `src/screens/home/useWidgetDraft.ts`. PC 는 `src/screens/home/WidgetEditor.tsx`, 모바일은 `src/screens/home/HomeWidgets.tsx` 이고 목록 `WidgetList` 를 함께 쓴다.
-- PC 배치: `src/screens/home/homeColumns.ts` 가 넓은 단(예산·내 보드·최근 거래)과 좁은 단으로 나누고 단마다 따로 쌓는다. 맨 앞 위젯이 있는 단이 왼쪽이고, 창이 1180px 이하면 정한 순서대로 한 줄로 쌓는다. 위젯은 순서를 바꿔도 단을 옮기지 않는다. 배치가 바뀌어도 적던 글과 포커스가 남게 하려는 것이다.
+- PC 배치: `src/screens/home/homeColumns.ts` 가 넓은 단(예산·내 보드·최근 거래)과 좁은 단을 정하고, `HomeGrid` 가 카드 높이를 재서 단마다 따로 쌓는다. 맨 앞 위젯이 있는 단이 왼쪽이고, 창이 1180px 이하면 정한 순서대로 한 줄로 쌓는다. 위젯은 단으로 감싸지 않고 정한 순서대로 둔다. 배치가 바뀌어도 적던 글과 포커스가 남게 하려는 것이다.
 - 저장: 환경설정(`usePreferences`)의 `desktopWidgets`·`mobileWidgets`. 환경설정은 `profiles.preferences` 로 동기화되므로 계정별로 남는다.
 - 규칙: `homeLayout` 은 저장된 값에서 모르는 위젯과 중복을 지우고 빠진 위젯을 뒤에 붙인다. 전부 숨기면 숨김을 무시한다. 새 위젯을 추가할 때는 `widgetNames` 와 기본 순서 배열에 넣으면 기존 사용자 배치 끝에 자동으로 붙는다.
 

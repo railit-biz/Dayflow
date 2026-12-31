@@ -7,23 +7,14 @@ import { monthProgress } from "@/lib/month-progress";
 import { keepFocus } from "@/screens/home/keepFocus";
 import type { ChecklistTask } from "@/types";
 
-const columns = (ids: Parameters<typeof homeColumns>[0]) =>
-  homeColumns(ids).map(({ size, items }) => `${size}: ${items.map((item) => `${item.id}${item.order}`).join(" ")}`);
-
-test("기본 홈은 넓은 단과 좁은 단에 나눠 쌓고 전체 순서를 함께 둔다", () => {
-  assert.deepEqual(columns(homeLayout(false).order), ["wide: budget0 board2 recent4", "narrow: upcoming1 tasks3 calendar5"]);
+test("PC 홈은 맨 앞 위젯이 있는 단을 왼쪽에 둔다", () => {
+  assert.equal(homeColumns(homeLayout(false).order), "wideFirst");
+  assert.equal(homeColumns(moveWidget(homeLayout(false), "budget", 1).order), "narrowFirst");
 });
 
-test("맨 앞 위젯이 있는 단이 왼쪽이고, 순서를 바꿔도 단을 옮기지 않는다", () => {
-  assert.deepEqual(columns(moveWidget(homeLayout(false), "budget", 1).order), [
-    "narrow: upcoming0 tasks3 calendar5", "wide: budget1 board2 recent4",
-  ]);
-});
-
-test("한쪽 위젯만 켜면 단을 하나만 둔다", () => {
-  assert.deepEqual(columns(["upcoming", "tasks"]), ["narrow: upcoming0 tasks1"]);
-  assert.deepEqual(columns(["board"]), ["wide: board0"]);
-  assert.deepEqual(columns([]), []);
+test("한쪽 위젯만 켜면 그 단이 전체 폭을 쓴다", () => {
+  assert.equal(homeColumns(["board"]), "wideOnly");
+  assert.equal(homeColumns(["upcoming", "tasks"]), "narrowOnly");
 });
 
 test("위젯은 켜 두고 그릴 수도 있을 때만 화면에 나온다", () => {

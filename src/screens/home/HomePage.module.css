@@ -8,42 +8,52 @@
 
 /* 넓은 단과 좁은 단. 카드는 내용만큼만 길어지고 옆 단의 높이에 맞추지 않는다. */
 .grid {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-5);
-}
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  min-width: 0;
-}
-.wide {
-  flex: 2 1 0;
-}
-.narrow {
-  flex: 1 1 0;
-}
-/* 좁은 카드만 켰으면 둘씩 나란히 둔다 */
-.narrow:only-child {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: dense;
   align-items: start;
+  gap: var(--space-5);
+}
+.wideFirst {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.narrowFirst {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.wideOnly {
+  grid-template-columns: minmax(0, 1fr);
+}
+.narrowOnly {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wideFirst > .wide,
+.narrowFirst > .narrow {
+  grid-column: 1;
+}
+.wideFirst > .narrow,
+.narrowFirst > .wide {
+  grid-column: 2;
 }
 .cell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
-/* 두 단이 들어가지 않으면 단을 풀고 정한 순서(order)대로 한 줄로 쌓는다. 탭 이동도 보이는 순서를 따르게 한다. */
+
+/* 두 단이 들어갈 때만 HomeGrid 가 잰 높이로 단마다 따로 쌓는다. 카드 사이 간격도 줄 수에 넣는다. */
+@media (min-width: 1181px) {
+  .grid[data-packed] {
+    grid-auto-rows: 1px;
+    row-gap: 0;
+  }
+  .grid[data-packed] > .cell {
+    grid-row-end: span calc(var(--rows) + 20);
+  }
+}
+/* 들어가지 않으면 정한 순서대로 한 줄로 쌓는다. */
 @media (max-width: 1180px) {
   .grid {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
-    reading-flow: flex-visual;
-  }
-  .column,
-  .narrow:only-child {
-    display: contents;
   }
 }
