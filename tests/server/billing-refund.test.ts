@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import { endProAfterPartialRefund, reconcileOrder, shouldRetry } from "@/lib/billing/reconcile";
@@ -13,7 +14,7 @@ const reconcile = (env: Env, order = ORDER) => reconcileOrder(env.deps, order);
 test("승인 응답을 놓친 사이 취소된 결제는 멱등 재요청이 옛 DONE 을 돌려줘도 Pro 를 켜지 않는다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.next.charge = "lost";
   assert.equal((await env.service.runDue()).unknown, 1);
   env.cancelRemote("pro_order_0001");
@@ -30,7 +31,7 @@ test("승인 응답을 놓친 사이 취소된 결제는 멱등 재요청이 옛
 test("이미 처리된 주문이라는 응답 뒤 조회 결과가 취소면 실패로 세거나 다시 청구하지 않는다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.next.charge = "lost";
   await env.service.runDue();
   env.cancelRemote("pro_order_0001");
@@ -46,7 +47,7 @@ test("이미 처리된 주문이라는 응답 뒤 조회 결과가 취소면 실
 test("이미 처리된 주문의 조회 결과가 부분 취소면 승인된 결제로 반영한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.next.charge = "lost";
   await env.service.runDue();
   env.cancelRemote("pro_order_0001", 1000);
@@ -59,7 +60,7 @@ test("이미 처리된 주문의 조회 결과가 부분 취소면 승인된 결
 test("청구 기록을 남기지 못하면 청구하지 않고 다음 실행에서 같은 주문으로 한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.failOnce.add("logPayment");
   assert.equal((await env.service.runDue()).unknown, 1);
   assert.deepEqual(env.charges, []);
@@ -70,7 +71,7 @@ test("청구 기록을 남기지 못하면 청구하지 않고 다음 실행에�
 test("승인 기록을 남기지 못하면 주문을 붙잡아 두고 다음 실행에서 기록까지 마친다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.failOnce.add("finishPayment");
   assert.equal((await env.service.runDue()).unknown, 1);
   assert.equal(env.row().pendingOrderId, "pro_order_0001");
@@ -236,7 +237,7 @@ test("플랜 반영만 실패하면 다음 실행이 플랜을 내리고, 그사
 test("승인 결과를 반영하기 전의 결제는 나중으로 미루고, 청구 작업이 환불까지 마무리한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.next.charge = "lost";
   await env.service.runDue();
   env.cancelRemote(ORDER);
@@ -262,7 +263,7 @@ test("승인 결과를 반영하기 전의 결제는 나중으로 미루고, 청
 test("승인 직후 부분 취소된 결제는 Pro 를 켜고 취소도 기록한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.next.charge = "lost";
   await env.service.runDue();
   env.cancelRemote(ORDER, 900);
@@ -275,7 +276,7 @@ test("승인 직후 부분 취소된 결제는 Pro 를 켜고 취소도 기록�
 test("청구 작업이 구독에 반영하기 직전에 환불이 끼어들면 환불이 이긴다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   const finish = env.store.finishPayment;
   env.store.finishPayment = async (...args) => {
     await finish(...args);
@@ -290,7 +291,7 @@ test("청구 작업이 구독에 반영하기 직전에 환불이 끼어들면 �
 test("구독 반영과 플랜 반영 사이에 환불이 끼어들어도 늦은 Pro 가 환불을 덮지 않는다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   const update = env.store.update;
   env.store.update = async (userId, patch, guard) => {
     const changed = await update(userId, patch, guard);
@@ -351,7 +352,7 @@ test("다음 기간의 청구가 진행 중이면 그 주문을 잃지 않게 �
 test("청구 도중 탈퇴해 마무리할 쪽이 없는 결제도 환불을 기록한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.next.charge = "lost";
   await env.service.runDue();
   env.rows.delete("user-1");
@@ -402,7 +403,7 @@ test("토스 조회와 취소는 결제 키를 경로에 넣고 취소에는 멱
 test("https 가 아닌 영수증 주소는 저장하지 않는다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   const charge = env.toss.chargeBillingKey;
   env.toss.chargeBillingKey = async (req) => {
     const result = await charge(req);

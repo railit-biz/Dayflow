@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test, { type TestContext } from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import type { PlanTier } from "@/data/plan/types";
 import { isRenewing, type BillingSubscription } from "@/lib/billing/cycle";
 import { createBillingService, type BillingStore } from "@/lib/billing/service";
@@ -198,7 +199,7 @@ function setup(options: { wrap?: (toss: ReturnType<typeof fakeToss>) => typeof g
 async function dueToday(options?: Parameters<typeof setup>[0]) {
   const env = setup(options);
   assert.deepEqual(await env.register(), { ok: true, status: "trialing" });
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   return env;
 }
 

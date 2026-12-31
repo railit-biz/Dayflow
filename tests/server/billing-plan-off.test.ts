@@ -1,6 +1,7 @@
 // 구독이 끝났는데 플랜을 내리지 못한 경우. 청구 작업이 이어서 내리되 다른 경로로 받은 Pro 는 건드리지 않는다.
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import { reconcileOrder } from "@/lib/billing/reconcile";
@@ -13,7 +14,7 @@ const endings: Record<string, () => Promise<Env>> = {
   "세 번 실패해 만료": async () => {
     const env = setup();
     await subscribe(env);
-    env.advance(3);
+    env.advance(TRIAL_DAYS);
     for (let day = 0; day < 3; day += 1) {
       env.next.charge = "REJECT_CARD_PAYMENT";
       env.profile.down = day === 2;
@@ -33,7 +34,7 @@ const endings: Record<string, () => Promise<Env>> = {
   "밀린 결제를 즉시 해지": async () => {
     const env = setup();
     await subscribe(env);
-    env.advance(3);
+    env.advance(TRIAL_DAYS);
     env.next.charge = "REJECT_CARD_PAYMENT";
     await env.service.runDue();
     env.profile.down = true;

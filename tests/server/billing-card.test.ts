@@ -1,6 +1,7 @@
 // 결제 카드 변경. 카드만 바뀌고 구독 상태·결제일·체험·실패 횟수는 그대로인지 본다.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createCardConfirmHandler, createCardPrepareHandler } from "@/lib/billing/card-change";
 import type { BillingSubscription } from "@/lib/billing/cycle";
 import { createTossClient } from "@/lib/billing/toss";
@@ -27,7 +28,7 @@ const rest = ({ billingKey: _key, cardLabel: _label, updatedAt: _at, ...others }
 async function pastDueEnv() {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.next.charge = "REJECT_CARD_PAYMENT";
   await env.service.runDue();
   assert.equal(env.row().status, "past_due");
@@ -163,7 +164,7 @@ test("카드를 발급하는 사이 청구가 시작되면 새 카드를 지우�
     await subscribe(env);
     const before = env.row().billingKey;
     const input = await begin(env);
-    env.advance(3);
+    env.advance(TRIAL_DAYS);
     const issue = env.toss.issueBillingKey;
     let next = "";
     env.toss.issueBillingKey = async (...args) => {
@@ -185,7 +186,7 @@ test("카드를 발급하는 사이 청구가 시작되면 새 카드를 지우�
 test("청구 작업이 목록을 읽은 뒤 카드가 바뀌면 지운 카드로 청구하지 않고 다음 실행이 새 카드로 청구한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   const due = env.store.due;
   env.store.due = async (...args) => {
     const rows = await due(...args);

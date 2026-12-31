@@ -1,6 +1,7 @@
 // 청구가 계속 미뤄질 때. 유예(GRACE_MS)가 지나면 Pro 를 끄되, 청구해 보지도 않은 사람과 결과를 모르는 주문은 버리지 않는다.
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import { GRACE_MS } from "@/lib/billing/cycle";
@@ -14,7 +15,7 @@ const GRACE_DAYS = GRACE_MS / DAY;
 async function dueToday() {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   return env;
 }
 

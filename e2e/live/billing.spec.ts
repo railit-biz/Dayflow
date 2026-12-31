@@ -19,7 +19,7 @@ test("Pro 체험을 시작해 카드를 바꾸고, 첫 결제 내역을 본 뒤 
     // 라디오는 화면에서 숨겨져 있어 사용자처럼 라벨을 누른다.
     await plans.getByText("월간", { exact: true }).click();
     await expect(plans.getByRole("radio", { name: /^월간/ })).toBeChecked();
-    const start = page.getByRole("button", { name: "3일 무료 체험 시작", exact: true });
+    const start = page.getByRole("button", { name: "7일 무료 체험 시작", exact: true });
     await start.click();
     await card.cancel();
     await expect(start).toBeEnabled();

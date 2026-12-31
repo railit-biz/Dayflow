@@ -1,3 +1,4 @@
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 // 환불 테스트용 가짜 DB·토스. 실제 저장소의 조건부 갱신과 토스의 멱등키·취소 규칙을 흉내 낸다.
 import type { PlanTier } from "@/data/plan/types";
 import { isRenewing, type BillingSubscription } from "@/lib/billing/cycle";
@@ -267,7 +268,7 @@ export async function subscribe(env: Env, billing: "month" | "year" = "month") {
 export async function paidEnv(billing: "month" | "year" = "month") {
   const env = setup();
   await subscribe(env, billing);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   await env.service.runDue();
   return env;
 }

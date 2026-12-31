@@ -25,7 +25,7 @@ flowchart LR
 | 값 | 지금 | 정하는 곳 |
 | --- | --- | --- |
 | 가격 | 월 3,900원, 연 39,000원 | `src/lib/payments/pricing.ts` 의 `PRO_PRICE`. **화면 표시와 실제 청구가 같은 값을 쓴다** |
-| 무료 체험 | 3일, 계정마다 한 번 | 같은 파일의 `TRIAL_DAYS`, DB `trial_used` |
+| 무료 체험 | 7일, 계정마다 한 번 | 같은 파일의 `TRIAL_DAYS`, DB `trial_used` |
 | 만료까지 연속 실패 | 3번 | `src/lib/billing/cycle.ts` 의 `MAX_CHARGE_FAILURES` |
 | 실패 뒤 다시 청구 | 20시간 뒤부터(실제로는 다음 날 청구 작업) | 같은 파일의 `RETRY_DELAY_MS` |
 | 결제 없이 Pro 를 유지하는 상한(유예) | 결제일 뒤 4일 | 같은 파일의 `GRACE_MS` |
@@ -80,7 +80,7 @@ sequenceDiagram
   S->>T: authKey 를 빌링키로 교환
   S->>S: 카드 저장
   alt 체험을 쓴 적 없음
-    S->>S: 3일 체험 시작
+    S->>S: 7일 체험 시작
   else 해지했지만 기간이 남음
     S->>S: 남은 기간 끝에 청구
   else 체험을 이미 씀

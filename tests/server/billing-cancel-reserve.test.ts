@@ -1,6 +1,7 @@
 // 결제 결과를 확인하는 동안 받은 해지. 결과가 정해지면 해지까지 한 번에 끝나고, 그사이 새로 청구되지 않는지 본다.
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import { reconcileOrder } from "@/lib/billing/reconcile";
@@ -16,7 +17,7 @@ const MINUTE = 1 / 1440;
 async function pendingEnv(charge: "lost" | "down") {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.next.charge = charge;
   assert.equal((await env.service.runDue()).unknown, 1);
   assert.equal(env.row().pendingOrderId, ORDER);
@@ -246,7 +247,7 @@ test("청구 요청을 보내기 직전에 예약하면 보내지 않는다", as
 test("새 주문을 선점한 직후 예약해도 보내지 않고 다음 실행이 끝낸다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   const log = env.store.logPayment;
   env.store.logPayment = async (entry) => {
     await log(entry);
@@ -269,7 +270,7 @@ test("청구 요청이 토스에 가 있는 동안 예약하면 승인은 기간
   ] as const) {
     const env = setup();
     await subscribe(env);
-    env.advance(3);
+    env.advance(TRIAL_DAYS);
     const { chargeBillingKey } = env.toss;
     env.next.charge = reply;
     env.toss.chargeBillingKey = async (...args) => {

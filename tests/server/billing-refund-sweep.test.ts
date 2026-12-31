@@ -1,6 +1,7 @@
 // 환불 웹훅을 놓쳤을 때. 청구 작업이 남은 환불을 마무리하고, 갱신 청구 전에 직전 결제가 취소됐는지 확인한다.
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import { GRACE_MS } from "@/lib/billing/cycle";
@@ -136,7 +137,7 @@ test("일부만 취소됐으면 기록하고 청구한다. 첫 결제와 결과�
   const env = setup();
   const lookups = countLookups(env);
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   await env.service.runDue();
   assert.deepEqual(lookups, [], "체험 뒤 첫 결제에는 확인할 직전 결제가 없다");
   env.cancelRemote(ORDER, 1000);

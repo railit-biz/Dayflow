@@ -12,6 +12,7 @@ import {
   planRegistration,
   type BillingSubscription,
 } from "@/lib/billing/cycle";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 
 const now = new Date("2026-12-23T03:00:00Z"); // 한국 시간 12월 23일 정오
 const DAY = 86_400_000;
@@ -50,11 +51,11 @@ test("토스 식별자 규칙에 맞는 주문번호와 고객 키를 만든다"
   assert.match(key, /^[A-Za-z0-9\-_=.@]+$/);
 });
 
-test("처음 등록하면 3일 체험을 시작하고 체험이 끝날 때 첫 청구를 한다", () => {
+test("처음 등록하면 체험을 시작하고 체험이 끝날 때 첫 청구를 한다", () => {
   const plan = planRegistration(base, "month", now);
   assert.equal(plan.chargeNow, false);
   assert.deepEqual(plan.patch, {
-    billing: "month", failedCount: 0, status: "trialing", trialUsed: true, currentPeriodEnd: iso(3), nextChargeAt: iso(3),
+    billing: "month", failedCount: 0, status: "trialing", trialUsed: true, currentPeriodEnd: iso(TRIAL_DAYS), nextChargeAt: iso(TRIAL_DAYS),
   });
 });
 

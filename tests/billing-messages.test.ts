@@ -69,7 +69,7 @@ test("stays quiet when the card change is canceled and says the old card is kept
 });
 
 test("promises the free trial only after the server confirms it", () => {
-  assert.equal(proOffer("월 ₩3,900", { ...base, trialAvailable: true }), "3일 무료 체험 · 월 ₩3,900");
+  assert.equal(proOffer("월 ₩3,900", { ...base, trialAvailable: true }), "7일 무료 체험 · 월 ₩3,900");
   assert.equal(proOffer("월 ₩3,900", { ...base, trialAvailable: false }), "월 ₩3,900");
   // 확인 전이거나 실패하면 구독 정보가 없다.
   assert.equal(proOffer("월 ₩3,900", null), "월 ₩3,900");

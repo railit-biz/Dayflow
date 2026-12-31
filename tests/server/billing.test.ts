@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import type { PlanTier } from "@/data/plan/types";
 import { isEntitled, isRenewing, type BillingSubscription, type SubscriptionPatch } from "@/lib/billing/cycle";
 import { createBillingService, type BillingStore, type UpdateGuard } from "@/lib/billing/service";
@@ -174,14 +175,14 @@ async function subscribe(env: ReturnType<typeof setup>, billing: "month" | "year
   return env.service.confirm(account, { authKey: "auth-key", customerKey: prepared.customerKey, billing, ticket: prepared.ticket });
 }
 
-test("카드를 등록하면 3일 체험으로 Pro 를 열고 청구하지 않는다", async () => {
+test("카드를 등록하면 체험으로 Pro 를 열고 청구하지 않는다", async () => {
   const env = setup();
   const prepared = await env.service.prepare(account, "month");
   assert.ok(prepared.ok);
   assert.match(prepared.ticket, /^[0-9a-f]{32}$/);
   assert.deepEqual(prepared, {
     ok: true, ticket: prepared.ticket, customerKey: "customer-key-0000-0000-0000", trial: true, amount: 3900,
-    firstChargeAt: new Date(start.getTime() + 3 * DAY).toISOString(),
+    firstChargeAt: new Date(start.getTime() + TRIAL_DAYS * DAY).toISOString(),
   });
   // 고객 키는 한 번만 만든다.
   assert.equal((await env.service.prepare(account, "year")).ok && "customer-key-0000-0000-0000", "customer-key-0000-0000-0000");
@@ -240,7 +241,7 @@ test("체험이 끝나면 주문번호를 멱등키로 청구하고 다음 결�
 test("청구 결과를 모르면 같은 주문으로 다시 물어보고 한 번만 반영한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.reply(unknown);
   assert.equal((await env.service.runDue()).unknown, 1);
   assert.equal(env.rows.get("user-1")!.pendingOrderId, "pro_order_0001");
@@ -256,7 +257,7 @@ test("청구 결과를 모르면 같은 주문으로 다시 물어보고 한 번
 test("동시에 두 번 실행돼도 같은 구독을 한 번만 청구한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   const [first, second] = await Promise.all([env.service.runDue(), env.service.runDue()]);
   assert.equal(first.paid + second.paid, 1);
   assert.equal(env.charges.length, 1);
@@ -266,7 +267,7 @@ test("청구가 연달아 실패하면 하루씩 다시 시도한 뒤 만료하�
   const env = setup();
   await subscribe(env);
   env.reply(rejected("REJECT_CARD_PAYMENT"), rejected("REJECT_CARD_PAYMENT"), rejected("REJECT_CARD_PAYMENT"));
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   assert.equal((await env.service.runDue()).failed, 1);
   assert.equal(env.rows.get("user-1")!.status, "past_due");
   assert.deepEqual(env.plans.at(-1), ["user-1", "pro"]); // 재시도 동안 Pro 유지
@@ -286,7 +287,7 @@ test("청구가 연달아 실패하면 하루씩 다시 시도한 뒤 만료하�
 test("해지하면 카드를 지우고 기간 끝까지 Pro 를 유지한 뒤 만료한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   await env.service.runDue();
   env.advance(5);
   const canceled = await env.service.cancel("user-1");
@@ -308,7 +309,7 @@ test("해지하면 카드를 지우고 기간 끝까지 Pro 를 유지한 뒤 �
 test("해지 후 기간 안에 다시 등록하면 청구 없이 남은 기간 끝에 이어서 청구한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   await env.service.runDue();
   await env.service.cancel("user-1");
   const periodEnd = env.rows.get("user-1")!.currentPeriodEnd;
@@ -398,7 +399,7 @@ test("토스 API 는 시크릿 키 뒤 콜론으로 인증하고 응답을 승�
 test("다른 실행이 먼저 청구한 구독을 옛 목록으로 다시 청구하지 않는다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   const readByB = await env.store.due(env.at(), 20); // 실행 B 가 먼저 목록을 읽는다
   assert.equal((await env.service.runDue()).paid, 1); // 실행 A 가 먼저 청구를 끝낸다
   env.stale.due = readByB;
@@ -410,7 +411,7 @@ test("다른 실행이 먼저 청구한 구독을 옛 목록으로 다시 청구
 test("청구 작업이 읽은 뒤 해지하면 그 구독은 청구하지 않고 Pro 도 되살리지 않는다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.stale.due = await env.store.due(env.at(), 20);
   assert.ok((await env.service.cancel("user-1")).ok);
   const result = await env.service.runDue();
@@ -443,7 +444,7 @@ test("토스 키·계약 문제는 카드 거절로 세지 않고 청구 작업�
   // 두 번째 사용자도 청구 대상으로 만든다.
   env.rows.set("user-2", { ...env.rows.get("user-1")!, userId: "user-2", customerKey: "customer-key-2222-2222-2222" });
   const unauthorized = (): ChargeReply => ({ ok: false, kind: "rejected", status: 401, code: "UNAUTHORIZED_KEY", message: "" });
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   for (let day = 0; day < 4; day += 1) {
     env.reply(unauthorized);
     const result = await env.service.runDue();
@@ -467,7 +468,7 @@ test("토스 키·계약 문제는 카드 거절로 세지 않고 청구 작업�
 test("일시적인 거절은 실패로 세지 않고 이미 처리된 주문은 조회해서 반영한다", async () => {
   const env = setup();
   await subscribe(env);
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   env.reply((): ChargeReply => ({ ok: false, kind: "rejected", status: 403, code: "FORBIDDEN_CONSECUTIVE_REQUEST", message: "" }));
   assert.equal((await env.service.runDue()).retry, 1);
   assert.equal(env.rows.get("user-1")!.failedCount, 0);
@@ -478,7 +479,7 @@ test("재시도는 다음 날 청구 작업이 조금 일찍 시작해도 그날
   const env = setup();
   await subscribe(env);
   env.reply(rejected("REJECT_CARD_PAYMENT"));
-  env.advance(3);
+  env.advance(TRIAL_DAYS);
   assert.equal((await env.service.runDue()).failed, 1);
   env.advance(1 - 60_000 / DAY); // 다음 날 1분 일찍 실행
   assert.equal((await env.service.runDue()).paid, 1);

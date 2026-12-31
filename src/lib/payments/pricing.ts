@@ -17,10 +17,10 @@ export const CURRENCY_SYMBOL = "₩";
 
 /**
  * 무료 체험 기간(일). 0 이면 체험 없음.
- * 리터럴 타입(3)이 아니라 number — 0 분기를 쓰는 쪽에서 "겹치지 않는 비교" 로
+ * 리터럴 타입(7)이 아니라 number — 0 분기를 쓰는 쪽에서 "겹치지 않는 비교" 로
  * 잡히지 않도록. 값이 바뀌는 설정이지 상수 종류가 아니다.
  */
-export const TRIAL_DAYS: number = 3;
+export const TRIAL_DAYS: number = 7;
 
 /** 주기별 청구 금액(원). */
 export const PRO_PRICE: Record<CheckoutBilling, number> = {

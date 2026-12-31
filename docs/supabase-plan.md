@@ -56,7 +56,7 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
   [*] --> none
-  none --> trialing: 카드 등록, 3일 체험
+  none --> trialing: 카드 등록, 7일 체험
   trialing --> active: 첫 청구 성공
   trialing --> past_due: 청구 실패
   active --> active: 매월·매년 청구 성공
