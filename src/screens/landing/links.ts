@@ -16,6 +16,7 @@ export const PRODUCT_LINKS: readonly LandingLink[] = [
   { href: "#features", label: "기능" },
   { href: "#demo", label: "데모" },
   { href: "#gallery", label: "미리보기" },
+  { href: "#pricing", label: "요금" },
   ...TOOLS,
 ];
 

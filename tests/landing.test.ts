@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { daysBetween } from "@/lib/home-budget";
 import { LEGAL_INFO, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
+import { priceLabel } from "@/lib/payments/pricing";
 import * as demo from "@/screens/landing/demo";
 import * as panels from "@/screens/landing/DemoPanels";
 import { LandingPage } from "@/screens/landing/LandingPage";
@@ -18,6 +19,12 @@ test("랜딩은 절약이나 걸리는 시간을 약속하지 않고, 비율은 
   const used = `${Math.round((sample.SAMPLE_MONTH.expense / sample.SAMPLE_MONTH.budget) * 100)}%`;
   assert.ok(percents.length > 0);
   assert.deepEqual([...new Set(percents)], [used]);
+});
+
+test("랜딩에 실제로 청구하는 가격과 해지·환불 안내를 적는다", () => {
+  assert.ok(landing.text.includes(priceLabel("month")) && landing.text.includes(priceLabel("year")));
+  assert.match(landing.text, /자동으로 결제돼요/);
+  assert.match(landing.text, /7일 안에는 환불/);
 });
 
 test("랜딩 예시 금액은 서로 맞고 분류와 거래의 합이 한 달 합계를 넘지 않는다", () => {

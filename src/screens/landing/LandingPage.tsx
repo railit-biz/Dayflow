@@ -8,6 +8,7 @@ import { InteractiveDemo } from "./InteractiveDemo";
 import { LandingFooter } from "./LandingFooter";
 import { LandingNav } from "./LandingNav";
 import { SIGNUP_HREF, SIGNUP_LABEL } from "./links";
+import { Pricing } from "./Pricing";
 import { HomePreview } from "./SamplePreview";
 import s from "./LandingPage.module.css";
 
@@ -26,6 +27,7 @@ export function LandingPage() {
         <Features />
         <InteractiveDemo />
         <Gallery />
+        <Pricing />
         <Faq />
         <CtaBand />
       </main>

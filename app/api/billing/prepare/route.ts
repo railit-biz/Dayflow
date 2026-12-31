@@ -1,6 +1,7 @@
 // 카드 등록창을 열기 전에 부른다. 토스 customerKey 와 돌아올 주소, 체험·첫 청구 안내를 돌려준다.
 import { billingServiceFromEnv, loadBillingAccount, readBilling, rejectCrossOrigin, supabaseConfigured } from "@/lib/billing/server";
 import type { BillingAccount } from "@/lib/billing/service";
+import { canRegisterCard } from "@/lib/billing/setup";
 
 export const runtime = "nodejs";
 
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   if (billing instanceof Response) return billing;
 
   const service = billingServiceFromEnv();
-  if (!supabaseConfigured() || !service || !process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY) {
+  if (!supabaseConfigured() || !service || !canRegisterCard()) {
     return Response.json({ error: "not_configured" }, { status: 501 });
   }
 

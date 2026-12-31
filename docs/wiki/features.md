@@ -670,7 +670,7 @@ flowchart TD
 <details>
 <summary>코드 위치와 규칙</summary>
 
-- `/` 는 `app/page.tsx` 다. 서버 컴포넌트 `src/screens/landing/LandingPage.tsx` 와 클라이언트 `src/screens/landing/LandingRedirect.tsx` (로그인 상태이거나 데모 모드면 `/dashboard` 로 이동)를 함께 그린다. 쿠키가 있는 로그인 사용자의 서버 쪽 이동은 `proxy.ts` 가 맡는다. 구역마다 컴포넌트와 CSS 모듈이 있다(`Features`·`InteractiveDemo`·`Gallery`·`Faq`·`LandingFooter`). 메뉴 주소는 `src/screens/landing/links.ts`, 예시 화면의 금액은 `src/screens/landing/sample.ts` 에만 둔다. 근거 없는 약속과 예시 금액의 합은 `tests/landing.test.ts` 가 확인한다.
+- `/` 는 `app/page.tsx` 다. 서버 컴포넌트 `src/screens/landing/LandingPage.tsx` 와 클라이언트 `src/screens/landing/LandingRedirect.tsx` (로그인 상태이거나 데모 모드면 `/dashboard` 로 이동)를 함께 그린다. 쿠키가 있는 로그인 사용자의 서버 쪽 이동은 `proxy.ts` 가 맡는다. 구역마다 컴포넌트와 CSS 모듈이 있다(`Features`·`InteractiveDemo`·`Gallery`·`Pricing`·`Faq`·`LandingFooter`). 메뉴 주소는 `src/screens/landing/links.ts`, 예시 화면의 금액은 `src/screens/landing/sample.ts` 에만 둔다. 요금 구역의 가격과 한도는 앱이 쓰는 상수에서 읽는다. 근거 없는 약속과 예시 금액의 합은 `tests/landing.test.ts` 가 확인한다.
 - 약관(`/terms`)과 개인정보처리방침(`/privacy`)은 `app/terms/page.tsx`·`app/privacy/page.tsx` 다. 운영자 정보는 `src/lib/legal.ts` 한 곳에서 읽고, 빈 항목이 있으면 "초안" 안내가 뜨고 검색에서 빠진다(`tests/legal.test.ts`). 가격·체험·재시도 횟수는 코드 상수를 그대로 쓴다.
 - 랜딩의 "직접 눌러보세요" 영역 `src/screens/landing/InteractiveDemo.tsx` 는 컴포넌트 상태(`useLandingDemo`)만 쓰는 맛보기라 아무것도 저장하지 않는다.
 - 앱 데모 모드: `src/store/dataMode.ts` 의 `mode` 가 `mock` 이면 시드 저장소(`src/data/source/mock.ts`, 각 `src/data/*.ts` 의 `*_SEEDS`)를 쓴다. 개발 서버에 `NEXT_PUBLIC_DAYFLOW_DEMO=1` 을 주고 Supabase 키를 비웠을 때(`pnpm dev:demo`, e2e 서버)만 `mock` 으로 시작하고, 그 밖에는 Tweaks 패널(`app/dashboard/DashboardTweaks.tsx`)에서 바꾼다. 모드는 저장하지 않아 새로고침하면 처음 값으로 돌아간다.

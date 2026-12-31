@@ -226,7 +226,7 @@
 
 ### 5.7 랜딩 · 인증
 
-- 랜딩(`src/screens/landing/`): 머리 → 첫 화면(홈 예시) → 기능 → 체험(`#demo`) → 미리보기 → FAQ → 시작 안내 → 바닥글. 늘 라이트다.
+- 랜딩(`src/screens/landing/`): 머리 → 첫 화면(홈 예시) → 기능 → 체험(`#demo`) → 미리보기 → 요금(`#pricing`, 무료·Pro 두 카드와 해지·환불 안내) → FAQ → 시작 안내 → 바닥글. 늘 라이트다.
   - 앱에 있는 기능만 적는다. 이용자 수·후기·절약 비율·걸리는 시간을 약속하지 않는다. 예시 금액은 `sample.ts` 에만 두고 서로 맞아야 한다(`tests/landing.test.ts`).
 - 로그인·가입(PC): 왼쪽 어두운 소개 구역(`data-theme="dark"`) + 오른쪽 폼. 비밀번호 찾기는 왼쪽에 네 단계를 보여 준다. 모바일은 폼만 둔다. 폼 내용(`LoginForm`·`SignupForm`·`RecoveryRequest`·`RecoveryReset`)은 PC·모바일이 같다.
 

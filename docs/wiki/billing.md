@@ -323,8 +323,14 @@ flowchart TD
    | --- | --- |
    | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 카드 등록을 시작할 수 없다(501). 빌드 때 고정되므로 재배포가 필요하다 |
    | `TOSS_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | 결제 API 전체가 501 |
-   | `CRON_SECRET` | 청구 작업이 503. **가입은 되는데 청구가 안 된다** |
+   | `CRON_SECRET` | 청구 작업이 503. 운영에서는 카드 등록도 막는다(501) |
    | `TOSS_WEBHOOK_SECRET` | 웹훅이 503 |
+
+   키가 있어도 아래 설정이 어긋나면 새 카드 등록과 카드 변경을 501("결제 준비 중")로 막고, 까닭을 서버 로그에 `[billing] 카드 등록을 막았어요` 로 남긴다(`src/lib/billing/setup.ts`). 이미 구독한 사람의 청구와 해지는 막지 않는다.
+
+   - 클라이언트 키와 시크릿 키의 종류(live·test)가 다르다.
+   - 운영에 테스트 키가 있거나, 개발 환경에 라이브 키가 있다.
+   - 운영에 `CRON_SECRET` 이 없다.
 
 5. 웹훅 주소는 환경마다 따로 등록한다.
 6. 결제를 열기 전에 `src/lib/legal.ts` 의 빈 항목을 채운다. 비어 있으면 약관에 "초안" 안내가 뜬다.
