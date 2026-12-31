@@ -50,6 +50,7 @@ export function LandingNav() {
           <a href="#features">기능</a>
           <a href="#demo">데모</a>
           <a href="#gallery">미리보기</a>
+          <a href="#pricing">요금</a>
           {IMAGE_TOOLS_PUBLIC && <Link href="/tools/crop">무료 도구</Link>}
           <a href="#faq">FAQ</a>
         </div>
@@ -80,6 +81,7 @@ export function LandingNav() {
           <a href="#features" onClick={() => setOpen(false)}>기능</a>
           <a href="#demo" onClick={() => setOpen(false)}>데모</a>
           <a href="#gallery" onClick={() => setOpen(false)}>미리보기</a>
+          <a href="#pricing" onClick={() => setOpen(false)}>요금</a>
           {IMAGE_TOOLS_PUBLIC && (
             <Link href="/tools/crop" onClick={() => setOpen(false)}>무료 도구</Link>
           )}

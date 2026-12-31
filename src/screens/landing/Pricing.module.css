@@ -1,0 +1,60 @@
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5);
+  max-width: 800px;
+  margin: 0 auto;
+}
+.plan {
+  padding: var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.name {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.price {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.price span {
+  font-size: var(--text-base);
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.sub {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-base);
+  color: var(--ink-2);
+}
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 0;
+  padding: var(--space-5) 0 0 var(--space-5);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.note {
+  max-width: 640px;
+  margin: var(--space-6) auto 0;
+  text-align: center;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--ink-2);
+  word-break: keep-all;
+}
+.note a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.action {
+  margin: var(--space-6) 0 0;
+  text-align: center;
+}

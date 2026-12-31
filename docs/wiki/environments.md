@@ -187,7 +187,7 @@ flowchart LR
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 클라·서버 | `src/lib/billing/client.ts`, `app/api/billing/prepare/route.ts`, `app/api/billing/card/prepare/route.ts` | 결제 쓸 때 | 카드 등록·변경 501 |
 | `TOSS_SECRET_KEY` | 서버 | `src/lib/billing/toss.ts`, `app/api/cron/billing/route.ts` | 결제 쓸 때 | 결제 API 501, 청구 작업은 아무것도 하지 않음 |
 | `TOSS_WEBHOOK_SECRET` | 서버 | `app/api/webhooks/toss/route.ts` | 결제 쓸 때 | 웹훅 503. `TOSS_SECRET_KEY` 와 다른 값이다 |
-| `CRON_SECRET` | 서버 | `app/api/cron/billing/route.ts` | 결제 쓸 때 | 청구 작업 503. 가입은 되는데 청구가 안 된다 |
+| `CRON_SECRET` | 서버 | `app/api/cron/billing/route.ts` | 결제 쓸 때 | 청구 작업 503. 운영은 카드 등록도 501, 개발은 가입만 되고 청구가 안 된다 |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | — | `src/lib/supabase/index.ts` 만 | 쓰지 않음 | 레거시 대체값. 새 환경에는 넣지 않는다 |
 
 ### 플랫폼이 넣는 값 (직접 설정하지 않음)

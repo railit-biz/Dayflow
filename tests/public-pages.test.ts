@@ -5,6 +5,7 @@ import { before, test } from "node:test";
 import postcss from "postcss";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { priceLabel } from "@/lib/payments/pricing";
 import { AUTH_TEXT } from "@/screens/auth/authText";
 
 let landing = "";
@@ -35,6 +36,13 @@ test("랜딩과 가입 화면은 절약 비율이나 걸리는 시간을 약속�
   assert.doesNotMatch(text(landing), /\d+\s*%|절약|아꼈|\d+분(이면| 만에)|\d+초/);
   assert.doesNotMatch(AUTH_TEXT.ko.signupSub, /\d+초|니다/);
   assert.doesNotMatch(AUTH_TEXT.en.signupSub, /\d+ seconds/);
+});
+
+test("랜딩에 실제로 청구하는 가격과 해지·환불 안내를 적는다", () => {
+  const body = text(landing);
+  assert.ok(body.includes(priceLabel("month")) && body.includes(priceLabel("year")));
+  assert.match(body, /자동으로 결제돼요/);
+  assert.match(body, /7일 안에는 환불/);
 });
 
 test("랜딩 예시 영수증의 합계는 줄을 긋지 않은 항목의 합과 같다", () => {
