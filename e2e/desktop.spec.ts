@@ -49,7 +49,7 @@ test("거래를 저장한 뒤 전역 검색으로 같은 거래를 열어 수정
   await expect(transaction.getByLabel("금액", { exact: true })).toHaveValue("8,300");
 });
 
-test("새 메모 링크를 복사하고 전역 검색에서 해당 메모를 연다", async ({ page, context }) => {
+test("새 메모를 만들고 전역 검색에서 해당 메모를 연다", async ({ page }) => {
   const title = "브라우저 확인 메모";
   await page.goto("/dashboard/memo?id=2");
   const memoTitle = page.getByRole("textbox", { name: "메모 제목", exact: true });
@@ -64,10 +64,12 @@ test("새 메모 링크를 복사하고 전역 검색에서 해당 메모를 연
 
   const memoUrl = new URL(page.url());
   expect(memoUrl.searchParams.get("id")).toMatch(/^\d+-[a-z0-9]+$/);
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: memoUrl.origin });
-  await page.getByRole("button", { name: "이 메모 링크 복사", exact: true }).click();
-  await expect(page.getByRole("button", { name: "링크를 복사했어요", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(memoUrl.href);
+  await page.getByRole("button", { name: "메모 공유", exact: true }).click();
+  const share = page.getByRole("dialog", { name: "메모 공유", exact: true });
+  await expect(share).toContainText("데모에서는 메모를 공유할 수 없어요");
+  await page.keyboard.press("Escape");
+  await expect(share).toBeHidden();
+  await expect(page.getByRole("button", { name: "메모 공유", exact: true })).toBeFocused();
 
   await page.getByRole("link", { name: "거래", exact: true }).click();
   await expect(page.getByRole("heading", { name: "거래", exact: true })).toBeVisible();

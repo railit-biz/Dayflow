@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import Image from "@tiptap/extension-image";
-import TaskList from "@tiptap/extension-task-list";
-import TaskItem from "@tiptap/extension-task-item";
-import { Markdown } from "tiptap-markdown";
 import CharacterCount from "@tiptap/extension-character-count";
 import Placeholder from "@tiptap/extension-placeholder";
 import { formatTools } from "./formatTools";
 import { IMAGE_URL_ONLY, memoImageUrl } from "./memoImage";
+import { memoExtensions } from "./memoExtensions";
 import { memoStats } from "./memoStatus";
 import styles from "./MemoBody.module.css";
 
@@ -28,13 +24,7 @@ export function useMemoBody({ body, compact, onChange }: MemoBodyOptions) {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({ link: { openOnClick: false } }),
-      Image,
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      // html:true → 예전에 markdown 으로 저장된 본문도 그대로 읽고, 첫 저장 때 HTML 로 바뀐다.
-      // breaks:true → 레거시 markdown 의 단일 개행을 <br> 로 보여 준다.
-      Markdown.configure({ html: true, breaks: true }),
+      ...memoExtensions(),
       CharacterCount,
       Placeholder.configure({
         placeholder: ({ node }) =>

@@ -25,6 +25,7 @@ flowchart LR
 | `LedgerRule` | `ledger_rules` | 없음. `src/data/LedgerProvider.tsx` | `created_at`, `id` |
 | `CategoryRule` | `category_rules` | 없음. `src/data/useCategoryRules.ts` | `created_at`, `id` |
 | `SavingsGoal` | `savings_goals` | 없음. `src/data/useSavingsGoals.ts` | `created_at`, `id` |
+| `SharedMemo` | `note_shares` + `notes` | `get_shared_note()` → `src/lib/shared-memo.ts` (서버) | — |
 | `BillingSubscription`, `StoredPayment` | `billing_subscriptions`, `billing_payments` | `src/lib/billing/store.ts` (서버) | — |
 
 타입은 `src/types.ts` 와 각 도메인 파일에 있다. 순서가 같은 행은 `id` 로 순서를 고정한다. 데모 모드는 매퍼를 거치지 않으므로 아래에서 "저장 안 함" 인 필드도 새로고침 전까지 남아 있다.

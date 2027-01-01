@@ -254,6 +254,15 @@ const Icon = ({ name, size = 18, className }: IconProps) => {
         <path d="M21 15l-5-5L5 21" />
       </>
     ),
+    share: (
+      <>
+        <path d="M3 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0" />
+        <path d="M15 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0" />
+        <path d="M15 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0" />
+        <path d="M8.7 10.7l6.6-3.4" />
+        <path d="M8.7 13.3l6.6 3.4" />
+      </>
+    ),
     link: (
       <>
         <path d="M9 15l6-6" />

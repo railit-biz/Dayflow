@@ -82,7 +82,7 @@ Auth(이메일·Google·리다이렉트 URL)와 Vercel 설정은 [운영 · 개�
 
 1. 대시보드에서 대상 프로젝트(새 프로젝트)가 열려 있는지 이름과 ref 로 확인한다.
 2. 파일 하나의 전체 내용을 새 쿼리에 붙여넣고 실행한다. 성공을 확인한 뒤 다음 파일로 넘어간다.
-3. 파괴적 작업 경고가 뜨면 내용을 확인하고 실행한다. `0024` 까지의 파일에서 지우는 것은 `drop ... if exists` 뒤 바로 다시 만드는 트리거·정책·제약뿐이다(0000, 0006, 0013, 0015, 0019, 0020, 0023, 0024).
+3. 파괴적 작업 경고가 뜨면 내용을 확인하고 실행한다. `0025` 까지의 파일에서 지우는 것은 `drop ... if exists` 뒤 바로 다시 만드는 트리거·정책·제약뿐이다(0000, 0006, 0013, 0015, 0019, 0020, 0023, 0024).
 
 ### 5.2 psql
 
@@ -144,7 +144,7 @@ supabase functions deploy delete-account --project-ref <new-project-ref>
 
 | 항목 | 상태 | 근거 |
 | --- | --- | --- |
-| 확장 | 추가로 설치할 것 없음. `gen_random_uuid()` 는 PostgreSQL 13 이상의 기본 함수이고, 그 밖에 확장을 쓰는 문이 없다 | 마이그레이션 0003 ~ 0024 |
+| 확장 | 추가로 설치할 것 없음. `gen_random_uuid()` 는 PostgreSQL 13 이상의 기본 함수이고, 그 밖에 확장을 쓰는 문이 없다 | 마이그레이션 0003 ~ 0025 |
 | Storage 버킷 | 필요 없음. 앱 코드에 `storage.from` 사용이 없다 | `src/`, `app/` |
 | Realtime | 필요 없음. 구독 코드가 없다 | `src/data/store.ts` 주석뿐 |
 | RPC | 둘. `post_due_ledger_rules()`(0016, 0021)는 로그인 사용자가, `billing_record_refunds()`(0020)는 결제 서버(service_role)만 부른다. 모두 마이그레이션이 만든다 | `src/data/LedgerProvider.tsx`, `src/lib/billing/store.ts` |
