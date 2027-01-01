@@ -1,10 +1,10 @@
--- 읽기 전용 배포 점검. 가입 트리거(bootstrap/0000)와 0006, 0012~0025의 구조를 카탈로그에서 대조한다.
+-- 읽기 전용 배포 점검. 가입 트리거(bootstrap/0000)와 0006, 0012~0026의 구조를 카탈로그에서 대조한다.
 -- 사용자 레코드를 조회하지 않는다. 정책 식과 역할은 결과에서 별도로 확인한다.
 with expected(table_name) as (
   values ('profiles'), ('sticky_notes'), ('notes'), ('checklist_items'),
     ('daily_logs'), ('pinned_info'), ('accounts'), ('categories'),
     ('transactions'), ('subscriptions'), ('calendar_events'), ('webhook_events'),
-    ('ledger_rules'), ('category_rules'), ('savings_goals'), ('note_shares'),
+    ('ledger_rules'), ('category_rules'), ('savings_goals'), ('note_shares'), ('google_calendar_connections'),
     ('billing_subscriptions'), ('billing_payments'), ('billing_refunds')
 ), inventory as (
   select e.table_name, c.oid, c.relrowsecurity,
@@ -29,7 +29,7 @@ select table_name,
   case
     when oid is null then 'missing table'
     when not relrowsecurity then 'RLS disabled'
-    when table_name in ('webhook_events','billing_subscriptions','billing_payments','billing_refunds')
+    when table_name in ('webhook_events','billing_subscriptions','billing_payments','billing_refunds','google_calendar_connections')
       and policy_count <> 0 then 'unexpected policy'
     when table_name = 'webhook_events' and not exists (
       select 1 from pg_catalog.pg_constraint k
@@ -60,7 +60,7 @@ select table_name,
           and f.prosecdef and has_function_privilege('anon', f.oid, 'EXECUTE')
       )
     ) then 'check note share access'
-    when table_name not in ('webhook_events','ledger_rules','category_rules','savings_goals','note_shares',
+    when table_name not in ('webhook_events','ledger_rules','category_rules','savings_goals','note_shares','google_calendar_connections',
       'billing_subscriptions','billing_payments','billing_refunds') and
       (policy_count <> 4 or commands <> array['DELETE','INSERT','SELECT','UPDATE'])
       then 'check policy coverage'
@@ -124,6 +124,17 @@ select table_name,
       and not has_any_column_privilege('anon', i.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
       and not has_table_privilege('anon', i.oid, 'DELETE,TRUNCATE,TRIGGER')
     ) then 'check ledger grants'
+    -- 0026: 갱신 토큰이 들어 있어 서버만 읽고 쓴다.
+    when table_name = 'google_calendar_connections' and (
+      exists (
+        select 1 from unnest(array['anon', 'authenticated']) as r(role_name)
+        where has_any_column_privilege(r.role_name, i.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+          or has_table_privilege(r.role_name, i.oid, 'DELETE,TRUNCATE,TRIGGER')
+      ) or not (
+        has_table_privilege('service_role', i.oid, 'SELECT') and has_table_privilege('service_role', i.oid, 'INSERT')
+        and has_table_privilege('service_role', i.oid, 'UPDATE') and has_table_privilege('service_role', i.oid, 'DELETE')
+      )
+    ) then 'check google calendar grants'
     -- 결제 테이블은 service_role만 읽고 쓴다. 빌링키가 들어 있어 컬럼 단위 권한도 없어야 한다.
     when table_name in ('billing_subscriptions','billing_payments','billing_refunds') and exists (
       select 1 from unnest(array['anon', 'authenticated']) as r(role_name)

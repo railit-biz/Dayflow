@@ -19,6 +19,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      google_calendar_connections: {
+        Row: { user_id: string; refresh_token: string; broken: boolean; connected_at: string };
+        Insert: { user_id: string; refresh_token: string; broken?: boolean; connected_at?: string };
+        Update: { broken?: boolean };
+        Relationships: [];
+      };
       note_shares: {
         Row: { note_id: string; user_id: string; token: string; created_at: string };
         Insert: { note_id: string };
