@@ -570,8 +570,8 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 화면: `src/screens/settings/SettingsPage.tsx` (조립), 섹션 목록과 검색어 `src/screens/settings/settingsSections.ts` 의 `SETTINGS_SECTIONS`, 메뉴 `src/screens/settings/SettingsNav.tsx`, `src/screens/settings/sections/` 의 섹션 파일, 한 줄 `src/screens/settings/SettingRow.tsx`, 스위치는 공용 `Switch`, 계정 삭제 `src/screens/settings/DeleteAccountModal.tsx`.
-- 실제로 동작하는 항목: 이름, 다크 모드, 포인트 컬러, 미니 달력 표시, 월급일, 구독 결제 알림, 비밀번호 변경(이메일 가입 계정), 내보내기, 계정 삭제, Pro 구독(카드 등록·변경, 해지, 결제 내역).
-- 아직 없는 항목은 `src/screens/settings/comingSoonItems.ts` 에 모아 두고, `ComingSoonCard` 가 섹션 맨 아래에 "준비중" 배지가 붙은 목록으로만 보여 준다(누를 것이 없다). 지금 가계부 8 · 알림 6 · 보안 5 · 도구 5 · 데이터 2 · 외관 1개다. 기능을 붙일 때는 여기서 빼고 `SettingRow` 로 옮겨 저장까지 연결한다. 저장되지 않는 컨트롤을 켜 두지 않는다.
+- 실제로 동작하는 항목: 이름, 다크 모드, 포인트 컬러, 미니 달력 표시, 월급일, 자동 분류·정기결제 후보로 가는 링크(거래 화면의 반복 · 자동 분류 탭), 구독 결제 알림, 비밀번호 변경(이메일 가입 계정), 내보내기, 계정 삭제, Pro 구독(카드 등록·변경, 해지, 결제 내역).
+- 아직 없는 항목은 `src/screens/settings/comingSoonItems.ts` 에 모아 두고, `ComingSoonCard` 가 섹션 맨 아래에 "준비중" 배지가 붙은 목록으로만 보여 준다(누를 것이 없다). 지금 가계부 6 · 알림 6 · 보안 5 · 도구 5 · 데이터 2 · 외관 1개다. 기능을 붙일 때는 여기서 빼고 `SettingRow` 로 옮겨 저장까지 연결한다. 저장되지 않는 컨트롤을 켜 두지 않는다.
 - 환경설정 값: `usePreferences()` (`src/data/preferences.ts`, `src/store/preferences.ts`). 로그인 계정은 바꾼 뒤 600ms 디바운스로 `profiles.preferences` 에 저장하는데, 다른 기기 값을 지우지 않도록 매번 서버 값을 읽어 합친다.
 - 비밀번호 변경: 현재 비밀번호를 확인하고 새 비밀번호는 8자 이상만 받는다(`MIN_PASSWORD_LENGTH`). Google 가입 계정은 비밀번호가 없어 폼을 잠근다. 모바일은 재설정 메일을 보낸다.
 - 계정·결제: 아래 [Pro 구독](#pro-구독).

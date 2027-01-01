@@ -15,6 +15,7 @@ import { AppearanceSection } from "@/screens/settings/sections/Appearance";
 import { DangerCard, ExportCard } from "@/screens/settings/sections/DataCards";
 import { NotificationsSection } from "@/screens/settings/sections/Notifications";
 import { PasswordCard } from "@/screens/settings/sections/PasswordCard";
+import { AutoCategoryCard } from "@/screens/settings/sections/AutoCategoryCard";
 import { checkNewPassword } from "@/screens/settings/sections/passwordCheck";
 import { PaydayCard } from "@/screens/settings/sections/PaydayCard";
 import { parsePaydayInput } from "@/screens/settings/sections/paydayInput";
@@ -68,6 +69,15 @@ test("준비중 항목은 누를 수 있는 것을 하나도 그리지 않는다
     for (const role of ["button", "switch", "combobox", "textbox", "spinbutton"]) assert.equal(view.all(role).length, 0);
     for (const { title } of groups) if (title) view.get("list", title);
   }
+});
+
+test("이미 있는 자동 분류와 정기결제 후보는 준비중이 아니라 거래 화면으로 잇는다", () => {
+  const soon = LEDGER_SOON.flatMap((group) => group.items.map((item) => item.label));
+  assert.ok(!soon.includes("자동 카테고리 인식"));
+  assert.ok(!soon.includes("정기 결제 자동 등록"));
+  const view = render(h(AutoCategoryCard));
+  assert.equal(view.get("link", "자동 분류와 정기결제 후보 열기").attrs.href, "/dashboard/txns?tab=auto");
+  assert.doesNotMatch(view.text, /준비중/);
 });
 
 test("도구 설정은 실제 타이머 시간을 적는다", () => {

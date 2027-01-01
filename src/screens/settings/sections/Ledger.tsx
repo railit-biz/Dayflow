@@ -2,6 +2,7 @@ import type { SetPreference } from "@/data/preferences";
 import type { Tweaks } from "@/types";
 import { ComingSoonCard } from "../ComingSoonCard";
 import { LEDGER_SOON } from "../comingSoonItems";
+import { AutoCategoryCard } from "./AutoCategoryCard";
 import { PaydayCard } from "./PaydayCard";
 import { usePaydayForm } from "./usePaydayForm";
 
@@ -14,6 +15,7 @@ export interface LedgerSettingsSectionProps {
 export const LedgerSettingsSection = ({ tweaks, setTweak }: LedgerSettingsSectionProps) => (
   <>
     <PaydayCard {...usePaydayForm(tweaks, setTweak)} />
+    <AutoCategoryCard />
     <ComingSoonCard groups={LEDGER_SOON} />
   </>
 );
