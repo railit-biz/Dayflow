@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import {
   Dot, formatAmount, KeyValueList, STACKED_COLOR, StackedBar, type KeyValueItem, type StackedTone,
 } from "@/components/ui";
-import { salaryShares, type SalaryResult } from "./salary";
+import { RATE_YEAR, RATES, salaryShares, type SalaryResult } from "./salary";
 import styles from "./SalaryCalcPage.module.css";
 
 const won = (value: number) => formatAmount(Math.max(0, value));
@@ -26,6 +26,9 @@ function DeductionGroup({ title, total, tone, items }: DeductionGroupProps) {
     </div>
   );
 }
+
+/** 0.03595 → "3.595%" */
+const percent = (rate: number) => `${Number((rate * 100).toFixed(3))}%`;
 
 const muted = (children: ReactNode) => <span className={styles.muted}>{children}</span>;
 
@@ -74,10 +77,10 @@ export function Payslip({ result: r }: { result: SalaryResult }) {
             total={r.insurance}
             tone="mid"
             items={[
-              { label: "국민연금 (4.5%)", value: won(r.np) },
-              { label: "건강보험 (3.545%)", value: won(r.hi) },
-              { label: "장기요양보험료 (건강보험료의 12.95%)", value: won(r.ltc) },
-              { label: "고용보험 (0.9%)", value: won(r.ei) },
+              { label: `국민연금 (${percent(RATES.NATIONAL_PENSION)})`, value: won(r.np) },
+              { label: `건강보험 (${percent(RATES.HEALTH_INSURANCE)})`, value: won(r.hi) },
+              { label: `장기요양보험료 (건강보험료의 ${percent(RATES.LONG_TERM_CARE_RATE)})`, value: won(r.ltc) },
+              { label: `고용보험 (${percent(RATES.EMPLOYMENT_INSURANCE)})`, value: won(r.ei) },
             ]}
           />
           <DeductionGroup
@@ -93,7 +96,7 @@ export function Payslip({ result: r }: { result: SalaryResult }) {
         </div>
         <div className={styles.note}>
           <p>실제 공제액은 회사 및 개인 상황에 따라 다를 수 있어요.</p>
-          <p>4대 보험은 2025년 요율, 소득세는 간이세액표를 단순화한 추정치예요.</p>
+          <p>4대 보험은 {RATE_YEAR}년 요율, 소득세는 간이세액표를 단순화한 추정치예요.</p>
         </div>
       </section>
     </div>

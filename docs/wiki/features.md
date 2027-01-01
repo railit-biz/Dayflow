@@ -615,7 +615,7 @@ flowchart LR
   C["/dashboard/cash<br/>(옛 경로)"] --> B1
 ```
 
-- 고칠 때 주의: 요율·상한은 해마다 바뀌는 상수다. 값을 올릴 때 주석의 기준 연도도 함께 고친다. 계산 회귀는 `tests/calculators.test.ts`·`tests/tools.test.ts` 에 있다.
+- 고칠 때 주의: 요율·상한은 해마다 바뀌는 상수다(지금 2027년). 값을 올릴 때 `RATE_YEAR` 와 주석의 출처도 함께 고친다. 국민연금 상한은 해마다 7월에 바뀐다. 계산 회귀는 `tests/calculators.test.ts`·`tests/tools.test.ts` 에 있다.
 
 <details>
 <summary>코드 위치와 규칙</summary>

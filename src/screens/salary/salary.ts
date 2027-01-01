@@ -1,20 +1,37 @@
-// 연봉 계산 — 2025년 기준 4대보험 공제율 + 간이세액표 적용. 로직은
-// worklife-dashboard 의 salaryCalculator 와 동기화 (2026-05-09).
+// 연봉 계산 — 4대 보험 근로자 부담분 + 간이세액표를 단순화한 소득세.
+// 요율은 해마다 바뀐다. 아래 값은 2027-01-01 에 공식 자료로 확인했다. 올릴 때 RATE_YEAR 와 출처를 함께 고친다.
 
-// 2025년 기준 공제율
-const RATES = {
-  NATIONAL_PENSION: 0.045,
-  HEALTH_INSURANCE: 0.03545,
-  LONG_TERM_CARE_RATE: 0.1295, // 건강보험료의 12.95%
-  EMPLOYMENT_INSURANCE: 0.009,
+/** 화면에 적는 요율 기준 연도. */
+export const RATE_YEAR = 2027;
+
+/** 근로자가 내는 비율. */
+export const RATES = {
+  // 전체 10% 의 절반. 국민연금법 부칙(법률 제20903호) 제4조가 2033년까지 해마다 올린다. https://www.law.go.kr/법령/국민연금법
+  NATIONAL_PENSION: 0.05,
+  // 전체 7.19% 의 절반. https://www.korea.kr/news/policyNewsView.do?newsId=156780681
+  HEALTH_INSURANCE: 0.03595,
+  // 건강보험료의 13.90%. https://www.korea.kr/briefing/pressReleaseView.do?newsId=156787374
+  LONG_TERM_CARE_RATE: 0.139,
+  // 실업급여 2.0% 의 절반. https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=20490
+  EMPLOYMENT_INSURANCE: 0.01,
   LOCAL_INCOME_TAX_RATE: 0.1,
   SMALL_COMPANY_TAX_REDUCTION: 0.9,
 };
 
-// 국민연금 상한 (2025년: 월 590만원)
-const NATIONAL_PENSION_MAX = 5900000;
+// 국민연금 기준소득월액 상한. 2026년 7월분부터 2027년 6월분까지이고, 2027년 7월에 다시 바뀐다.
+// https://www.law.go.kr/admRulLsInfoP.do?admRulSeq=2100000274228
+const NATIONAL_PENSION_MAX = 6_590_000;
 // 건강보험 상한 (실무상 거의 적용 안 됨 — 안전 가드)
 const HEALTH_INSURANCE_MAX = 100000000;
+
+/** 8세 이상 20세 이하 자녀 공제(월). 소득세법 시행령 별표2, 2026-02-27 개정. https://www.law.go.kr/LSW/flDownload.do?flSeq=164357181&bylClsCd=110201 */
+function childDeduction(kids: number): number {
+  if (kids <= 0) return 0;
+  return kids === 1 ? 20_830 : 45_830 + (kids - 2) * 33_330;
+}
+
+/** 비율을 곱해 원 미만을 버린다. 곱셈 오차로 1원이 줄지 않게 먼저 다듬는다. */
+const share = (base: number, rate: number) => Math.floor(Number((base * rate).toFixed(4)));
 
 export interface SalaryInput {
   grossYearly: number;
@@ -44,13 +61,13 @@ export function calcSalary({
   // 2. 4대 보험 (상한 적용)
   const npBase = Math.min(taxableMonthly, NATIONAL_PENSION_MAX);
   const hiBase = Math.min(taxableMonthly, HEALTH_INSURANCE_MAX);
-  const np = Math.floor(npBase * RATES.NATIONAL_PENSION);
-  const hi = Math.floor(hiBase * RATES.HEALTH_INSURANCE);
-  const ltc = Math.floor(hi * RATES.LONG_TERM_CARE_RATE);
-  const ei = Math.floor(taxableMonthly * RATES.EMPLOYMENT_INSURANCE);
+  const np = share(npBase, RATES.NATIONAL_PENSION);
+  const hi = share(hiBase, RATES.HEALTH_INSURANCE);
+  const ltc = share(hi, RATES.LONG_TERM_CARE_RATE);
+  const ei = share(taxableMonthly, RATES.EMPLOYMENT_INSURANCE);
   const insurance = np + hi + ltc + ei;
 
-  // 3. 간이세액표 — 4대보험 공제 후 금액 기준 (2025년)
+  // 3. 소득세 — 간이세액표를 단순화한 추정식. 4대 보험을 뺀 금액을 기준으로 한다
   const afterInsurance = taxableMonthly - insurance;
   let baseIncomeTax = 0;
   if (afterInsurance > 0) {
@@ -70,9 +87,8 @@ export function calcSalary({
       baseIncomeTax = 2007400 + (afterInsurance - 15000000) * 0.25;
     }
   }
-  // 부양가족(본인 제외) + 자녀 공제 — 1인당 12,500원
-  const depDeduct =
-    Math.max(0, dependents - 1) * 12500 + Math.max(0, kids8to20) * 12500;
+  // 부양가족(본인 제외)은 1인당 12,500원으로 어림하고, 자녀는 간이세액표의 공제액을 뺀다
+  const depDeduct = Math.max(0, dependents - 1) * 12500 + childDeduction(kids8to20);
   let incomeTax = Math.max(0, Math.floor(baseIncomeTax - depDeduct));
 
   // 4. 중소기업 취업자 소득세 감면 (90%)
@@ -82,7 +98,7 @@ export function calcSalary({
   }
 
   // 5. 지방소득세 — 감면 후 소득세의 10%
-  const localTax = Math.floor(incomeTax * RATES.LOCAL_INCOME_TAX_RATE);
+  const localTax = share(incomeTax, RATES.LOCAL_INCOME_TAX_RATE);
 
   const totalDeduct = insurance + incomeTax + localTax;
   const net = monthlyGross - totalDeduct;

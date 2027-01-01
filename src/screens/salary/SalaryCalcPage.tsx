@@ -3,11 +3,12 @@ import { PartnerLinks } from "@/components/PartnerLinks";
 import { Button, PageHeader } from "@/components/ui";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { Payslip } from "./Payslip";
+import { RATE_YEAR } from "./salary";
 import { SalaryInputs } from "./SalaryInputs";
 import { useSalaryForm } from "./useSalaryForm";
 import styles from "./SalaryCalcPage.module.css";
 
-const DESCRIPTION = "2025년 요율 기준 4대 보험 · 소득세를 자동으로 계산해요";
+const DESCRIPTION = `${RATE_YEAR}년 요율 기준 4대 보험 · 소득세를 자동으로 계산해요`;
 
 export interface SalaryCalcPageProps {
   /** 모바일 스택 화면에서 주면 뒤로 버튼이 있는 머리줄을 그린다. */
