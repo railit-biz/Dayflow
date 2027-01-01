@@ -1,11 +1,10 @@
-// 가짜 Supabase(auth·rest)와 토스·포트원을 한 주소에서 답하는 처리기. 앱 서버와 브라우저가 같은 상태를 본다.
+// 가짜 Supabase(auth·rest)와 포트원을 한 주소에서 답하는 처리기. 앱 서버와 브라우저가 같은 상태를 본다.
 // 상태는 사용자별로 나뉘므로 테스트마다 새 사용자를 만들면 서로 섞이지 않는다.
 import { randomUUID } from "node:crypto";
 import { Database, stamp, type Caller, type Json, type Row } from "./database";
 import { KEYS } from "./env";
 import { ApiError, Unsupported } from "./errors";
 import { FakePortone } from "./portone";
-import { FakeToss } from "./toss";
 
 interface User {
   id: string;
@@ -20,7 +19,6 @@ const SESSION_SECONDS = 3600;
 
 export class FakeBackend {
   private readonly db = new Database();
-  private readonly toss = new FakeToss();
   private readonly portone = new FakePortone();
   private readonly users = new Map<string, User>();
   /** 토큰 → 사용자 id. */
@@ -49,9 +47,6 @@ export class FakeBackend {
       const body: unknown = text ? JSON.parse(text) : null;
       if (url.pathname.startsWith("/__test/")) return reply(200, this.control(request.method, url, body) ?? null);
       if (url.pathname.startsWith("/auth/v1/")) return reply(...this.auth(request, url, asObject(body)));
-      if (url.pathname.startsWith("/toss/")) {
-        return reply(200, this.toss.handle(request.method, url.pathname.slice("/toss".length), request.headers, asObject(body)));
-      }
       if (url.pathname.startsWith("/portone/")) {
         return reply(200, this.portone.handle(request.method, url, request.headers, asObject(body)));
       }
@@ -199,8 +194,8 @@ export class FakeBackend {
       return {
         plan: mine("profiles")[0].plan,
         subscription,
-        cards: [...this.toss.cards, ...this.portone.cards].filter((card) => card.customerKey === customerKey),
-        charges: [...this.toss.charges, ...this.portone.charges].filter((charge) => charge.customerKey === customerKey),
+        cards: this.portone.cards.filter((card) => card.customerKey === customerKey),
+        charges: this.portone.charges.filter((charge) => charge.customerKey === customerKey),
       };
     }
     if (verb === "POST" && target === "due") {

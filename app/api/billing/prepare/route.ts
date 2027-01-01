@@ -1,5 +1,5 @@
-// 카드 등록창을 열기 전에 부른다. customerKey 와 돌아올 주소, 체험·첫 청구 안내를 돌려준다.
-import { kakaopayReturnUrl } from "@/lib/billing/card-return";
+// 결제창을 열기 전에 부른다. 결제창에 넘길 값과 체험·첫 청구 안내를 돌려준다.
+import { cardReturnUrl } from "@/lib/billing/card-return";
 import { portoneWindow } from "@/lib/billing/portone";
 import { billingServiceFromEnv, loadBillingAccount, readBilling, rejectCrossOrigin, supabaseConfigured } from "@/lib/billing/server";
 import type { BillingAccount } from "@/lib/billing/service";
@@ -33,15 +33,9 @@ export async function POST(req: Request) {
   // 세션 쿠키가 있는 같은 주소로 돌아와야 하므로 요청 주소를 기준으로 만든다.
   const origin = new URL(req.url).origin;
   const { customerKey } = result;
-  const customerEmail = account.email ?? null;
-  const successUrl = `${origin}/api/billing/confirm?billing=${billing}&ticket=${result.ticket}`;
+  const returnUrl = cardReturnUrl(`${origin}/api/billing/confirm?billing=${billing}&ticket=${result.ticket}`, customerKey);
   return Response.json({
-    customerKey,
-    customerEmail,
-    successUrl,
-    // 토스가 code·message 를 덧붙인다.
-    failUrl: `${origin}/dashboard?billing=failed`,
-    portone: portoneWindow({ customerKey, customerEmail, returnUrl: kakaopayReturnUrl(successUrl, customerKey) }),
+    portone: portoneWindow({ customerKey, customerEmail: account.email ?? null, returnUrl }),
     trial: result.trial,
     amount: result.amount,
     firstChargeAt: result.firstChargeAt,

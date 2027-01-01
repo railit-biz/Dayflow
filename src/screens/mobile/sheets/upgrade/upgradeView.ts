@@ -1,15 +1,15 @@
 import { PLAN_ACCESS_MESSAGE, type PlanAccess } from "@/data/plan/types";
-import type { CheckoutSummary } from "@/lib/billing/messages";
+import type { BillingSummary } from "@/lib/billing/cycle";
 
 export type UpgradeView =
   /** 결제 조건을 확인해서 요금을 고를 수 있다 */
-  | { kind: "offer"; trialAvailable: boolean; kakaopay: boolean }
+  | { kind: "offer"; trialAvailable: boolean }
   /** 아직 고를 수 없거나 이미 Pro 다. retry 는 다시 확인할 대상 */
   | { kind: "status"; title: string; retry: "plan" | "billing" | null; showPlans: boolean };
 
 interface UpgradeInput {
   access: PlanAccess;
-  summary: CheckoutSummary | null;
+  summary: BillingSummary | null;
   /** 결제를 아직 열지 않은 환경 */
   closed: boolean;
   billingError: boolean;
@@ -26,7 +26,7 @@ export function upgradeView({ access, summary, closed, billingError }: UpgradeIn
       showPlans: access !== "pro",
     };
   }
-  if (summary && !summary.pending) return { kind: "offer", trialAvailable: summary.trialAvailable, kakaopay: summary.kakaopay ?? false };
+  if (summary && !summary.pending) return { kind: "offer", trialAvailable: summary.trialAvailable };
   return {
     kind: "status",
     title: closed

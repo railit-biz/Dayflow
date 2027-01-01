@@ -13,7 +13,7 @@ const USER = "user-1";
 const ORDER = "pro_order_0001";
 const MINUTE = 1 / 1440;
 
-/** 체험이 끝난 날의 첫 청구 결과를 모르는 상태. lost: 승인됐지만 응답을 잃음. down: 토스에 닿지 않음. */
+/** 체험이 끝난 날의 첫 청구 결과를 모르는 상태. lost: 승인됐지만 응답을 잃음. down: 결제사에 닿지 않음. */
 async function pendingEnv(charge: "lost" | "down") {
   const env = setup();
   await subscribe(env);
@@ -147,16 +147,14 @@ test("결제가 없다는 답이 너무 일찍 오면 확정하지 않는다. �
   env.advance(1 * MINUTE);
   assert.equal((await env.service.runDue()).expired, 1);
 
-  // 어제 만든 주문이라도 방금 다시 보냈을 수 있다. 예약한 뒤로는 보내지 않으므로 예약 시각부터도 센다.
-  const resent = await pendingEnv("down");
-  resent.advance(1);
-  resent.next.charge = "down";
-  await resent.service.runDue();
-  await reserve(resent);
-  resent.advance(1 * MINUTE);
-  assert.equal((await resent.service.runDue()).unknown, 1);
-  assert.equal(resent.row().pendingOrderId, ORDER);
-  assert.deepEqual(resent.charges, [ORDER, ORDER]);
+  // 어제 만든 주문이라도 예약한 시각부터 다시 센다.
+  const old = await pendingEnv("down");
+  old.advance(1);
+  await reserve(old);
+  old.advance(1 * MINUTE);
+  assert.equal((await old.service.runDue()).unknown, 1);
+  assert.equal(old.row().pendingOrderId, ORDER);
+  assert.deepEqual(old.charges, [ORDER]);
 });
 
 test("주문 기록이 없으면 지금부터 세고, 결제되지 않은 것으로 단정하지 않는다", async () => {
@@ -173,7 +171,7 @@ test("주문 기록이 없으면 지금부터 세고, 결제되지 않은 것으
 const refused = (status: number, code: string) => ({ ok: false, kind: "rejected", status, code, message: "" }) as const;
 for (const [name, answer] of [
   ["네트워크 오류·5xx", { ok: false, kind: "unknown", reason: "network" }],
-  ["키 오류(401)", refused(401, "UNAUTHORIZED_KEY")],
+  ["키 오류(401)", refused(401, "PORTONE_UNAUTHORIZED")],
   ["권한 오류(403)", refused(403, "FORBIDDEN_REQUEST")],
   ["다른 이유의 404", refused(404, "NOT_FOUND_MERCHANT")],
 ] as const) {
@@ -181,8 +179,8 @@ for (const [name, answer] of [
     const env = await pendingEnv("lost");
     await reserve(env);
     const errors = captureErrors(t);
-    const { paymentByOrderId } = env.toss;
-    env.toss.paymentByOrderId = async () => answer;
+    const { paymentByOrderId } = env.gateway;
+    env.gateway.paymentByOrderId = async () => answer;
     for (let day = 1; day <= 3; day += 1) {
       env.advance(1);
       const counts = await env.service.runDue();
@@ -193,7 +191,7 @@ for (const [name, answer] of [
     assert.equal(env.row().pendingOrderId, ORDER);
     assert.notEqual(env.row().cancelRequestedAt, null);
     assert.equal(env.payment().status, "pending");
-    env.toss.paymentByOrderId = paymentByOrderId;
+    env.gateway.paymentByOrderId = paymentByOrderId;
     assert.equal((await env.service.runDue()).paid, 1);
     assert.equal(env.row().status, "canceled");
     assert.deepEqual(env.charges, [ORDER]);
@@ -261,19 +259,19 @@ test("새 주문을 선점한 직후 예약해도 보내지 않고 다음 실행
   assert.deepEqual(env.charges, []);
 });
 
-test("청구 요청이 토스에 가 있는 동안 예약하면 승인은 기간 끝 해지로, 거절은 바로 해지로 반영한다", async () => {
+test("청구 요청이 결제사에 가 있는 동안 예약하면 승인은 기간 끝 해지로, 거절은 바로 해지로 반영한다", async () => {
   for (const [reply, status, tier] of [
     [undefined, "canceled", "pro"],
-    ["REJECT_CARD_PAYMENT", "expired", "free"],
+    ["PAYMENT_FAILED", "expired", "free"],
     ["FORBIDDEN_CONSECUTIVE_REQUEST", "expired", "free"],
-    ["UNAUTHORIZED_KEY", "expired", "free"],
+    ["PORTONE_UNAUTHORIZED", "expired", "free"],
   ] as const) {
     const env = setup();
     await subscribe(env);
     env.advance(TRIAL_DAYS);
-    const { chargeBillingKey } = env.toss;
+    const { chargeBillingKey } = env.gateway;
     env.next.charge = reply;
-    env.toss.chargeBillingKey = async (...args) => {
+    env.gateway.chargeBillingKey = async (...args) => {
       await reserve(env);
       return chargeBillingKey(...args);
     };
@@ -308,17 +306,19 @@ test("예약하려는 순간 결과가 먼저 반영됐으면 다시 읽어 보�
     env.store.update = async (userId, patch, guard) => {
       if (patch.cancelRequestedAt) {
         env.store.update = update;
+        if (charge === "down") env.advance(1); // 결제가 없다는 답을 믿을 만큼 지난 뒤다.
         await env.service.runDue();
       }
       return update(userId, patch, guard);
     };
     const result = await env.service.cancel(USER);
     assert.ok(result.ok);
-    assert.equal(result.summary.status, "canceled");
+    // 결제되지 않았으면 체험이 이미 끝나 남은 기간이 없다.
+    assert.equal(result.summary.status, charge === "lost" ? "canceled" : "expired");
     assert.equal(result.summary.cancelRequested, false);
     assert.equal(env.row().billingKey, null);
     await runMonths(env);
-    assert.equal(env.remote.size, 1);
+    assert.equal(env.remote.size, charge === "lost" ? 1 : 0);
   }
 });
 
@@ -413,13 +413,13 @@ test("재가입 결제를 확인하는 중에 예약하고 결제되지 않았�
 });
 
 test("재가입 요청이 청구하는 동안 다른 화면에서 예약해도 결과에 맞춰 해지된다", async () => {
-  for (const reply of [undefined, "REJECT_CARD_PAYMENT", "FORBIDDEN_CONSECUTIVE_REQUEST"] as const) {
+  for (const reply of [undefined, "PAYMENT_FAILED", "FORBIDDEN_CONSECUTIVE_REQUEST"] as const) {
     const env = setup();
     await env.service.prepare(account, "month");
     env.rows.set(USER, { ...env.row(), status: "expired", trialUsed: true });
-    const { chargeBillingKey } = env.toss;
+    const { chargeBillingKey } = env.gateway;
     env.next.charge = reply;
-    env.toss.chargeBillingKey = async (...args) => {
+    env.gateway.chargeBillingKey = async (...args) => {
       await reserve(env);
       return chargeBillingKey(...args);
     };
@@ -464,11 +464,12 @@ test("확인 중인 결제가 없으면 예약하지 않고 바로 해지한다"
   assert.deepEqual([result.summary.status, result.summary.pending, result.summary.cancelRequested], ["canceled", false, false]);
 });
 
-test("예약하지 않았으면 지금처럼 같은 주문으로 다시 요청한다", async () => {
+test("예약하지 않았으면 결제되지 않은 것을 확인한 뒤 새 주문으로 청구한다", async () => {
   const env = await pendingEnv("down");
   env.advance(1);
+  assert.equal((await env.service.runDue()).retry, 1);
   assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(env.charges, [ORDER, ORDER]);
+  assert.deepEqual(env.charges, [ORDER, "pro_order_0002"]);
   assert.equal(env.row().status, "active");
 });
 

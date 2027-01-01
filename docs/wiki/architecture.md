@@ -15,7 +15,7 @@
 | 공용 UI | `src/components/` | `ui/`(Button 등), `Modal`, `Shell`, `Brand`, `Icon`, `SearchOverlay`, `billing/` |
 | 데이터 | `src/data/` | DataSource(mock·Supabase) → store → 도메인 훅 |
 | 전역 UI 상태 | `src/store/` | Zustand: 모달·검색·데이터 모드·환경설정 |
-| 서버 코드 | `app/api/`, `app/auth/callback/`, `src/lib/billing/`, `src/lib/payments/`, `src/lib/webhooks/`, `src/lib/auth/` | 자동결제, 청구 작업, 토스 웹훅, 인증 콜백, 비밀번호 재설정 |
+| 서버 코드 | `app/api/`, `app/auth/callback/`, `src/lib/billing/`, `src/lib/payments/`, `src/lib/auth/` | 자동결제, 청구 작업, 포트원 웹훅, 인증 콜백, 비밀번호 재설정 |
 
 ## 요청 흐름
 
@@ -76,12 +76,12 @@ app/
 ├ api/
 │  ├ billing/
 │  │  ├ route.ts           구독 상태(GET)
-│  │  ├ prepare/ confirm/  가입: 카드 등록 준비(POST) · 토스에서 돌아오는 주소(GET)
-│  │  ├ card/prepare/ card/confirm/   카드 변경
+│  │  ├ prepare/ confirm/  가입: 결제창 준비(POST) · 결제창에서 돌아오는 주소(GET)
+│  │  ├ card/prepare/ card/confirm/   결제 수단 변경
 │  │  ├ cancel/            해지(POST)
 │  │  └ payments/          결제 내역(GET)
 │  ├ cron/billing/route.ts   매일 청구 작업(GET, CRON_SECRET)
-│  └ webhooks/toss/ webhooks/portone/   결제사 웹훅(POST, 서명 검증)
+│  └ webhooks/portone/   결제사 웹훅(POST, 서명 검증)
 ├ dashboard/
 │  ├ layout.tsx            인증 게이트 + 저장소 초기화 + PC/모바일 분기
 │  ├ error.tsx             화면 오류 경계 (Sentry 보고)
@@ -257,10 +257,10 @@ sequenceDiagram
 
 | 종류 | 파일 |
 | --- | --- |
-| Route Handler | `app/auth/callback/route.ts`(GET), `app/api/billing/` 아래 7개, `app/api/cron/billing/route.ts`(GET), `app/api/webhooks/toss/route.ts`·`app/api/webhooks/portone/route.ts`(POST). `app/api/` 는 모두 `runtime = "nodejs"` |
+| Route Handler | `app/auth/callback/route.ts`(GET), `app/api/billing/` 아래 7개, `app/api/cron/billing/route.ts`(GET), `app/api/webhooks/portone/route.ts`(POST). `app/api/` 는 모두 `runtime = "nodejs"` |
 | 서버 컴포넌트 | `app/(auth)/reset-password/page.tsx`, `app/tools/crop/page.tsx`·`app/tools/pdf/page.tsx`(metadata·JSON-LD), `src/screens/landing/LandingPage.tsx` |
 | Server Action | `src/lib/auth/recovery-actions.ts`(`"use server"`) |
-| `server-only` 모듈 | `src/lib/supabase/admin.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/auth/recovery-session.ts`, `src/lib/billing/` 의 `service`·`server`·`store`·`toss`·`portone`·`reconcile`·`toss-webhook`·`portone-webhook`·`card-change`·`history-store` |
+| `server-only` 모듈 | `src/lib/supabase/admin.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/auth/recovery-session.ts`, `src/lib/billing/` 의 `service`·`server`·`store`·`gateway`·`portone`·`reconcile`·`webhook`·`portone-webhook`·`card-change`·`history-store` |
 | `src/server/` | `src/server/keys.ts`(TanStack Query 키 `queryKeys` 의 `userPlan`·`billing`·`payments`) 하나뿐이다. 클라이언트도 import 한다 |
 
 Supabase 클라이언트는 넷이다. 용도를 섞지 않는다.
@@ -274,7 +274,7 @@ Supabase 클라이언트는 넷이다. 용도를 섞지 않는다.
 
 ## 플랜과 결제
 
-결제는 토스페이먼츠 자동결제만 쓴다. 결제가 바꾸는 것은 `profiles.plan` 하나이고, 앱의 나머지는 이 값만 본다. 청구·해지·환불의 자세한 흐름은 [결제](billing.md)에 있다.
+결제는 포트원의 카카오페이 정기결제만 쓴다. 결제가 바꾸는 것은 `profiles.plan` 하나이고, 앱의 나머지는 이 값만 본다. 청구·해지·환불의 자세한 흐름은 [결제](billing.md)에 있다.
 
 ```mermaid
 flowchart LR
@@ -287,7 +287,7 @@ flowchart LR
 
 - `profiles.plan` 은 `free | pro`(`src/data/plan/types.ts`). 일반 사용자 요청의 변경은 `supabase/migrations/0013_protect_profile_plan.sql` 트리거가 되돌린다.
 - `setUserPlan()`(`src/lib/payments/plan-sync.ts`)은 `plan_updated_at` 보다 늦거나 같은 변경만 반영한다. 늦게 도착한 옛 변경이 새 플랜을 덮지 않는다.
-- 카드 등록에서 돌아온 화면은 `UpgradeReturnWatcher` 가 플랜을 여러 번 다시 읽는다(`src/lib/payments/checkout-return.ts`).
+- 결제창에서 돌아온 화면은 `UpgradeReturnWatcher` 가 플랜을 여러 번 다시 읽는다(`src/lib/payments/checkout-return.ts`).
 - 응답 코드별 원인은 [운영 대응](runbook.md#결제플랜).
 
 ### 플랜으로 막힌 기능
@@ -346,7 +346,7 @@ flowchart LR
 | 예산 상태 기준(85%·초과) | `src/lib/budget-status.ts` |
 | 결제 상태·날짜 규칙 | `src/lib/billing/cycle.ts`, 청구 흐름은 `src/lib/billing/service.ts` ([결제](billing.md)) |
 | 가격·체험 기간 | `src/lib/payments/pricing.ts`. 기존 구독자의 다음 청구에도 바로 적용된다 |
-| 웹훅 처리 | `src/lib/billing/toss-webhook.ts`, 취소 반영은 `src/lib/billing/reconcile.ts` |
+| 웹훅 처리 | `src/lib/billing/portone-webhook.ts`, 취소 반영은 `src/lib/billing/reconcile.ts` |
 | 환경설정 항목 추가 | `src/types.ts` 의 `Tweaks`, `src/data/lookups.ts` 의 `TWEAK_DEFAULTS` |
 
 ## 관련 문서

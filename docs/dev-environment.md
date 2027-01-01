@@ -12,8 +12,8 @@ flowchart LR
   L["로컬<br/>localhost:3000"] --> DS[("개발 Supabase")]
   D --> DS
   P --> PS[("운영 Supabase")]
-  D --> TT["토스 테스트 키"]
-  P --> TL["토스 라이브 키"]
+  D --> TT["포트원 테스트 채널"]
+  P --> TL["포트원 실연동 채널"]
 ```
 
 | 항목 | 운영 | 개발 |
@@ -22,7 +22,7 @@ flowchart LR
 | 배포 브랜치 | `main` | `develop` (이 프로젝트의 Production Branch) |
 | 도메인 (DNS 는 가비아) | https://www.dayflow.cloud | https://dev.dayflow.cloud |
 | Supabase | 운영 프로젝트 | 개발 프로젝트. 로컬도 여기에 붙는다 |
-| 토스 키 | 라이브 (자동결제 계약 뒤) | 테스트 |
+| 포트원 채널 | 실연동 (카카오페이 정기결제 계약 뒤) | 테스트 |
 | `NEXT_PUBLIC_APP_ENV` | 비움 | `development` |
 | `VERCEL_ENV` | `production` | `production` |
 | 검색엔진 | 허용 | 전부 차단 |
@@ -58,7 +58,7 @@ flowchart LR
   B --> C["Google 로그인"]
   C --> D["Vercel 프로젝트"]
   D --> E["DNS (가비아)"]
-  E --> F["환경 변수 · 토스"]
+  E --> F["환경 변수 · 포트원"]
   F --> G["배포 · 확인"]
 ```
 
@@ -113,11 +113,9 @@ SMTP, Email Templates, 비밀번호 규칙은 프로젝트마다 따로다. 운�
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 운영 프로젝트 | 개발 프로젝트 |
 | `SUPABASE_SERVICE_ROLE_KEY` | 운영 프로젝트 | 개발 프로젝트 |
-| `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` | `live_ck_…`, `live_sk_…` | `test_ck_…`, `test_sk_…` |
-| `TOSS_WEBHOOK_SECRET` | 운영 웹훅의 보안 키 | 개발 웹훅의 보안 키 |
-| `PORTONE_STORE_ID`, `PORTONE_CHANNEL_KEY`, `PORTONE_API_SECRET` (포트원을 쓸 때만) | 실연동 채널 | 테스트 채널 |
-| `PORTONE_WEBHOOK_SECRET` (포트원을 쓸 때만) | 실연동 웹훅의 시크릿 | 테스트 웹훅의 시크릿 |
-| `PORTONE_TEST` (포트원을 쓸 때만) | **비움** | `1` |
+| `PORTONE_STORE_ID`, `PORTONE_CHANNEL_KEY`, `PORTONE_API_SECRET` | 실연동 채널 | 테스트 채널 |
+| `PORTONE_WEBHOOK_SECRET` | 실연동 웹훅의 시크릿 | 테스트 웹훅의 시크릿 |
+| `PORTONE_TEST` | **비움** | `1` |
 | `CRON_SECRET` | 운영 전용 값 | 개발 전용 값 |
 | `DAYFLOW_PASSWORD_RECOVERY_SECRET` | 운영 전용 값 | 개발 전용 값 |
 | `NEXT_PUBLIC_APP_ENV` | **비움** | `development` |
@@ -129,9 +127,7 @@ SMTP, Email Templates, 비밀번호 규칙은 프로젝트마다 따로다. 운�
 - 값을 바꾼 뒤에는 다시 배포한다. `NEXT_PUBLIC_*` 는 빌드 때 고정된다.
 - `NEXT_PUBLIC_APP_VERSION` 은 빌드가 넣고, `VITE_SUPABASE_*` 는 옛 이름이다. 둘 다 설정하지 않는다.
 
-**토스 웹훅**: 개발자센터 웹훅 메뉴에 환경마다 `https://<도메인>/api/webhooks/toss` 를 등록하고 `PAYMENT_STATUS_CHANGED`, `BILLING_DELETED` 를 고른다. 결제 흐름은 [README](../README.md#결제-토스페이먼츠-자동결제)에 있다.
-
-**포트원**: 토스 대신 쓸 때만 넣는다. 네 키를 한꺼번에 넣어야 하고, 일부만 넣으면 결제가 닫힌다. 웹훅 주소는 `https://<도메인>/api/webhooks/portone` 이다. 콘솔에서 할 일과 바꾸는 순서는 [포트원으로 바꾸기](wiki/billing.md#포트원으로-바꾸기).
+**포트원**: 네 키를 한꺼번에 넣는다. 일부만 넣으면 결제가 닫힌다. 웹훅 주소는 `https://<도메인>/api/webhooks/portone` 이다. 콘솔에서 할 일은 [포트원 설정](wiki/billing.md#포트원-설정), 결제 흐름은 [README](../README.md#결제-카카오페이-정기결제)에 있다.
 
 ### 2.7 Cron
 

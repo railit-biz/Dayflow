@@ -3,9 +3,9 @@ import { withSentryConfig } from "@sentry/nextjs";
 import pkg from "./package.json";
 
 // 모든 응답에 붙이는 보안 헤더. 스크립트·연결을 막는 CSP 는 넣지 않는다
-// (토스 SDK, Supabase, Sentry, Google 프로필 사진, 메모의 외부 이미지가 막힐 수 있다).
+// (포트원 SDK, Supabase, Sentry, Google 프로필 사진, 메모의 외부 이미지가 막힐 수 있다).
 const securityHeaders = [
-  // 다른 사이트가 이 화면을 iframe 에 넣지 못하게 한다. 우리 화면이 토스 카드창을 여는 것은 막지 않는다.
+  // 다른 사이트가 이 화면을 iframe 에 넣지 못하게 한다. 우리 화면이 카카오페이 결제창을 여는 것은 막지 않는다.
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },

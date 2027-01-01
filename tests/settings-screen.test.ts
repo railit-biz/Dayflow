@@ -217,8 +217,8 @@ test("무료 계정에는 결제 조건과 비교표를 함께 보여 준다", (
       view.get("columnheader", "무료 · 이용 중");
     }
   }
-  assert.notEqual(account({ busy: true }).get("button", "카드 등록 화면을 여는 중…").attrs.disabled, undefined);
-  assert.equal(account({ notice: "카드 등록을 취소했어요." }).get("status").text, "카드 등록을 취소했어요.");
+  assert.notEqual(account({ busy: true }).get("button", "카카오페이를 여는 중…").attrs.disabled, undefined);
+  assert.equal(account({ notice: "카카오페이 등록을 취소했어요." }).get("status").text, "카카오페이 등록을 취소했어요.");
 });
 
 test("결제 정보를 확인하지 못했으면 결제 버튼 대신 상태를 알린다", () => {
@@ -245,7 +245,7 @@ test("재가입 결제를 확인하는 중에는 업그레이드 대신 결제 �
 test("Pro 이거나 플랜을 모르면 비교표와 결제 버튼을 그리지 않는다", () => {
   const pro = account({ access: "pro", summary: { ...summary, status: "active", billing: "month" } });
   assert.match(pro.text, /Pro 플랜 이용 중/);
-  assert.deepEqual(pro.all("button").map((item) => item.name), ["카드 변경", "구독 해지"]);
+  assert.deepEqual(pro.all("button").map((item) => item.name), ["결제 수단 변경", "구독 해지"]);
   const states: Array<[PlanCheckout["access"], string, string[]]> = [
     ["unavailable", "status", []], ["checking", "status", []], ["error", "alert", ["다시 확인"]],
   ];

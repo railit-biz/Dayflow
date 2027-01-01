@@ -1,12 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
-// Pro 자동결제 흐름. 저장소·토스·플랜 반영을 주입받아 라우트와 테스트가 같은 코드를 쓴다.
+// Pro 자동결제 흐름. 저장소·결제사·플랜 반영을 주입받아 라우트와 테스트가 같은 코드를 쓴다.
 //
 // 이중 청구 방지
 // 1. 청구 전에 구독 행을 선점한다. pending_order_id 가 비어 있고 상태·빌링키·다음 청구 시각이
 //    읽었을 때와 같을 때만 주문번호를 채운다. 다른 실행이 이미 청구했거나 그사이 해지했으면 선점에 실패한다.
-// 2. 주문번호를 토스 멱등키로 쓴다. 결과를 모르면 pending_order_id 를 남겨 두고 다음 실행에서 같은 주문으로 다시 묻는다.
-//    포트원처럼 멱등키가 짧게 남는 결제사(idempotentCharge: false)는 다시 보내지 않고 조회로만 확인한다.
+// 2. 청구 요청은 주문마다 한 번만 보낸다. 결과를 모르면 pending_order_id 를 남겨 두고 다음 실행에서 조회로만 확인한다.
+//    포트원이 멱등키를 3시간만 보관해, 같은 주문이라도 늦게 다시 보내면 두 번 결제될 수 있다.
 // 3. 결과는 pending_order_id 가 그 주문일 때만 반영하고, 반영과 동시에 비운다.
 // 4. 결과를 모르는 동안 받은 해지는 cancel_requested_at 에 남긴다. 그 뒤로는 청구 요청을 보내지 않고 조회로만 확인하며,
 //    결과를 반영하는 같은 갱신에서 해지까지 한다. 예약을 못 보고 읽은 결과는 반영되지 않으므로 다시 읽어 해지로 바꾼다.
@@ -36,7 +36,18 @@ import {
   type SubscriptionPatch,
 } from "./cycle";
 import { reconcileOrder, turnOffPro } from "./reconcile";
-import { cardLabelOf, classifyRejection, discardBillingKey, isForeignCard, isForeignPayment, receiptUrlOf, type StoredCard, type TossClient, type TossPayment, type TossResult } from "./toss";
+import {
+  cardLabelOf,
+  classifyRejection,
+  discardBillingKey,
+  isForeignCard,
+  isForeignPayment,
+  receiptUrlOf,
+  type GatewayPayment,
+  type GatewayResult,
+  type PaymentGateway,
+  type StoredCard,
+} from "./gateway";
 
 /** 조건부 갱신의 조건. 적은 필드가 모두 지금 값과 같을 때만 바꾼다(null 은 비어 있음). */
 export interface UpdateGuard {
@@ -69,7 +80,7 @@ export interface StoredPayment {
   /** 환불에 따른 구독·플랜 처리를 마친 시각. */
   refundAppliedAt: string | null;
   receiptUrl: string | null;
-  /** 주문을 만든 시각. 토스에는 이 뒤에만 보낸다. */
+  /** 주문을 만든 시각. 결제사에는 이 뒤에만 보낸다. */
   createdAt: string;
 }
 
@@ -115,7 +126,7 @@ export interface BillingStore {
 
 export interface BillingDeps {
   store: BillingStore;
-  toss: TossClient;
+  gateway: PaymentGateway;
   /** profiles.plan 반영. at 보다 늦은 변경이 이미 있으면 그대로 두고 true. 반영하지 못해 다시 해야 하면 false. */
   setPlan(userId: string, tier: PlanTier, at: Date): Promise<boolean>;
   now(): Date;
@@ -140,7 +151,7 @@ export type ConfirmResult =
   /** 이 주소로 시작한 등록은 이미 끝났거나 그사이 구독이 달라졌다. 구독은 그대로 두었다. */
   | { ok: false; reason: "registration_closed" }
   | { ok: false; reason: "card_rejected" | "charge_failed"; code: string; message: string }
-  | { ok: false; reason: "toss_unavailable" | "store_error" };
+  | { ok: false; reason: "gateway_unavailable" | "store_error" };
 
 export type CardPrepareResult =
   /** ticket: 바꾸려는 카드를 가리키는 값. 돌아올 주소에 붙여 두면 그사이 카드가 바뀌었는지 알 수 있다. */
@@ -154,7 +165,7 @@ export type CardChangeResult =
   | { ok: false; reason: "already_changed" }
   | { ok: false; reason: "customer_mismatch" | "not_subscribed" | "payment_in_progress" }
   | { ok: false; reason: "card_rejected"; code: string; message: string }
-  | { ok: false; reason: "toss_unavailable" | "store_error" };
+  | { ok: false; reason: "gateway_unavailable" | "store_error" };
 
 export type CancelResult =
   | { ok: true; summary: BillingSummary }
@@ -167,18 +178,18 @@ type ChargeOutcome =
   | { kind: "refunded" }
   /** 고객 탓이 아닌 거절. 청구되지 않았고, 선점은 호출부가 푼다. merchant 면 이번 실행을 멈춘다. */
   | { kind: "retry"; orderId: string; code: string; merchant: boolean }
-  /** 결과를 모른다. pending_order_id 를 남겨 다음 실행이 확인한다. halt 면 우리 키·계약 문제라 이번 실행을 멈춘다. */
-  | { kind: "unknown"; halt?: boolean }
+  /** 결과를 모른다. pending_order_id 를 남겨 다음 실행이 확인한다. */
+  | { kind: "unknown" }
   | { kind: "busy" };
 
 type Settled =
   /** 승인된 결제. 일부나 전부가 취소됐을 수 있다. */
-  | { kind: "approved"; payment: TossPayment }
+  | { kind: "approved"; payment: GatewayPayment }
   | { kind: "declined"; code: string; message: string }
   | { kind: "retry"; code: string; message: string; merchant: boolean }
-  | { kind: "unknown"; halt?: boolean };
+  | { kind: "unknown" };
 
-/** 함수 실행 시간(최대 60초) 안에 끝내기 위한 토스 호출 시간 제한. 넘기면 결과를 모르는 것으로 보고 다음 실행이 확인한다. */
+/** 함수 실행 시간(최대 60초) 안에 끝내기 위한 결제사 호출 시간 제한. 넘기면 결과를 모르는 것으로 보고 다음 실행이 확인한다. */
 const CRON_CHARGE_TIMEOUT_MS = 15_000;
 const CONFIRM_ISSUE_TIMEOUT_MS = 15_000;
 const CONFIRM_CHARGE_TIMEOUT_MS = 30_000;
@@ -198,8 +209,8 @@ const DAY_MS = 86_400_000;
 /** 이보다 오래 밀린 청구가 있으면 청구 작업이 제대로 돌지 않는 것으로 보고 경고한다. */
 const OVERDUE_ALERT_MS = 2 * DAY_MS;
 /**
- * 해지를 예약한 주문이 토스에 없다는 답을 믿기까지 기다리는 시간. 마지막 청구 요청은 늦어도 예약한 직후에 나가고,
- * 그 요청을 보낸 함수(최대 60초)와 토스 승인(최대 60초)이 끝나고도 넉넉히 남는다.
+ * 해지를 예약한 주문이 결제사에 없다는 답을 믿기까지 기다리는 시간. 마지막 청구 요청은 늦어도 예약한 직후에 나가고,
+ * 그 요청을 보낸 함수(최대 60초)와 결제사 승인(최대 60초)이 끝나고도 넉넉히 남는다.
  */
 const NOT_FOUND_SETTLE_MS = 30 * 60_000;
 
@@ -228,7 +239,7 @@ export function summarize(sub: BillingSubscription | null): BillingSummary {
 }
 
 export function createBillingService(deps: BillingDeps) {
-  const { store, toss } = deps;
+  const { store, gateway } = deps;
 
   /**
    * Pro 를 켤 때 at 은 구독을 읽거나 바꾸기 전의 시각이다. 그 뒤에 환불이 먼저 반영됐으면
@@ -240,16 +251,15 @@ export function createBillingService(deps: BillingDeps) {
     return ok;
   }
 
-  const dropKey = (card: StoredCard) => discardBillingKey(toss, card);
+  const dropKey = (card: StoredCard) => discardBillingKey(gateway, card);
 
   /**
    * 포트원은 서버에 오기 전에 빌링키를 발급한다. 등록을 받지 않고 끝낼 때 카카오페이에 남지 않게 지운다.
    * 주소의 값은 누구나 바꿀 수 있어 본인 키인지 조회로 확인한다. 같은 주소를 두 번 열면 이미 저장된 키가 오므로, 다시 읽어 다를 때만 지운다.
    */
   async function dropUnused(userId: string, { authKey, customerKey }: { authKey: string; customerKey: string }) {
-    if (toss.provider !== "portone") return;
     try {
-      const issued = await toss.issueBillingKey(authKey, customerKey, LOOKUP);
+      const issued = await gateway.issueBillingKey(authKey, customerKey, LOOKUP);
       if (!issued.ok) return;
       const current = await store.get(userId);
       const card = { billingKey: issued.data.billingKey, cardLabel: cardLabelOf(issued.data) };
@@ -264,14 +274,14 @@ export function createBillingService(deps: BillingDeps) {
     return { pendingOrderId: null, status: sub.status, billingKey: sub.billingKey, nextChargeAt: sub.nextChargeAt };
   }
 
-  const isApproved = (payment: TossPayment | null | undefined, orderId: string) =>
+  const isApproved = (payment: GatewayPayment | null | undefined, orderId: string) =>
     payment?.orderId === orderId && ["DONE", "PARTIAL_CANCELED", "CANCELED"].includes(payment.status);
 
-  /** 주문번호로 조회한다. missing 은 토스에 그런 결제가 없다는 답이고, 처음 요청이 아직 처리 중이어도 나온다. */
+  /** 주문번호로 조회한다. missing 은 결제사에 그런 결제가 없다는 답이고, 처음 요청이 아직 처리 중이어도 나온다. */
   async function lookupOrder(orderId: string): Promise<
-    { kind: "approved"; payment: TossPayment } | { kind: "failed"; status: string } | { kind: "missing" } | { kind: "unknown"; reason: string }
+    { kind: "approved"; payment: GatewayPayment } | { kind: "failed"; status: string } | { kind: "missing" } | { kind: "unknown"; reason: string }
   > {
-    const lookup = await toss.paymentByOrderId(orderId, LOOKUP);
+    const lookup = await gateway.paymentByOrderId(orderId, LOOKUP);
     if (lookup.ok) {
       if (isApproved(lookup.data, orderId)) return { kind: "approved", payment: lookup.data };
       const status = lookup.data?.orderId === orderId ? lookup.data.status : "invalid_payment";
@@ -283,8 +293,8 @@ export function createBillingService(deps: BillingDeps) {
   }
 
   /**
-   * 해지를 예약한 주문의 결과를 조회로만 확인한다. 처음 요청이 토스에 닿지 않았다면 다시 보내는 것이 새 청구가 된다.
-   * 어제 만든 주문도 예약 직전에 다시 보냈을 수 있어, 결제가 없다는 답은 주문과 예약 시각에서 모두 충분히 지나야 믿는다.
+   * 해지를 예약한 주문의 결과를 조회로만 확인한다.
+   * 결제가 없다는 답은 주문과 예약 시각에서 모두 충분히 지나야 믿는다.
    */
   async function settleReserved(orderId: string, createdAt: string | undefined, reservedAt: string): Promise<Settled> {
     const found = await lookupOrder(orderId);
@@ -303,7 +313,7 @@ export function createBillingService(deps: BillingDeps) {
   }
 
   /**
-   * 다시 보내도 안전하다고 보장되지 않는 결제사(포트원 멱등키는 3시간만 보관)에서 결과를 잃은 주문을 조회로만 확인한다. 다시 보내면 두 번 결제될 수 있다.
+   * 결과를 잃은 주문을 조회로만 확인한다. 다시 보내면 두 번 결제될 수 있다.
    * 충분히 지났는데도 결제가 없으면 처음 요청이 처리되지 않은 것이라 주문을 놓고 다음 실행에서 새로 청구한다.
    * 재가입 즉시 청구는 정기 청구가 아니라 다시 할 차례가 없으므로 실패로 끝낸다.
    */
@@ -317,39 +327,12 @@ export function createBillingService(deps: BillingDeps) {
     return renewing ? { kind: "retry", merchant: false, ...missing } : { kind: "declined", ...missing };
   }
 
-  /**
-   * 승인 응답을 승인·고객 거절·다시 시도·모름으로 나눈다.
-   * resumed: 예전에 보낸 주문을 다시 물었다. 처음 요청이 승인됐을 수 있으므로 어떤 응답이든 조회로 확인하고,
-   * 확실한 답이 아니면 모름으로 두어 새 주문으로 두 번 청구하지 않는다.
-   * - 멱등키 재요청은 승인 당시의 응답을 그대로 돌려줘 그사이 취소됐는지 알려 주지 않는다.
-   * - 키 오류나 일시적인 거절은 이번 요청만 막힌 것이라 처음 요청의 결과가 아니다.
-   * - 카드 거절도 멱등키가 만료된 뒤의 새 응답일 수 있다.
-   */
-  async function settle(result: TossResult<TossPayment>, orderId: string, resumed: boolean): Promise<Settled> {
-    if (result.ok) {
-      if (!isApproved(result.data, orderId)) return { kind: "unknown" };
-      if (!resumed) return { kind: "approved", payment: result.data };
-      const current = await toss.paymentByKey(result.data.paymentKey, LOOKUP);
-      return current.ok && isApproved(current.data, orderId) ? { kind: "approved", payment: current.data } : { kind: "unknown" };
-    }
-
-    const rejection = result.kind === "rejected" ? classifyRejection(result.code) : null;
-    const unknown: Settled = { kind: "unknown", halt: rejection === "merchant" };
-    const declined: Settled | null = result.kind === "rejected" && (rejection === "declined" || rejection === "lookup")
-      ? { kind: "declined", code: result.code, message: result.message }
-      : null;
-    if (!resumed && rejection !== "lookup") {
-      if (result.kind === "unknown") return unknown;
-      return declined ?? { kind: "retry", code: result.code, message: result.message, merchant: rejection === "merchant" };
-    }
-
-    const found = await lookupOrder(orderId);
-    if (found.kind === "approved") return found;
-    if (found.kind === "failed") return declined ?? { kind: "declined", code: found.status, message: "" };
-    // 결제가 없다는 답은 거절 응답과 함께일 때만 확실하다. 다른 응답이면 처음 요청이 아직 처리 중일 수 있다.
-    if (found.kind === "missing" && declined) return declined;
-    if (unknown.halt) console.error(`[billing] 결제사 키·계약을 확인하세요. 청구 작업을 멈춰요 (order=${orderId})`);
-    return unknown;
+  /** 방금 보낸 청구의 응답을 승인·고객 거절·다시 시도·모름으로 나눈다. */
+  function settle(result: GatewayResult<GatewayPayment>, orderId: string): Settled {
+    if (result.ok) return isApproved(result.data, orderId) ? { kind: "approved", payment: result.data } : { kind: "unknown" };
+    if (result.kind === "unknown") return { kind: "unknown" };
+    const { code, message } = result;
+    return classifyRejection(code) === "merchant" ? { kind: "retry", code, message, merchant: true } : { kind: "declined", code, message };
   }
 
   /**
@@ -382,16 +365,16 @@ export function createBillingService(deps: BillingDeps) {
     const reservedAt = current.cancelRequestedAt;
     const outcome = reservedAt
       ? await settleReserved(orderId, stored?.createdAt, reservedAt)
-      : resumed && toss.idempotentCharge === false
+      : resumed
       ? await settleByLookup(orderId, stored?.createdAt, isRenewing(sub.status))
-      : await settle(await toss.chargeBillingKey({
+      : settle(await gateway.chargeBillingKey({
           billingKey: sub.billingKey,
           customerKey: sub.customerKey,
           amount,
           orderId,
           orderName: orderName(billing),
           customerEmail,
-        }, { timeoutMs }), orderId, resumed);
+        }, { timeoutMs }), orderId);
     if (outcome.kind === "unknown") {
       if (!reservedAt) console.warn(`[billing] 청구 결과 확인 필요 (order=${orderId})`);
       return outcome;
@@ -437,7 +420,7 @@ export function createBillingService(deps: BillingDeps) {
   }
 
   /**
-   * 발급받은 카드를 조건부로 저장한다. 저장하지 못했으면 새 빌링키를 토스에서 지운다.
+   * 발급받은 카드를 조건부로 저장한다. 저장하지 못했으면 새 빌링키를 결제사에서 지운다.
    * 같은 등록 주소가 겹쳐 열리면 두 요청이 같은 빌링키를 받는다. 다른 요청이 이미 저장한 키는 지우지 않는다(duplicate).
    */
   async function saveCard(
@@ -451,7 +434,7 @@ export function createBillingService(deps: BillingDeps) {
     try {
       current = await store.get(sub.userId);
     } catch {
-      // 저장됐는지 알 수 없다. 저장된 카드를 지우는 것보다 쓰지 않는 키가 토스에 남는 편이 낫다.
+      // 저장됐는지 알 수 없다. 저장된 카드를 지우는 것보다 쓰지 않는 키가 결제사에 남는 편이 낫다.
       console.warn(`[billing] 카드 저장 여부 확인 실패 (user=${sub.userId})`);
       return { kind: "lost", current: null };
     }
@@ -511,14 +494,14 @@ export function createBillingService(deps: BillingDeps) {
         continue;
       }
       console.error(`[billing] 남은 환불을 반영하지 못했어요: ${result.kind} (order=${orderId})`);
-      // 토스가 답하지 않으면 나머지도 기다리기만 한다.
-      if (result.kind === "toss_unavailable") break;
+      // 결제사가 답하지 않으면 나머지도 기다리기만 한다.
+      if (result.kind === "gateway_unavailable") break;
     }
     return finished;
   }
 
   /**
-   * 정기 청구 직전에 마지막 결제가 토스에서 전액 취소됐는지 확인한다. clear 일 때만 청구한다.
+   * 정기 청구 직전에 마지막 결제가 결제사에서 전액 취소됐는지 확인한다. clear 일 때만 청구한다.
    * 확인하지 못했으면 청구하지 않는다. 늦게 청구하는 것은 되돌릴 수 있지만 환불한 사람을 다시 청구하면 안 된다.
    * 기간이 끝난 뒤에 환불한 결제는 웹훅으로 받았을 때와 같이 지난 결제로 보고 청구를 이어 간다(reconcile.ts).
    */
@@ -526,7 +509,7 @@ export function createBillingService(deps: BillingDeps) {
     const last = await store.lastPaid(sub.userId);
     // 이미 반영을 마친 환불은 그때 구독을 이어 가기로 정한 것이다.
     if (!last || last.refundAppliedAt) return "clear";
-    if (isForeignPayment(toss, last)) {
+    if (isForeignPayment(last)) {
       // 결제사를 바꾼 뒤 결제 수단도 새로 등록한 사람이다. 지난 결제는 여기서 조회할 수 없어 기록만 본다.
       if (last.refundedAmount === last.amount) return "deferred";
       console.warn(`[billing] 직전 결제가 다른 결제사 것이라 환불됐는지 조회하지 못했어요 (order=${last.orderId})`);
@@ -540,12 +523,12 @@ export function createBillingService(deps: BillingDeps) {
       return "deferred";
     }
     console.error(`[billing] 직전 결제가 환불됐는지 확인하지 못해 청구를 미뤄요: ${result.kind} (order=${last.orderId})`);
-    return result.kind === "toss_unavailable" && classifyRejection(result.reason) === "merchant" ? "halt" : "deferred";
+    return result.kind === "gateway_unavailable" && classifyRejection(result.reason) === "merchant" ? "halt" : "deferred";
   }
 
   /** 청구 작업 한 건과 결과 반영. */
   async function renew(sub: BillingSubscription): Promise<RenewResult> {
-    if (isForeignCard(toss, sub)) {
+    if (isForeignCard(sub)) {
       // 지금 결제사에 없다는 답은 결제되지 않았다는 뜻이 아니다. 주문을 놓거나 새로 청구하지 않는다.
       const order = sub.pendingOrderId ? `, 결과를 모르는 주문 ${sub.pendingOrderId}` : "";
       console.error(`[billing] 다른 결제사에서 만든 구독이라 청구하지 않아요. 직접 확인하세요 (user=${sub.userId}${order})`);
@@ -557,7 +540,6 @@ export function createBillingService(deps: BillingDeps) {
       if (checked !== "clear") return checked;
     }
     const outcome = await charge(sub, CRON_CHARGE_TIMEOUT_MS);
-    if (outcome.kind === "unknown" && outcome.halt) return "halt";
     if (outcome.kind === "busy" || outcome.kind === "unknown") return outcome.kind;
     if (outcome.kind === "refunded") return "expired";
     if (outcome.kind === "paid") {
@@ -631,9 +613,8 @@ export function createBillingService(deps: BillingDeps) {
     },
 
     /**
-     * 카드 등록창에서 돌아온 뒤. authKey 를 빌링키로 바꾸고 체험·재개·즉시 청구 중 하나를 한다.
-     * 토스는 같은 authKey 에 앞서 발급한 빌링키를 돌려준다. 응답을 잃은 가입을 이어 가는 데 쓰지만, 해지하며 지운
-     * 카드도 다시 받게 되므로 등록을 시작한 뒤 구독이 달라졌으면(ticket) 발급하지 않는다.
+     * 결제창에서 돌아온 뒤. 빌링키(authKey)를 확인하고 체험·재개·즉시 청구 중 하나를 한다.
+     * 같은 주소를 다시 열면 같은 빌링키가 온다. 응답을 잃은 가입은 이어 가지만, 등록을 시작한 뒤 구독이 달라졌으면(ticket) 받지 않는다.
      */
     async confirm(
       account: BillingAccount,
@@ -653,14 +634,14 @@ export function createBillingService(deps: BillingDeps) {
       // 구독 중이 아닌데 카드가 있으면 재가입이 카드를 저장하고 청구하기 전이다. 같은 등록이면(같은 카드를 돌려받으면) 이어서 한다.
       if (!fresh && !sub.billingKey) return unused({ ok: false, reason: "registration_closed" });
 
-      const issued = await toss.issueBillingKey(input.authKey, input.customerKey, { timeoutMs: CONFIRM_ISSUE_TIMEOUT_MS });
+      const issued = await gateway.issueBillingKey(input.authKey, input.customerKey, { timeoutMs: CONFIRM_ISSUE_TIMEOUT_MS });
       if (!issued.ok) {
         // 같은 주소를 먼저 연 요청이 그사이 등록을 마쳤을 수 있다.
         const current = await store.get(sub.userId).catch(() => null);
         if (current && isRenewing(current.status)) return { ok: false, reason: "already_subscribed" };
         return issued.kind === "rejected"
           ? { ok: false, reason: "card_rejected", code: issued.code, message: issued.message }
-          : { ok: false, reason: "toss_unavailable" };
+          : { ok: false, reason: "gateway_unavailable" };
       }
       const card = { billingKey: issued.data.billingKey, cardLabel: cardLabelOf(issued.data) };
       if (!fresh && card.billingKey !== sub.billingKey) {
@@ -697,9 +678,9 @@ export function createBillingService(deps: BillingDeps) {
         await dropKey(card);
         return outcome.kind === "declined"
           ? { ok: false, reason: "charge_failed", code: outcome.code, message: outcome.message }
-          : { ok: false, reason: "toss_unavailable" };
+          : { ok: false, reason: "gateway_unavailable" };
       }
-      // 결과를 모르면 pending_order_id 가 남아 다음 청구 작업이 같은 주문으로 다시 확인한다.
+      // 결과를 모르면 pending_order_id 가 남아 다음 청구 작업이 그 주문을 조회한다.
       // 확인되기 전에는 Pro 를 열지 않는다(상태를 바꾸지 않음).
       return { ok: false, reason: "pending" };
     },
@@ -730,13 +711,13 @@ export function createBillingService(deps: BillingDeps) {
       const changedSince = (current: BillingSubscription | null) =>
         !!current?.billingKey && isRenewing(current.status) && current.billingKey !== old;
 
-      const issued = await toss.issueBillingKey(input.authKey, input.customerKey, { timeoutMs: CONFIRM_ISSUE_TIMEOUT_MS, once: true });
+      const issued = await gateway.issueBillingKey(input.authKey, input.customerKey, { timeoutMs: CONFIRM_ISSUE_TIMEOUT_MS });
       if (!issued.ok) {
         // 같은 주소를 먼저 연 요청이 authKey 를 쓰고 변경까지 마쳤을 수 있다.
         if (changedSince(await store.get(userId).catch(() => null))) return { ok: false, reason: "already_changed" };
         return issued.kind === "rejected"
           ? { ok: false, reason: "card_rejected", code: issued.code, message: issued.message }
-          : { ok: false, reason: "toss_unavailable" };
+          : { ok: false, reason: "gateway_unavailable" };
       }
       const { billingKey } = issued.data;
       if (billingKey === old) return { ok: true };
@@ -792,11 +773,10 @@ export function createBillingService(deps: BillingDeps) {
     },
 
     /**
-     * 결과를 모르는 주문을 웹훅을 받은 김에 조회로 마무리한다. 청구를 다시 보내는 결제사에서는 하지 않는다.
+     * 결과를 모르는 주문을 웹훅을 받은 김에 조회로 마무리한다.
      * 그 주문을 보낸 요청이 아직 돌고 있어도 된다. 결과는 pending_order_id 가 그 주문일 때 한 번만 반영된다.
      */
     async settlePending(orderId: string): Promise<void> {
-      if (toss.idempotentCharge !== false) return;
       const payment = await store.payment(orderId);
       const sub = payment?.userId ? await store.get(payment.userId) : null;
       if (sub?.pendingOrderId === orderId) await renew(sub);

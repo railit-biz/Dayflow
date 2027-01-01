@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { expect, test as base, type Page } from "playwright/test";
-import { TOSS_SDK_HOST, TOSS_SDK_SCRIPT } from "./card-window";
 import type { Row } from "./database";
 import { BACKEND_URL } from "./env";
+import type { Charge } from "./portone";
 import { routePortoneWindow } from "./portone-window";
-import type { Charge } from "./toss";
 
 interface BillingState {
   plan: string;
@@ -55,10 +54,6 @@ export const test = base.extend<{ account: Account; isolated: void }>({
     const external: string[] = [];
     await context.route((url) => !LOCAL_HOSTS.has(url.hostname), async (route) => {
       const url = new URL(route.request().url());
-      if (url.hostname === TOSS_SDK_HOST) {
-        await route.fulfill({ contentType: "text/javascript", body: TOSS_SDK_SCRIPT });
-        return;
-      }
       external.push(`브라우저의 바깥 요청 ${url.origin}${url.pathname}`);
       await route.abort();
     });

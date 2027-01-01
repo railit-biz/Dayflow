@@ -42,7 +42,7 @@ sequenceDiagram
 flowchart LR
   U["auth.users 행 삭제"] --> A["함께 삭제<br/>기록 · 규칙 · 목표<br/>자동결제 구독과 빌링키"]
   U --> B["이름표만 지움<br/>결제 기록의 user_id"]
-  U -.-> C["건드리지 않음<br/>토스에 등록된 카드<br/>브라우저에 저장된 값"]
+  U -.-> C["건드리지 않음<br/>포트원에 등록된 빌링키<br/>브라우저에 저장된 값"]
 ```
 
 | 대상 | 결과 | 근거 |
@@ -51,7 +51,7 @@ flowchart LR
 | `profiles` | 삭제. 단 운영의 외래 키는 저장소로 확인할 수 없다. [verify-base.sql](../../bootstrap/verify-base.sql) 결과의 `profiles_id_fkey` 에 `ON DELETE CASCADE` 가 있는지 본다. 없으면 삭제가 실패(500)하거나 행이 남는다 | `0000_base.sql` 은 재구성본 |
 | `billing_subscriptions` | 삭제. 빌링키도 사라져 더 청구되지 않는다 | `0019` 의 `on delete cascade` |
 | `billing_payments`, `billing_refunds` | 거래 기록이라 남긴다. `user_id` 만 비운다 | `0019` 의 `on delete set null`, `0020` |
-| 토스에 등록된 빌링키 | **남는다.** 함수는 토스를 부르지 않는다. 먼저 구독을 해지하면 그때 토스에서도 지운다 | `src/lib/billing/service.ts` 의 `cancel` |
+| 포트원에 등록된 빌링키 | **남는다.** 함수는 포트원을 부르지 않는다. 먼저 구독을 해지하면 그때 포트원에서도 지운다(예전 토스 카드는 토스 상점관리자에서 지운다) | `src/lib/billing/service.ts` 의 `cancel` |
 | `webhook_events` | 그대로. 사용자를 가리키는 열이 없다 | `0012` |
 | localStorage `dayflow.preferences`, `dayflow.rememberedEmail` | 그대로 | `src/store/preferences.ts`, `src/screens/auth/useAuthForms.ts` |
 

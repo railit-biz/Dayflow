@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import type { PlanCheckout } from "@/data/plan/useUserPlan";
-import { cancelNotice, describeBilling, isKakaopay, openingLabel } from "@/lib/billing/messages";
+import { cancelNotice, describeBilling, OPENING_LABEL } from "@/lib/billing/messages";
 import styles from "./BillingStatus.module.css";
 
 type BillingStatusProps = Pick<
@@ -14,7 +14,7 @@ type BillingStatusProps = Pick<
   layout?: "box" | "plain";
 };
 
-/** 결제 예정일·카드 변경·해지. 무료 상태에서 재가입 결제를 확인하는 중에도 쓴다. 설정(PC)과 프로필(모바일)이 함께 쓴다. */
+/** 결제 예정일·결제 수단 변경·해지. 무료 상태에서 재가입 결제를 확인하는 중에도 쓴다. 설정(PC)과 프로필(모바일)이 함께 쓴다. */
 export function BillingStatus({ summary, billingError, retryBilling, busy, notice, resume, changeCard, cancel, layout = "box" }: BillingStatusProps) {
   const box = cx(styles.box, layout === "plain" && styles.plain);
   const [confirming, setConfirming] = useState(false);
@@ -32,7 +32,6 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
   }
 
   const view = describeBilling(summary);
-  const kakaopay = isKakaopay(summary);
   if (!view) return null;
 
   const confirmCancel = async () => {
@@ -67,7 +66,7 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
         <div className={styles.actions}>
           {!reserving && (
             <Button size="sm" disabled={busy} onClick={() => { setError(null); void changeCard(); }}>
-              {busy ? openingLabel(kakaopay) : kakaopay ? "결제 수단 변경" : "카드 변경"}
+              {busy ? OPENING_LABEL : "결제 수단 변경"}
             </Button>
           )}
           <Button size="sm" disabled={busy} onClick={() => { setError(null); setConfirming(true); }}>구독 해지</Button>
@@ -76,9 +75,9 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
 
       {view.action === "resume" && (
         <>
-          <p className={styles.line}>다시 구독하면 {kakaopay ? "카카오페이를" : "카드를"} 새로 등록하고, 남은 기간이 끝나는 날부터 결제돼요.</p>
+          <p className={styles.line}>다시 구독하면 카카오페이를 새로 등록하고, 남은 기간이 끝나는 날부터 결제돼요.</p>
           <div className={styles.actions}>
-            <Button size="sm" disabled={busy} onClick={resume}>{busy ? openingLabel(kakaopay) : "다시 구독하기"}</Button>
+            <Button size="sm" disabled={busy} onClick={resume}>{busy ? OPENING_LABEL : "다시 구독하기"}</Button>
           </div>
         </>
       )}

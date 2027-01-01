@@ -1,4 +1,4 @@
-// 카드 변경에서 돌아오는 주소. 새 빌링키를 저장하고 기존 빌링키를 지운다. 청구하지 않는다.
+// 결제 수단 변경에서 돌아오는 주소. 새 빌링키를 저장하고 기존 빌링키를 지운다. 청구하지 않는다.
 import { createCardConfirmHandler } from "@/lib/billing/card-change";
 import { billingServiceFromEnv, loadBillingAccount, supabaseConfigured } from "@/lib/billing/server";
 

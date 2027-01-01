@@ -1,4 +1,4 @@
-// 가입 완료 주소(/api/billing/confirm)가 다시 열릴 때. 토스는 같은 authKey 에 지운 빌링키를 다시 돌려주므로,
+// 가입 완료 주소(/api/billing/confirm)가 다시 열릴 때. 같은 주소에는 같은 빌링키가 들어 있으므로,
 // 등록을 시작한 때와 구독이 달라졌으면 그 주소로는 아무것도 하지 않는지 본다.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -83,7 +83,7 @@ test("해지 → 재개 → 해지로 등록 전과 같은 상태가 돼도 재�
 test("결제가 거절된 재가입 주소를 다시 열어도 또 청구하지 않고, 새로 등록하면 된다", async () => {
   const env = await rejoinable();
   const open = await address(env);
-  env.next.charge = "REJECT_CARD_PAYMENT";
+  env.next.charge = "PAYMENT_FAILED";
   assert.equal((await open()).ok, false);
   assert.deepEqual(await open(), CLOSED);
   assert.equal(env.charges.length, 1);
@@ -106,9 +106,9 @@ test("카드를 발급받는 사이 다른 요청이 재개하고 해지까지 �
   await (await address(env))();
   await env.service.cancel(USER);
   const open = await address(env);
-  const { issueBillingKey } = env.toss;
-  env.toss.issueBillingKey = async (...args) => {
-    env.toss.issueBillingKey = issueBillingKey;
+  const { issueBillingKey } = env.gateway;
+  env.gateway.issueBillingKey = async (...args) => {
+    env.gateway.issueBillingKey = issueBillingKey;
     assert.ok((await open()).ok);
     await env.service.cancel(USER);
     return issueBillingKey(...args);
@@ -125,7 +125,7 @@ test("카드 발급 응답을 잃은 가입은 같은 주소를 다시 열어 �
     const env = await start();
     const open = await address(env);
     env.next.issue = "lost";
-    assert.deepEqual(await open(), { ok: false, reason: "toss_unavailable" });
+    assert.deepEqual(await open(), { ok: false, reason: "gateway_unavailable" });
     env.advance(0.01);
     assert.ok((await open()).ok);
     assert.equal(env.profile.tier, "pro");
@@ -158,9 +158,9 @@ test("카드를 저장한 직후 끊긴 재가입은 같은 주소를 다시 열
 test("청구하는 동안 같은 주소가 또 열리면 결과를 기다리고 카드를 지우지 않는다", async () => {
   const env = await rejoinable();
   const open = await address(env);
-  const { chargeBillingKey } = env.toss;
+  const { chargeBillingKey } = env.gateway;
   const deleted = env.deleted.length;
-  env.toss.chargeBillingKey = async (...args) => {
+  env.gateway.chargeBillingKey = async (...args) => {
     assert.deepEqual(await open(), { ok: false, reason: "pending" });
     return chargeBillingKey(...args);
   };
@@ -183,7 +183,7 @@ test("값이 없는 옛 주소는 첫 가입만 받고, 해지했을 수 있는 
   assert.deepEqual(await open(), { ok: true, status: "trialing" });
   assert.deepEqual(await open(), { ok: false, reason: "already_subscribed" });
   await env.service.cancel(USER);
-  env.toss.issueBillingKey = async () => assert.fail("카드를 발급하지 않아야 한다");
+  env.gateway.issueBillingKey = async () => assert.fail("카드를 발급하지 않아야 한다");
   await staysClosed(env, open);
   await staysClosed(env, await address(env, { legacy: true }));
 });

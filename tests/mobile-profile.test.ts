@@ -54,7 +54,7 @@ test("결제 상태마다 필요한 버튼만 있다", () => {
   plan({ access: "error" }).get("alert");
 
   assert.deepEqual(buttons({ access: "free", summary: { ...summary, status: "expired", pending: true } }), ["구독 해지"]);
-  assert.deepEqual(buttons({ access: "pro", summary }), ["카드 변경", "구독 해지"]);
+  assert.deepEqual(buttons({ access: "pro", summary }), ["결제 수단 변경", "구독 해지"]);
   assert.deepEqual(buttons({ access: "pro", summary: { ...summary, status: "canceled" } }), ["다시 구독하기"]);
   assert.deepEqual(buttons({ access: "pro", billingError: true }), ["다시 확인"]);
   assert.equal(plan({ access: "pro" }).html, "");

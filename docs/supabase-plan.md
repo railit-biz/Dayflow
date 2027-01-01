@@ -56,7 +56,7 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
   [*] --> none
-  none --> trialing: 카드 등록, 7일 체험
+  none --> trialing: 카카오페이 등록, 7일 체험
   trialing --> active: 첫 청구 성공
   trialing --> past_due: 청구 실패
   active --> active: 매월·매년 청구 성공
@@ -81,7 +81,7 @@ Pro 를 쓰는 상태는 `trialing`·`active`·`past_due` 와 기간이 남은 `
 | `billing_subscriptions.trial_used` | 무료 체험은 계정마다 한 번 |
 | `billing_payments.period_end` | 이 결제로 산 기간의 끝. 환불할 때 지금 쓰는 결제인지 가른다 |
 | `billing_payments.refund_applied_at` (`0020`) | 환불에 따른 구독·플랜 처리를 마친 시각. 비어 있으면 다시 실행해 마저 한다 |
-| `billing_refunds.transaction_key` | 토스가 취소마다 주는 키. 같은 취소가 여러 번 와도 한 번만 남는다 |
+| `billing_refunds.transaction_key` | 결제사가 취소마다 주는 번호. 같은 취소가 여러 번 와도 한 번만 남는다 |
 
 - 환불은 `billing_record_refunds()` 로만 기록한다. 환불 합계와 목록이 한 트랜잭션에서 맞춰진다.
 - `profiles.plan_updated_at` 은 "지금 플랜을 만든 일이 일어난 시각" 이다. 늦게 도착한 옛 변경이 새 플랜을 덮지 않는다(`src/lib/payments/plan-sync.ts`).
@@ -119,7 +119,7 @@ Pro 를 쓰는 상태는 `trialing`·`active`·`past_due` 와 기간이 남은 `
 | 분류는 이름으로 찾고 없으면 만든다. `unique (user_id, kind, name)` | 두 탭에서 같은 분류를 만들어도 하나만 남는다 |
 | 계산기와 이미지 도구는 DB 를 쓰지 않는다 | 저장할 것이 없다. 필요해지면 그때 테이블을 만든다 |
 | 외래 키에는 단독 인덱스를 둔다 (`0007`) | `(user_id, category_id)` 처럼 앞이 `user_id` 인 인덱스는 외래 키 조회에 쓰이지 않는다 |
-| 결제 웹훅의 수신 기록을 남기지 않는다 | 웹훅마다 토스에 다시 조회하고 결과를 멱등하게 반영하므로 중복이 문제되지 않는다 |
+| 결제 웹훅의 수신 기록을 남기지 않는다 | 웹훅마다 포트원에 다시 조회하고 결과를 멱등하게 반영하므로 중복이 문제되지 않는다 |
 
 ## 남은 일
 

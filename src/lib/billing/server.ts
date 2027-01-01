@@ -6,26 +6,19 @@ import type { CheckoutBilling } from "@/lib/payments/types";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { newCustomerKey, newOrderId } from "./cycle";
+import type { CallOptions } from "./gateway";
 import { createBillingService, type BillingAccount, type BillingDeps, type BillingService } from "./service";
 import { createSupabaseBillingStore } from "./store";
-import { createPortoneClient, portoneConfigFromEnv, usesPortone } from "./portone";
-import { tossClientFromEnv, type TossCallOptions, type TossClient } from "./toss";
+import { createPortoneClient, portoneConfigFromEnv } from "./portone";
 
-/** 포트원 키가 있으면 포트원, 없으면 토스. 키가 일부만 있으면 토스로 넘어가지 않고 결제를 닫는다. */
-function paymentClientFromEnv(options: TossCallOptions): TossClient | null {
-  if (!usesPortone()) return tossClientFromEnv(options);
+/** 포트원 키·서비스 역할 키·Supabase 주소가 모두 있어야 결제를 연다. 환불 반영(reconcile.ts)도 같은 값을 쓴다. */
+export function billingDepsFromEnv(options: CallOptions = {}): BillingDeps | null {
   const config = portoneConfigFromEnv();
-  return config && createPortoneClient({ ...config, ...options });
-}
-
-/** 결제사 키·서비스 역할 키·Supabase 주소가 모두 있어야 결제를 연다. 환불 반영(reconcile.ts)도 같은 값을 쓴다. */
-export function billingDepsFromEnv(options: TossCallOptions = {}): BillingDeps | null {
-  const toss = paymentClientFromEnv(options);
   const admin = getAdminClient();
-  if (!toss || !admin) return null;
+  if (!config || !admin) return null;
   return {
     store: createSupabaseBillingStore(admin),
-    toss,
+    gateway: createPortoneClient({ ...config, ...options }),
     setPlan: async (userId, tier, at) => {
       const result = await setUserPlan(userId, tier, at);
       // 더 늦은 변경이 이미 있거나 탈퇴한 사용자면 다시 해도 바꿀 것이 없다.

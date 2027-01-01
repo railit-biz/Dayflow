@@ -14,7 +14,7 @@ export interface PlanSectionProps {
   onUpgrade: () => void;
 }
 
-/** 플랜 자리 — 확인 중·오류, 구독 상태(카드 변경·해지), 무료일 때 업그레이드 중 하나. */
+/** 플랜 자리 — 확인 중·오류, 구독 상태(결제 수단 변경·해지), 무료일 때 업그레이드 중 하나. */
 export function PlanSection({ checkout, onUpgrade }: PlanSectionProps) {
   const { access, retry, summary, billingError } = checkout;
 

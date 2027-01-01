@@ -1,12 +1,12 @@
 import "server-only";
-// 결제 카드 변경 라우트. 가입용 prepare·confirm 과 주소를 나눠 카드 변경이 체험·청구를 시작하는 일이 없게 한다.
+// 결제 수단 변경 라우트. 가입용 prepare·confirm 과 주소를 나눠 결제 수단 변경이 체험·청구를 시작하는 일이 없게 한다.
 import { NextResponse } from "next/server";
-import { isKakaopayReturn, kakaopayReturnUrl, readCardReturn } from "./card-return";
+import { cardReturnUrl, readCardReturn } from "./card-return";
 import { portoneWindow } from "./portone";
 import { rejectCrossOrigin } from "./server";
 import type { BillingAccount, BillingService, CardChangeResult } from "./service";
 
-/** PC 는 계정·결제 섹션, 모바일은 프로필이 열린다. 둘 다 결제 카드가 보이는 화면이다. */
+/** PC 는 계정·결제 섹션, 모바일은 프로필이 열린다. 둘 다 결제 수단이 보이는 화면이다. */
 const RETURN_PATH = "/dashboard/settings?tab=account";
 
 interface CardChangeDeps {
@@ -16,7 +16,7 @@ interface CardChangeDeps {
   loadAccount: () => Promise<Pick<BillingAccount, "userId" | "email"> | null>;
 }
 
-/** POST /api/billing/card/prepare. 카드 등록창을 열기 전에 부른다. */
+/** POST /api/billing/card/prepare. 결제창을 열기 전에 부른다. */
 export function createCardPrepareHandler({ getService, loadAccount }: CardChangeDeps) {
   const fail = (error: string, status: number) => Response.json({ error }, { status });
 
@@ -41,26 +41,18 @@ export function createCardPrepareHandler({ getService, loadAccount }: CardChange
     // 세션 쿠키가 있는 같은 주소로 돌아와야 하므로 요청 주소를 기준으로 만든다.
     const { origin } = new URL(req.url);
     const { customerKey } = result;
-    const customerEmail = account.email ?? null;
-    const successUrl = `${origin}/api/billing/card/confirm?ticket=${result.ticket}`;
-    return Response.json({
-      customerKey,
-      customerEmail,
-      successUrl,
-      // 토스가 code·message 를 덧붙인다.
-      failUrl: `${origin}${RETURN_PATH}&card=failed`,
-      portone: portoneWindow({ customerKey, customerEmail, returnUrl: kakaopayReturnUrl(successUrl, customerKey) }),
-    }, { headers: { "Cache-Control": "no-store" } });
+    const returnUrl = cardReturnUrl(`${origin}/api/billing/card/confirm?ticket=${result.ticket}`, customerKey);
+    const portone = portoneWindow({ customerKey, customerEmail: account.email ?? null, returnUrl });
+    return portone ? Response.json({ portone }, { headers: { "Cache-Control": "no-store" } }) : fail("not_configured", 501);
   };
 }
 
-/** GET /api/billing/card/confirm. 카드 등록창에서 돌아오는 주소. */
+/** GET /api/billing/card/confirm. 결제창에서 돌아오는 주소. */
 export function createCardConfirmHandler({ getService, loadAccount }: CardChangeDeps) {
   return async function confirm(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const to = (path: string) => NextResponse.redirect(new URL(path, url.origin), 303);
-    const via = isKakaopayReturn(url.searchParams) ? "&via=kakaopay" : "";
-    const failed = (code: string) => to(`${RETURN_PATH}&card=failed&code=${encodeURIComponent(code)}${via}`);
+    const failed = (code: string) => to(`${RETURN_PATH}&card=failed&code=${encodeURIComponent(code)}`);
 
     const ticket = url.searchParams.get("ticket") ?? "";
     const card = readCardReturn(url.searchParams);
@@ -82,7 +74,7 @@ export function createCardConfirmHandler({ getService, loadAccount }: CardChange
     const result = await service
       .changeCard(account.userId, { authKey, customerKey, ticket })
       .catch((): CardChangeResult => ({ ok: false, reason: "store_error" }));
-    if (result.ok || result.reason === "already_changed") return to(`${RETURN_PATH}&card=changed${via}`);
+    if (result.ok || result.reason === "already_changed") return to(`${RETURN_PATH}&card=changed`);
     return failed("code" in result ? result.code : result.reason.toUpperCase());
   };
 }

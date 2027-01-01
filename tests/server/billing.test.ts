@@ -4,7 +4,7 @@ import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import type { PlanTier } from "@/data/plan/types";
 import { isEntitled, isRenewing, type BillingSubscription, type SubscriptionPatch } from "@/lib/billing/cycle";
 import { createBillingService, type BillingStore, type UpdateGuard } from "@/lib/billing/service";
-import { cardLabelOf, createTossClient, type TossChargeRequest, type TossClient, type TossResult } from "@/lib/billing/toss";
+import type { ChargeRequest, GatewayResult, IssuedBillingKey, PaymentGateway } from "@/lib/billing/gateway";
 
 const DAY = 86_400_000;
 const start = new Date("2026-12-23T03:00:00Z");
@@ -99,21 +99,21 @@ function memoryStore() {
   return { store, rows, payments, stale };
 }
 
-type ChargeReply = TossResult<{ paymentKey: string; orderId: string; status: string; totalAmount: number; approvedAt: string | null }>;
+type ChargeReply = GatewayResult<{ paymentKey: string; orderId: string; status: string; totalAmount: number; approvedAt: string | null }>;
 
-function fakeToss() {
-  const charges: TossChargeRequest[] = [];
+function fakeGateway() {
+  const charges: ChargeRequest[] = [];
   const deleted: string[] = [];
-  const replies: Array<(req: TossChargeRequest) => ChargeReply> = [];
-  let issue: TossResult<{ billingKey: string; customerKey: string; card: { number: string; issuerCode: string; cardType: string } }> | null = null;
-  const done = (req: TossChargeRequest): ChargeReply => ({
+  const replies: Array<(req: ChargeRequest) => ChargeReply> = [];
+  let issue: GatewayResult<IssuedBillingKey> | null = null;
+  const done = (req: ChargeRequest): ChargeReply => ({
     ok: true,
-    data: { paymentKey: "pay_" + req.orderId, orderId: req.orderId, status: "DONE", totalAmount: req.amount, approvedAt: "2026-12-26T12:00:00+09:00" },
+    data: { paymentKey: req.orderId, orderId: req.orderId, status: "DONE", totalAmount: req.amount, approvedAt: "2026-12-26T12:00:00+09:00" },
   });
   const approved = new Map<string, ChargeReply>();
-  const toss: TossClient = {
+  const gateway: PaymentGateway = {
     async issueBillingKey(_authKey: string, customerKey: string) {
-      return issue ?? { ok: true, data: { billingKey: "billing-key", customerKey, card: { number: "43301234****123*", issuerCode: "61", cardType: "신용" } } };
+      return issue ?? { ok: true, data: { billingKey: "billing-key", customerKey, label: "카카오페이 · 현대카드" } };
     },
     async chargeBillingKey(req) {
       charges.push(req);
@@ -127,8 +127,8 @@ function fakeToss() {
     async cancelPayment() {
       throw new Error("not used");
     },
-    async paymentByOrderId() {
-      return { ok: false, kind: "rejected", status: 404, code: "NOT_FOUND_PAYMENT", message: "" };
+    async paymentByOrderId(orderId) {
+      return approved.get(orderId) ?? { ok: false, kind: "rejected", status: 404, code: "NOT_FOUND_PAYMENT", message: "" };
     },
     async deleteBillingKey(key) {
       deleted.push(key);
@@ -136,24 +136,28 @@ function fakeToss() {
     },
   };
   return {
-    toss, charges, deleted, done,
-    reply: (...next: Array<(req: TossChargeRequest) => ChargeReply>) => replies.push(...next),
+    gateway, charges, deleted, done,
+    /** 승인됐지만 응답을 잃었다. 조회하면 보인다. */
+    lost: (req: ChargeRequest): ChargeReply => {
+      approved.set(req.orderId, done(req));
+      return { ok: false, kind: "unknown", reason: "network" };
+    },
+    reply: (...next: Array<(req: ChargeRequest) => ChargeReply>) => replies.push(...next),
     rejectIssue: (code: string) => { issue = { ok: false, kind: "rejected", status: 400, code, message: "카드 정보를 확인해 주세요." }; },
   };
 }
 
 const rejected = (code: string) => (): ChargeReply => ({ ok: false, kind: "rejected", status: 403, code, message: "한도초과 혹은 잔액부족" });
-const unknown = (): ChargeReply => ({ ok: false, kind: "unknown", reason: "network" });
 
 function setup() {
   const memory = memoryStore();
-  const fake = fakeToss();
+  const fake = fakeGateway();
   const plans: Array<[string, PlanTier]> = [];
   let clock = start;
   let orders = 0;
   const service = createBillingService({
     store: memory.store,
-    toss: fake.toss,
+    gateway: fake.gateway,
     setPlan: async (userId, tier) => {
       plans.push([userId, tier]);
       return true;
@@ -192,7 +196,7 @@ test("카드를 등록하면 체험으로 Pro 를 열고 청구하지 않는다"
   });
   const row = env.rows.get("user-1")!;
   assert.equal(row.billingKey, "billing-key");
-  assert.equal(row.cardLabel, "현대 신용카드 (끝번호 123*)");
+  assert.equal(row.cardLabel, "카카오페이 · 현대카드");
   assert.equal(env.charges.length, 0);
   assert.deepEqual(env.plans, [["user-1", "pro"]]);
   // 구독 중에는 다시 등록할 수 없다.
@@ -205,7 +209,7 @@ test("다른 사람의 고객 키나 거절된 카드로는 등록하지 않는�
   assert.deepEqual(await env.service.confirm(account, { authKey: "a", customerKey: "someone-else-key-000000", billing: "month", ticket: null }), {
     ok: false, reason: "customer_mismatch",
   });
-  env.rejectIssue("INVALID_CARD_EXPIRATION");
+  env.rejectIssue("BILLING_KEY_NOT_ISSUED");
   const result = await env.service.confirm(account, { authKey: "a", customerKey: "customer-key-0000-0000-0000", billing: "month", ticket: null });
   assert.equal(result.ok, false);
   assert.equal(!result.ok && result.reason, "card_rejected");
@@ -238,18 +242,18 @@ test("체험이 끝나면 주문번호를 멱등키로 청구하고 다음 결�
   assert.equal(env.charges.length, 1);
 });
 
-test("청구 결과를 모르면 같은 주문으로 다시 물어보고 한 번만 반영한다", async () => {
+test("청구 결과를 모르면 다시 보내지 않고 조회로 한 번만 반영한다", async () => {
   const env = setup();
   await subscribe(env);
   env.advance(TRIAL_DAYS);
-  env.reply(unknown);
+  env.reply(env.lost);
   assert.equal((await env.service.runDue()).unknown, 1);
   assert.equal(env.rows.get("user-1")!.pendingOrderId, "pro_order_0001");
   assert.equal(env.rows.get("user-1")!.status, "trialing");
 
   env.advance(1);
   assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(env.charges.map((charge) => charge.orderId), ["pro_order_0001", "pro_order_0001"]);
+  assert.deepEqual(env.charges.map((charge) => charge.orderId), ["pro_order_0001"]);
   // 결제일은 체험 종료일 기준이다.
   assert.equal(env.rows.get("user-1")!.nextChargeAt, "2027-01-30T03:00:00.000Z");
 });
@@ -266,7 +270,7 @@ test("동시에 두 번 실행돼도 같은 구독을 한 번만 청구한다", 
 test("청구가 연달아 실패하면 하루씩 다시 시도한 뒤 만료하고 카드를 지운다", async () => {
   const env = setup();
   await subscribe(env);
-  env.reply(rejected("REJECT_CARD_PAYMENT"), rejected("REJECT_CARD_PAYMENT"), rejected("REJECT_CARD_PAYMENT"));
+  env.reply(rejected("PAYMENT_FAILED"), rejected("PAYMENT_FAILED"), rejected("PAYMENT_FAILED"));
   env.advance(TRIAL_DAYS);
   assert.equal((await env.service.runDue()).failed, 1);
   assert.equal(env.rows.get("user-1")!.status, "past_due");
@@ -281,7 +285,7 @@ test("청구가 연달아 실패하면 하루씩 다시 시도한 뒤 만료하�
   assert.deepEqual(env.deleted, ["billing-key"]);
   assert.deepEqual(env.plans.at(-1), ["user-1", "free"]);
   assert.deepEqual(new Set(env.charges.map((charge) => charge.orderId)).size, 3); // 실패한 주문은 재사용하지 않는다
-  assert.equal(env.payments.get("pro_order_0001")!.code, "REJECT_CARD_PAYMENT");
+  assert.equal(env.payments.get("pro_order_0001")!.code, "PAYMENT_FAILED");
 });
 
 test("해지하면 카드를 지우고 기간 끝까지 Pro 를 유지한 뒤 만료한다", async () => {
@@ -328,7 +332,7 @@ test("체험을 쓴 뒤 재가입하면 바로 청구하고, 실패하면 카드
   await env.service.runDue();
   assert.equal(env.rows.get("user-1")!.status, "expired");
 
-  env.reply(rejected("REJECT_CARD_PAYMENT"));
+  env.reply(rejected("PAYMENT_FAILED"));
   const failed = await subscribe(env);
   assert.equal(!failed.ok && failed.reason, "charge_failed");
   assert.equal(env.rows.get("user-1")!.billingKey, null);
@@ -348,7 +352,7 @@ test("재가입 즉시 청구의 결과를 모르면 Pro 를 열지 않고 청�
   await env.service.runDue();
   const plansBefore = env.plans.length;
 
-  env.reply(unknown);
+  env.reply(env.lost);
   assert.deepEqual(await subscribe(env), { ok: false, reason: "pending" });
   assert.equal(env.plans.length, plansBefore);
   assert.equal((await env.service.status({ ...account, tier: "free" })).pending, true);
@@ -357,43 +361,6 @@ test("재가입 즉시 청구의 결과를 모르면 Pro 를 열지 않고 청�
   assert.equal((await env.service.runDue()).paid, 1);
   assert.equal(env.rows.get("user-1")!.status, "active");
   assert.deepEqual(env.plans.at(-1), ["user-1", "pro"]);
-});
-
-test("토스 API 는 시크릿 키 뒤 콜론으로 인증하고 응답을 승인·거절·모름으로 나눈다", async () => {
-  const calls: Array<{ url: string; init: RequestInit }> = [];
-  const replies: Array<() => Response | Promise<Response>> = [
-    () => Response.json({ paymentKey: "p", orderId: "pro_order_0001", status: "DONE", totalAmount: 3900, approvedAt: null }),
-    () => Response.json({ code: "REJECT_CARD_PAYMENT", message: "한도초과 혹은 잔액부족" }, { status: 403 }),
-    () => Response.json({ code: "IDEMPOTENT_REQUEST_PROCESSING", message: "" }, { status: 409 }),
-    () => Response.json({ code: "FAILED_INTERNAL_SYSTEM_PROCESSING", message: "" }, { status: 500 }),
-    () => Promise.reject(new TypeError("fetch failed")),
-  ];
-  const toss = createTossClient({
-    secretKey: "test_sk_example",
-    fetch: async (url, init) => {
-      calls.push({ url: String(url), init: init ?? {} });
-      return replies.shift()!();
-    },
-  });
-  const request = {
-    billingKey: "key/with=chars", customerKey: "customer-key-0000-0000-0000", amount: 3900,
-    orderId: "pro_order_0001", orderName: "Dayflow Pro 월간",
-  };
-  assert.equal((await toss.chargeBillingKey(request)).ok, true);
-  const headers = new Headers(calls[0].init.headers);
-  assert.equal(headers.get("authorization"), "Basic " + Buffer.from("test_sk_example:").toString("base64"));
-  assert.equal(headers.get("idempotency-key"), "pro_order_0001");
-  assert.equal(calls[0].url, "https://api.tosspayments.com/v1/billing/key%2Fwith%3Dchars");
-  assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
-    customerKey: "customer-key-0000-0000-0000", amount: 3900, orderId: "pro_order_0001", orderName: "Dayflow Pro 월간",
-  });
-
-  assert.deepEqual(await toss.chargeBillingKey(request), {
-    ok: false, kind: "rejected", status: 403, code: "REJECT_CARD_PAYMENT", message: "한도초과 혹은 잔액부족",
-  });
-  for (const reason of ["IDEMPOTENT_REQUEST_PROCESSING", "FAILED_INTERNAL_SYSTEM_PROCESSING", "network"]) {
-    assert.deepEqual(await toss.chargeBillingKey(request), { ok: false, kind: "unknown", reason });
-  }
 });
 
 test("다른 실행이 먼저 청구한 구독을 옛 목록으로 다시 청구하지 않는다", async () => {
@@ -438,12 +405,12 @@ test("해지 만료 작업이 읽은 뒤 재가입하면 새 구독을 만료하
   assert.deepEqual(env.plans.at(-1), ["user-1", "pro"]);
 });
 
-test("토스 키·계약 문제는 카드 거절로 세지 않고 청구 작업을 멈춘다", async () => {
+test("결제사 키·계약 문제는 카드 거절로 세지 않고 청구 작업을 멈춘다", async () => {
   const env = setup();
   await subscribe(env);
   // 두 번째 사용자도 청구 대상으로 만든다.
   env.rows.set("user-2", { ...env.rows.get("user-1")!, userId: "user-2", customerKey: "customer-key-2222-2222-2222" });
-  const unauthorized = (): ChargeReply => ({ ok: false, kind: "rejected", status: 401, code: "UNAUTHORIZED_KEY", message: "" });
+  const unauthorized = (): ChargeReply => ({ ok: false, kind: "rejected", status: 401, code: "PORTONE_UNAUTHORIZED", message: "" });
   env.advance(TRIAL_DAYS);
   for (let day = 0; day < 4; day += 1) {
     env.reply(unauthorized);
@@ -465,20 +432,10 @@ test("토스 키·계약 문제는 카드 거절로 세지 않고 청구 작업�
   assert.equal((await env.service.runDue()).paid, 2);
 });
 
-test("일시적인 거절은 실패로 세지 않고 이미 처리된 주문은 조회해서 반영한다", async () => {
-  const env = setup();
-  await subscribe(env);
-  env.advance(TRIAL_DAYS);
-  env.reply((): ChargeReply => ({ ok: false, kind: "rejected", status: 403, code: "FORBIDDEN_CONSECUTIVE_REQUEST", message: "" }));
-  assert.equal((await env.service.runDue()).retry, 1);
-  assert.equal(env.rows.get("user-1")!.failedCount, 0);
-  assert.equal(env.rows.get("user-1")!.status, "trialing");
-});
-
 test("재시도는 다음 날 청구 작업이 조금 일찍 시작해도 그날 처리된다", async () => {
   const env = setup();
   await subscribe(env);
-  env.reply(rejected("REJECT_CARD_PAYMENT"));
+  env.reply(rejected("PAYMENT_FAILED"));
   env.advance(TRIAL_DAYS);
   assert.equal((await env.service.runDue()).failed, 1);
   env.advance(1 - 60_000 / DAY); // 다음 날 1분 일찍 실행
@@ -499,12 +456,4 @@ test("상태 조회는 다른 경로로 받은 Pro 를 내리지 않고, 청구�
   const stuck = { ...row, status: "active" as const, billingKey: "k", currentPeriodEnd: new Date(env.at().getTime() - 5 * DAY).toISOString() };
   assert.equal(isEntitled(stuck, env.at()), false);
   assert.equal(isEntitled({ ...stuck, currentPeriodEnd: new Date(env.at().getTime() - 2 * DAY).toISOString() }, env.at()), true);
-});
-
-test("카드 표시는 카드사·종류·끝번호만 담고, 모르는 코드여도 끝번호를 보여 준다", () => {
-  const label = (card: Parameters<typeof cardLabelOf>[0]["card"]) => cardLabelOf({ billingKey: "k", customerKey: "c", card });
-  assert.equal(label({ issuerCode: "15", cardType: "체크", number: "53651089****534*" }), "카카오뱅크 체크카드 (끝번호 534*)");
-  assert.equal(label({ issuerCode: "ZZ", number: "53651089****534*" }), "카드 (끝번호 534*)");
-  assert.equal(label({ issuerCode: "41" }), "신한 카드");
-  assert.equal(label(null), null);
 });

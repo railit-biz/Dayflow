@@ -53,9 +53,6 @@ importers:
       '@tiptap/starter-kit':
         specifier: 3.30.5
         version: 3.30.5
-      '@tosspayments/tosspayments-sdk':
-        specifier: ^2.11.0
-        version: 2.11.0
       markdown-it:
         specifier: ^14.3.3
         version: 14.4.1
@@ -1230,9 +1227,6 @@ packages:
 
   '@tiptap/starter-kit@3.30.5':
     resolution: {integrity: sha512-cmDRvukpoqjQjhE96q+l3tCLNZZcJKehxK+00Sp9F4XbKecfM2QpZ2TRHh3vi8qhCeDQNyMoCqfNaqznIjLjIQ==}
-
-  '@tosspayments/tosspayments-sdk@2.11.0':
-    resolution: {integrity: sha512-9E258anzEy+aBH/8J+a5+xDv3BSFFBNMzI1NfLlF4m6OXbDTUioN8v61vfqScqwlMRB2iTL9zwZ0l8eP+D6zLA==}
 
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
@@ -4274,8 +4268,6 @@ snapshots:
       '@tiptap/extension-underline': 3.30.5(@tiptap/core@3.30.5(@tiptap/pm@3.30.5))
       '@tiptap/extensions': 3.30.5(@tiptap/core@3.30.5(@tiptap/pm@3.30.5))(@tiptap/pm@3.30.5)
       '@tiptap/pm': 3.30.5
-
-  '@tosspayments/tosspayments-sdk@2.11.0': {}
 
   '@types/d3-array@3.2.2': {}
 

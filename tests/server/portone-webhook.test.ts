@@ -4,7 +4,7 @@ import test from "node:test";
 import { PORTONE_KEYS } from "@/lib/billing/portone";
 import { createPortoneWebhookHandler, type PortoneWebhookDeps } from "@/lib/billing/portone-webhook";
 import { reconcileOrder } from "@/lib/billing/reconcile";
-import { MAX_BODY_BYTES, toWebhookOutcome, type ReconcileOutcome } from "@/lib/billing/toss-webhook";
+import { MAX_BODY_BYTES, toWebhookOutcome, type ReconcileOutcome } from "@/lib/billing/webhook";
 import { POST } from "../../app/api/webhooks/portone/route";
 import { paidEnv } from "./billing-fake";
 
