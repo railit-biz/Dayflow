@@ -405,6 +405,8 @@ flowchart LR
   C -- "수정·삭제는<br/>전체 회차에 적용" --> DB
 ```
 
+- 구글 캘린더를 연결하면 구글 일정도 캘린더와 "다가오는 일"에 나온다. 저장하지 않고, 누르면 구글 캘린더가 열린다. 미니 달력·검색·내보내기에는 나오지 않는다. [구글 캘린더 연동](google-calendar.md)
+
 - 고칠 때 주의: `starts_at`·`ends_at` 은 timestamptz 다. 문자열을 잘라 날짜를 읽지 말고 매퍼처럼 `toLocalYmd`·`toLocalHm` 으로 바꾼다. `expandEvents` 는 UTC 자정 기준으로 날짜만 센다(일광 절약 시간 대응, `tests/month-boundaries.test.ts`). `alarm` 컬럼은 보내는 기능이 없어 폼에서 받지 않고, 기존 값만 그대로 둔다.
 
 <details>

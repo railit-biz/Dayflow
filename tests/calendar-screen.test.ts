@@ -17,7 +17,7 @@ const review: CalendarEvent = {
 };
 
 const screen = (selected: string, events: CalendarEvent[] = [review]) => render(h(CalendarView, {
-  month: calendarMonth(events, selected, "2026-12-23"),
+  month: calendarMonth(events, selected, "2026-12-23"), google: { connected: false, problem: null, retry: noop },
   onSelect: noop, onPrevious: noop, onNext: noop, onToday: noop, onAdd: noop, onEditEvent: noop,
 }));
 

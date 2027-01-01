@@ -4,7 +4,7 @@ import { upcomingDayLabel } from "@/lib/day-label";
 import { expandEvents } from "@/lib/event-occurrences";
 import type { CalendarEvent, Subscription } from "@/types";
 
-const WINDOW_DAYS = 14;
+export const WINDOW_DAYS = 14;
 const MAX_ROWS = 6;
 
 type Source =

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PaymentHistory } from "@/components/billing/PaymentHistory";
 import { useAuth } from "@/data/auth";
+import { useGoogleCalendar } from "@/data/useGoogleCalendar";
 import { usePlanAccess, usePlanCheckout } from "@/data/plan/useUserPlan";
 import { useTransactions } from "@/data/transactions";
 import { useToday } from "@/hooks/useToday";
@@ -9,6 +10,7 @@ import { buildTransactionsCsv, exportFilename, triggerDownload } from "@/lib/exp
 import { legalValue } from "@/lib/legal";
 import { SubHeader } from "@/screens/mobile/shared/SubHeader";
 import { DeleteAccountModal } from "@/screens/settings/DeleteAccountModal";
+import { GoogleCalendarCard } from "@/screens/settings/sections/GoogleCalendarCard";
 import { useDataModeStore } from "@/store/dataMode";
 import { AccountCard } from "./profile/AccountCard";
 import { PlanSection } from "./profile/PlanSection";
@@ -36,6 +38,7 @@ export const ProfileScreen = ({
   const { user, signOut } = auth;
   const { liveAccount } = usePlanAccess(auth);
   const checkout = usePlanCheckout(auth);
+  const google = useGoogleCalendar();
   const mode = useDataModeStore((s) => s.mode);
   const { all: txns } = useTransactions();
   const today = useToday();
@@ -67,6 +70,7 @@ export const ProfileScreen = ({
             onChangePassword={onChangePassword}
           />
         )}
+        {user && <GoogleCalendarCard {...google} />}
         <DataMenu sync={syncState(mode, !!user)} txnCount={txns.length} onExport={exportCsv} />
         <AppMenu supportEmail={legalValue("email")} version={APP_VERSION} />
         {user && (

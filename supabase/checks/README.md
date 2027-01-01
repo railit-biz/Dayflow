@@ -1,11 +1,11 @@
 # Supabase 배포 전 읽기 전용 점검
 
-[release.sql](release.sql)은 마이그레이션이 대상 DB 에 제대로 적용됐는지 시스템 카탈로그만 읽어 확인한다. 사용자 기록은 읽지도 바꾸지도 않는다. 기준은 `supabase/migrations/` 의 `0025` 까지다.
+[release.sql](release.sql)은 마이그레이션이 대상 DB 에 제대로 적용됐는지 시스템 카탈로그만 읽어 확인한다. 사용자 기록은 읽지도 바꾸지도 않는다. 기준은 `supabase/migrations/` 의 `0026` 까지다.
 
 ```mermaid
 flowchart LR
   A["마이그레이션 적용"] --> B["release.sql 실행"]
-  B --> C{"19행 모두<br/>expected structure?"}
+  B --> C{"20행 모두<br/>expected structure?"}
   C -- "예" --> D["코드 배포"]
   C -- "아니오" --> E["아래 표에서<br/>빠진 마이그레이션 확인"]
   E --> A
@@ -20,7 +20,7 @@ PGOPTIONS='-c default_transaction_read_only=on' \
   psql "$DB_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --file=supabase/checks/release.sql
 ```
 
-- 결과는 테이블마다 한 행, 모두 **19행**이다. 모든 행의 `structural_check` 가 `expected structure` 인지 본다. `psql` 이 성공으로 끝났다는 것은 쿼리가 돌았다는 뜻일 뿐이다.
+- 결과는 테이블마다 한 행, 모두 **20행**이다. 모든 행의 `structural_check` 가 `expected structure` 인지 본다. `psql` 이 성공으로 끝났다는 것은 쿼리가 돌았다는 뜻일 뿐이다.
 - 한 행에는 처음 걸린 문제 하나만 나온다. 고친 뒤 다시 실행한다.
 - `details` 열에는 정책의 식과 역할이 나온다. `(select auth.uid())` 형태인지 눈으로 확인한다.
 
@@ -33,7 +33,7 @@ PGOPTIONS='-c default_transaction_read_only=on' \
 | `missing table` | 테이블이 없다. 결제 테이블이면 `0019`(`billing_subscriptions`·`billing_payments`)나 `0020`(`billing_refunds`)이 빠졌다 |
 | `RLS disabled` | RLS 가 꺼져 있다 |
 | `check policy coverage` | 기본 4정책(select·insert·update·delete)이 아니다 |
-| `unexpected policy` | service_role 전용 테이블(`webhook_events`, `billing_*`)에 정책이 있다 |
+| `unexpected policy` | service_role 전용 테이블(`webhook_events`, `billing_*`, `google_calendar_connections`)에 정책이 있다 |
 
 기록·플랜
 
@@ -45,6 +45,7 @@ PGOPTIONS='-c default_transaction_read_only=on' \
 | `check counterparty column` | `transactions.counterparty` 가 기본값 없는 nullable `text` 가 아니다 | `0014` |
 | `check sticky limit trigger` | 스티커 한도 트리거가 없거나 꺼져 있다 | `0015` |
 | `check rule policy` | `ledger_rules`·`category_rules`·`savings_goals` 에 `ALL` 정책이 정확히 하나가 아니다 | `0016`~`0018` |
+| `check google calendar grants` | `google_calendar_connections` 를 `anon`·`authenticated` 가 읽거나 쓸 수 있거나 `service_role` 이 쓸 수 없다 | `0026` |
 | `check note share access` | `note_shares` 의 정책이 하나가 아니거나, `anon` 에게 표 권한이 있거나, `authenticated` 가 주소를 직접 정할 수 있거나, `get_shared_note(text)` 가 없거나 `anon` 이 실행할 수 없다 | `0025` |
 | `check rule limit trigger` | 위 세 테이블의 한도 함수를 부르는 켜진 `after insert` 행 트리거가 없다 | `0016`~`0018` |
 | `check ledger posting function` | `post_due_ledger_rules()` 가 없거나, `security definer` 이거나, `authenticated` 가 실행할 수 없거나 `anon` 이 실행할 수 있다 | `0016` |

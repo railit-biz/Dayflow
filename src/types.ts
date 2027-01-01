@@ -63,6 +63,8 @@ export interface CalendarEvent {
   /** 알람 분 단위 (null=알람없음) */
   alarm?: number | null;
   repeat?: EventRepeat;
+  /** 구글에서 읽은 일정. 저장하지 않고 고칠 수 없다. 누르면 이 주소를 연다. */
+  googleUrl?: string;
 }
 
 export type EventDraft = Partial<CalendarEvent>;

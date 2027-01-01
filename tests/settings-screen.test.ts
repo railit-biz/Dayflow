@@ -43,7 +43,7 @@ test("바로 저장된다는 말은 저장 단추가 없는 설정 섹션에만 
 });
 
 test("설정 검색은 섹션 안의 설정 이름까지 찾는다", () => {
-  assert.equal(filterSettingsSections("  ").length, 8);
+  assert.equal(filterSettingsSections("  ").length, 9);
   assert.deepEqual(filterSettingsSections("예산").map((section) => section.id), ["ledger"]);
   assert.deepEqual(filterSettingsSections("CSV").map((section) => section.id), ["data"]);
 });
@@ -53,7 +53,7 @@ test("섹션 목록은 지금 섹션을 알리고, 결과가 없으면 말해 �
   const view = nav("");
   view.get("navigation", "설정 섹션");
   view.get("searchbox", "설정 검색");
-  assert.equal(view.all("button").length, 8);
+  assert.equal(view.all("button").length, 9);
   assert.deepEqual(view.all("button").filter((item) => item.attrs["aria-current"]).map((item) => item.name), ["데이터"]);
   const empty = nav("없는설정");
   assert.equal(empty.get("status").text, "“없는설정” 검색 결과가 없어요");

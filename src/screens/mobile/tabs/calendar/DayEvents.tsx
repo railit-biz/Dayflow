@@ -16,7 +16,7 @@ export interface DayEventsProps {
   onEditEvent: (event: CalendarEvent) => void;
 }
 
-/** 고른 날의 일정. 누르면 수정 시트가 열린다. */
+/** 고른 날의 일정. 누르면 수정 시트가, 구글 일정은 구글 캘린더가 열린다. */
 export function DayEvents({ date, today, events, status, onAddEvent, onEditEvent }: DayEventsProps) {
   const [, month, day] = date.split("-").map(Number);
   return (
@@ -49,7 +49,9 @@ export function DayEvents({ date, today, events, status, onAddEvent, onEditEvent
                 <li key={event.id}>
                   <Row
                     height={68}
-                    onClick={() => onEditEvent(event)}
+                    {...(event.googleUrl
+                      ? { href: event.googleUrl, target: "_blank", rel: "noopener noreferrer", "aria-label": `${event.title} 구글 캘린더에서 열기` }
+                      : { onClick: () => onEditEvent(event) })}
                     leading={
                       <>
                         <span className={styles.time}>
@@ -61,7 +63,7 @@ export function DayEvents({ date, today, events, status, onAddEvent, onEditEvent
                     }
                     title={event.title}
                     sub={detail ? <span className={styles.detail}>{detail}</span> : undefined}
-                    trailing={<Icon name="chevronRight" size={16} />}
+                    trailing={<Icon name={event.googleUrl ? "external" : "chevronRight"} size={16} />}
                   />
                 </li>
               );

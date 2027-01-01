@@ -80,6 +80,7 @@ app/
 │  │  ├ card/prepare/ card/confirm/   결제 수단 변경
 │  │  ├ cancel/            해지(POST)
 │  │  └ payments/          결제 내역(GET)
+│  ├ google-calendar/        구글 캘린더 상태·연결(connect→callback)·일정(events)·끊기
 │  ├ cron/billing/route.ts   매일 청구 작업(GET, CRON_SECRET)
 │  └ webhooks/portone/   결제사 웹훅(POST, 서명 검증)
 ├ dashboard/
@@ -119,7 +120,7 @@ app/
 | `calendar/` | `CalendarPage` → `CalendarView`, `EventModal` |
 | `memo/` | `MemoPage`, `MemoEditor`(TipTap) |
 | `subs/` | `SubsPage` → `SubsView`, `SubFormModal` |
-| `settings/` | `SettingsPage` + `sections/*`(섹션 8개) |
+| `settings/` | `SettingsPage` + `sections/*`(섹션 9개) |
 | `salary/`, `loan/`, `tools/` | 계산기, 이미지 자르기·PDF |
 | `mobile/` | `MobileApp`, `tabs/`(홈·거래·캘린더·메모·메뉴), `sheets/`(바텀시트), `screens/`(구독·프로필·테마·메모 상세), `shared/` |
 
@@ -259,7 +260,7 @@ sequenceDiagram
 
 | 종류 | 파일 |
 | --- | --- |
-| Route Handler | `app/auth/callback/route.ts`(GET), `app/api/billing/` 아래 7개, `app/api/cron/billing/route.ts`(GET), `app/api/webhooks/portone/route.ts`(POST). `app/api/` 는 모두 `runtime = "nodejs"` |
+| Route Handler | `app/auth/callback/route.ts`(GET), `app/api/billing/` 아래 7개, `app/api/google-calendar/` 아래 4개, `app/api/cron/billing/route.ts`(GET), `app/api/webhooks/portone/route.ts`(POST). `app/api/` 는 모두 `runtime = "nodejs"` |
 | 서버 컴포넌트 | `app/(auth)/reset-password/page.tsx`, `app/tools/crop/page.tsx`·`app/tools/pdf/page.tsx`(metadata·JSON-LD), `src/screens/landing/LandingPage.tsx` |
 | Server Action | `src/lib/auth/recovery-actions.ts`(`"use server"`) |
 | `server-only` 모듈 | `src/lib/supabase/admin.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/auth/recovery-session.ts`, `src/lib/billing/` 의 `service`·`server`·`store`·`gateway`·`portone`·`reconcile`·`webhook`·`portone-webhook`·`card-change`·`history-store` |
@@ -272,7 +273,7 @@ Supabase 클라이언트는 넷이다. 용도를 섞지 않는다.
 | `src/lib/supabase/index.ts` | 브라우저 싱글턴 `supabase`(env 없거나 서버면 `null`), `isSupabaseConfigured` | 데이터 소스, `useAuth`, 환경설정 동기화, `LedgerProvider` |
 | `src/lib/supabase/client.ts` | `createClient()` 브라우저 클라이언트 | `src/data/plan/useUserPlan.ts` |
 | `src/lib/supabase/server.ts` | `createClient()` 쿠키 세션 서버 클라이언트 | 콜백, 결제 라우트의 로그인 확인, 재설정 |
-| `src/lib/supabase/admin.ts` | `getAdminClient()` service role. RLS 를 우회한다 | `src/lib/billing/server.ts`, `src/lib/payments/plan-sync.ts`, `app/api/billing/payments/route.ts` 만 |
+| `src/lib/supabase/admin.ts` | `getAdminClient()` service role. RLS 를 우회한다 | `src/lib/billing/server.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/google-calendar/server.ts`, `app/api/billing/payments/route.ts` 만 |
 
 ## 플랜과 결제
 
@@ -314,6 +315,7 @@ flowchart LR
 | --- | --- | --- |
 | 사용자 기록(거래·일정·메모 등) | DataSource store | `src/data/` 도메인 훅 |
 | 플랜 | TanStack Query (`queryKeys.userPlan`, 5분 신선) | `src/data/plan/useUserPlan.ts` |
+| 구글 일정 | TanStack Query (`queryKeys.googleCalendar`·`googleEvents`, 5분 신선) | `src/data/useGoogleCalendar.ts` |
 | 구독 상태·결제 내역 | TanStack Query (`queryKeys.billing`·`queryKeys.payments`, 1분 신선) | `src/data/plan/useUserPlan.ts`, `src/components/billing/usePaymentHistory.ts` |
 | 데이터 모드 `live \| mock` | Zustand, 저장 안 함 | `src/store/dataMode.ts` |
 | PC 거래·일정 모달 | Zustand `openTxn` / `openEvent` / `close` | `src/store/modal.ts` |

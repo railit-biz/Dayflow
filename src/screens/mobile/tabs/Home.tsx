@@ -10,6 +10,7 @@ import { monthProgress } from "@/lib/month-progress";
 import { DailyLogCard } from "@/screens/home/DailyLogCard";
 import { HomeWidgets } from "@/screens/home/HomeWidgets";
 import { PinnedInfoCard } from "@/screens/home/PinnedInfoCard";
+import { useGoogleUpcoming } from "@/screens/home/useGoogleUpcoming";
 import { upcomingItems } from "@/screens/home/upcomingItems";
 import type { MonthBudget } from "@/screens/mobile/shared/budget";
 import { showToast } from "@/screens/mobile/shared/Toast";
@@ -54,15 +55,16 @@ export const MobileHome = ({
   const { all: subs } = useSubscriptions();
   const { all: txns, remove: removeTxn } = useTransactions();
   const { data: stickies } = useStickyNotes();
+  const google = useGoogleUpcoming(today);
   const tasks = useHomeTasks();
   const foundId = useTaskTarget(taskTarget, onTaskTargetTaken);
   const upcoming = useMemo(() => upcomingItems({
-    events,
+    events: [...events, ...google],
     subs,
     nextPayday: budget.paydayKnown ? budget.nextPayday : null,
     payAmount: budget.lastPayAmount,
     today,
-  }), [events, subs, budget, today]);
+  }), [events, google, subs, budget, today]);
   const recentTxns = useMemo(() => selectRecent(txns, RECENT_MAX), [txns]);
 
   return (

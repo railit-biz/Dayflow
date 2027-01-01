@@ -31,7 +31,12 @@ export function CalendarEventRow({ event, onEdit, dateLabel, upcoming, compact }
         {!compact && event.place && <div className={styles.place}>{event.place}</div>}
       </div>
       {upcoming && <Badge tone="highlight">곧</Badge>}
-      {onEdit && (
+      {event.googleUrl ? (
+        <IconButton size="sm" variant="ghost" href={event.googleUrl} target="_blank" rel="noopener noreferrer"
+          aria-label={`${event.title} 구글 캘린더에서 열기`} title="구글 캘린더에서 열기">
+          <Icon name="external" size={compact ? 16 : 18} />
+        </IconButton>
+      ) : onEdit && (
         <IconButton size="sm" variant="ghost" onClick={() => onEdit(event)}
           aria-label={`${event.title} 일정 수정`} title="일정 수정">
           <Icon name="edit" size={compact ? 16 : 18} />

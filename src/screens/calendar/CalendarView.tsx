@@ -1,5 +1,7 @@
+import { GoogleCalendarNotice } from "@/components/GoogleCalendarNotice";
 import { Icon } from "@/components/Icon";
 import { Button, PageHeader } from "@/components/ui";
+import type { GoogleEvents } from "@/data/useGoogleCalendar";
 import type { CalendarEvent, EventDraft } from "@/types";
 import type { CalendarMonth } from "./calendarMonth";
 import { DayCard } from "./DayCard";
@@ -9,6 +11,7 @@ import styles from "./CalendarPage.module.css";
 
 export interface CalendarViewProps {
   month: CalendarMonth;
+  google: Pick<GoogleEvents, "connected" | "problem" | "retry">;
   onSelect: (date: string) => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -18,7 +21,7 @@ export interface CalendarViewProps {
 }
 
 export function CalendarView({
-  month, onSelect, onPrevious, onNext, onToday, onAdd, onEditEvent,
+  month, google, onSelect, onPrevious, onNext, onToday, onAdd, onEditEvent,
 }: CalendarViewProps) {
   return (
     <div data-screen-label="03 캘린더">
@@ -37,8 +40,9 @@ export function CalendarView({
       </PageHeader>
 
       <div className={styles.body}>
+        <GoogleCalendarNotice problem={google.problem} onRetry={google.retry} className={styles.notice} />
         <div className={styles.layout}>
-          <MonthCard title={month.title} cells={month.cells} onSelect={onSelect} />
+          <MonthCard title={month.title} cells={month.cells} google={google.connected} onSelect={onSelect} />
           <DayCard day={month.day} onAdd={() => onAdd({ date: month.day.date })} onEdit={onEditEvent} />
         </div>
       </div>
