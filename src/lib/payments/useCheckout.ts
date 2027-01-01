@@ -1,5 +1,5 @@
 "use client";
-// 카드 등록·변경 시작 + 진행/오류 상태 관리 훅. UpgradeSheet·Profile(모바일)·Account(설정) 공용.
+// 결제 수단 등록·변경 시작 + 진행/오류 상태 관리 훅. UpgradeSheet·Profile(모바일)·Account(설정) 공용.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openCardWindow, prepareCard, prepareCardChange, type BillingResponse, type CardWindow } from "@/lib/billing/client";
 import { cardChangeFailure, failureMessage, isCardWindowCanceled } from "@/lib/billing/messages";
@@ -17,7 +17,7 @@ function messageFor(status: number, reason: string): string {
 const codeOf = (error: unknown) =>
   error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : "";
 
-/** shown: 화면에 보여 준 조건. 서버가 계산한 조건과 다르면 카드 등록창을 열지 않는다. */
+/** shown: 화면에 보여 준 조건. 서버가 계산한 조건과 다르면 결제창을 열지 않는다. */
 export type ShownTerms = "trial" | "charge" | "resume";
 
 export function useCheckout(refresh: () => void) {
@@ -30,7 +30,7 @@ export function useCheckout(refresh: () => void) {
   const open = useCallback(
     async <T extends CardWindow>(
       prepare: () => Promise<BillingResponse<T>>,
-      failure: (code: string, kakaopay: boolean) => string | null,
+      failure: (code: string) => string | null,
       check?: (card: T) => string | null,
     ) => {
       if (pending.current) return;
@@ -63,7 +63,7 @@ export function useCheckout(refresh: () => void) {
       } catch (error) {
         if (!mounted.current) return;
         const code = codeOf(error);
-        stop(isCardWindowCanceled(code) ? null : failure(code, !!result.data.portone));
+        stop(isCardWindowCanceled(code) ? null : failure(code));
       }
     },
     [refresh],
@@ -87,7 +87,7 @@ export function useCheckout(refresh: () => void) {
       if (!event.persisted) return;
       pending.current = false;
       setBusy(false);
-      // 되살아난 화면은 떠나기 전의 카드와 구독 상태를 보여 주므로 새로 읽는다.
+      // 되살아난 화면은 떠나기 전의 결제 수단과 구독 상태를 보여 주므로 새로 읽는다.
       refresh();
     };
     window.addEventListener("pageshow", onShow);

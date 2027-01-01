@@ -16,7 +16,7 @@ function authorized(header: string | null, secret: string) {
 
 export async function GET(req: Request) {
   // 결제를 아직 켜지 않은 배포에서는 할 일이 없다.
-  if (!process.env.TOSS_SECRET_KEY && !usesPortone()) return Response.json({ skipped: "not_configured" });
+  if (!usesPortone()) return Response.json({ skipped: "not_configured" });
   const secret = process.env.CRON_SECRET;
   if (!secret) return Response.json({ error: "cron_not_configured" }, { status: 503 });
   if (!authorized(req.headers.get("authorization"), secret)) {

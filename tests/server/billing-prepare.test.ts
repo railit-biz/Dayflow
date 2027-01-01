@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PORTONE_KEYS } from "@/lib/billing/portone";
 import { POST } from "../../app/api/billing/prepare/route";
 
 const origin = "https://dayflow.invalid";
@@ -7,7 +8,7 @@ const request = (body: string, headers: HeadersInit = { "content-type": "applica
   new Request(`${origin}/api/billing/prepare`, { method: "POST", body, headers });
 
 test.beforeEach((t) => {
-  for (const key of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "TOSS_SECRET_KEY"]) delete process.env[key];
+  for (const key of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", ...PORTONE_KEYS]) delete process.env[key];
   (t as test.TestContext).mock.method(globalThis, "fetch", async () => assert.fail("외부 요청을 보내지 않아야 한다"));
 });
 

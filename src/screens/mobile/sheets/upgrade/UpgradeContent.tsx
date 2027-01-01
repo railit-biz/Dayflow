@@ -27,7 +27,7 @@ export function UpgradeContent({ view, plan, onPlanChange, busy }: UpgradeConten
     <div className={styles.content}>
       <PlanComparison layout="compact" />
       <PlanPicker value={plan} onChange={onPlanChange} disabled={busy} />
-      <p className={styles.terms}>{checkoutTerms(plan, view.trialAvailable, view.kakaopay).terms}</p>
+      <p className={styles.terms}>{checkoutTerms(plan, view.trialAvailable).terms}</p>
     </div>
   );
 }

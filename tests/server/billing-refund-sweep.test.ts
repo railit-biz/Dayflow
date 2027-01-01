@@ -19,11 +19,11 @@ function quiet(t: TestContext) {
   return errors;
 }
 
-/** 토스에 주문을 조회한 횟수를 센다. */
+/** 결제사에 주문을 조회한 횟수를 센다. */
 function countLookups(env: Env) {
   const seen: string[] = [];
-  const { paymentByOrderId } = env.toss;
-  env.toss.paymentByOrderId = async (orderId, options) => {
+  const { paymentByOrderId } = env.gateway;
+  env.gateway.paymentByOrderId = async (orderId, options) => {
     seen.push(orderId);
     assert.ok(options?.timeoutMs, "함수 시간 안에 끝내도록 제한 시간을 둔다");
     return paymentByOrderId(orderId, options);
@@ -75,7 +75,7 @@ test("일부만 환불한 결제는 건드리지 않고, 다음 결제일에 그
   assert.equal(env.row().status, "active");
 });
 
-test("토스가 답하지 않으면 남은 환불은 다음 실행으로 미루고 멈춘다", async (t) => {
+test("결제사가 답하지 않으면 남은 환불은 다음 실행으로 미루고 멈춘다", async (t) => {
   const errors = quiet(t);
   const env = await paidEnv();
   env.cancelRemote(ORDER);
@@ -95,7 +95,7 @@ test("토스가 답하지 않으면 남은 환불은 다음 실행으로 미루�
 
 // ── 갱신 청구 전 확인 ───────────────────────────────────────────
 
-test("토스에서만 전액 취소하고 웹훅을 놓쳤으면, 다음 결제일에 청구하지 않고 환불을 반영한다", async () => {
+test("결제사에서만 전액 취소하고 웹훅을 놓쳤으면, 다음 결제일에 청구하지 않고 환불을 반영한다", async () => {
   const env = await paidEnv();
   env.advance(5);
   env.cancelRemote(ORDER);
@@ -124,7 +124,7 @@ test("청구가 거절돼 다시 시도하는 날에도 먼저 확인한다", as
   const canceled = env.remote.get(ORDER)!;
   env.remote.set(ORDER, { ...canceled, status: "DONE", balanceAmount: 3900, cancels: null }); // 첫날 조회에는 아직 보이지 않았다.
   env.advance(1);
-  env.next.charge = "REJECT_CARD_PAYMENT";
+  env.next.charge = "PAYMENT_FAILED";
   assert.equal((await env.service.runDue()).failed, 1);
   env.remote.set(ORDER, canceled);
   assert.ok(canceledAt < env.row().currentPeriodEnd!);
@@ -133,7 +133,7 @@ test("청구가 거절돼 다시 시도하는 날에도 먼저 확인한다", as
   assertEnded(env);
 });
 
-test("일부만 취소됐으면 기록하고 청구한다. 첫 결제와 결과를 확인하는 주문은 조회를 늘리지 않는다", async () => {
+test("일부만 취소됐으면 기록하고 청구한다. 첫 결제는 조회하지 않고, 결과를 확인할 때는 그 주문만 조회한다", async () => {
   const env = setup();
   const lookups = countLookups(env);
   await subscribe(env);
@@ -148,8 +148,8 @@ test("일부만 취소됐으면 기록하고 청구한다. 첫 결제와 결과�
   assert.equal(env.payment().refundedAmount, 1000);
   env.advance(1);
   assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(lookups, [ORDER]);
-  assert.deepEqual(env.charges, [ORDER, NEXT, NEXT]);
+  assert.deepEqual(lookups, [ORDER, NEXT]);
+  assert.deepEqual(env.charges, [ORDER, NEXT]);
 });
 
 test("기간이 끝난 뒤에 환불한 결제는 웹훅으로 받았을 때처럼 지난 결제로 보고 청구를 이어 간다", async () => {
@@ -203,7 +203,7 @@ test("확인하지 못한 채 유예가 지나면 플랜만 내리고, 청구해
   }
 });
 
-test("토스 기록이 우리와 다르면 청구하지 않고 사람이 보게 남긴다", async (t) => {
+test("결제사 기록이 우리와 다르면 청구하지 않고 사람이 보게 남긴다", async (t) => {
   const errors = quiet(t);
   const env = await paidEnv();
   env.advance(31);
@@ -217,7 +217,7 @@ test("조회에서 키 오류가 나면 카드 청구와 같이 작업을 멈추
   quiet(t);
   const env = await paidEnv();
   env.advance(40);
-  env.toss.paymentByOrderId = async () => ({ ok: false, kind: "rejected", status: 401, code: "UNAUTHORIZED_KEY", message: "" });
+  env.gateway.paymentByOrderId = async () => ({ ok: false, kind: "rejected", status: 401, code: "PORTONE_UNAUTHORIZED", message: "" });
   assert.equal((await env.service.runDue()).halted, true);
   assert.equal(env.row().status, "active");
   assert.equal(env.profile.tier, "pro");

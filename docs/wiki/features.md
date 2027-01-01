@@ -582,13 +582,13 @@ flowchart LR
 
 ## Pro 구독
 
-설정 → 계정·결제와 모바일 프로필에서 카드를 등록하고, 결제 예정일을 보고, 카드를 바꾸고, 해지한다. 결제 내역과 영수증도 여기에 있다. 데모에서는 쓸 수 없다.
+설정 → 계정·결제와 모바일 프로필에서 카카오페이를 등록하고, 결제 예정일을 보고, 결제 수단을 바꾸고, 해지한다. 결제 내역과 영수증도 여기에 있다. 데모에서는 쓸 수 없다.
 
 ```mermaid
 flowchart LR
-  F["무료"] -- "카드 등록" --> T["7일 체험"] -- "자동 결제" --> P["Pro"]
+  F["무료"] -- "카카오페이 등록" --> T["7일 체험"] -- "자동 결제" --> P["Pro"]
   P -- "해지" --> E["기간 끝까지 Pro"] --> F
-  P -- "카드 거절" --> R["하루에 한 번<br/>다시 결제"]
+  P -- "결제 거절" --> R["하루에 한 번<br/>다시 결제"]
   R -- "3번 연속 실패" --> F
 ```
 
@@ -598,8 +598,8 @@ flowchart LR
 <summary>코드 위치와 규칙</summary>
 
 - 화면: `src/screens/settings/sections/Account.tsx` → `AccountView`·`PlanCard`(PC), `src/screens/mobile/screens/Profile.tsx` 의 `profile/PlanSection.tsx` 와 `src/screens/mobile/sheets/UpgradeSheet.tsx`(모바일). 공용은 `src/components/billing/` 의 `BillingStatus`·`PaymentHistory`·`PlanPicker`·`PlanComparison`. 비교표의 한도는 `planFeatures.ts` 가 실제로 막는 상수에서 읽는다(`tests/plan-comparison.test.ts`).
-- 훅: `usePlanCheckout()`(`src/data/plan/useUserPlan.ts`)이 플랜·구독 상태·카드 등록·변경·해지를 함께 준다. 문구는 `src/lib/billing/messages.ts` 에서만 만든다.
-- 규칙: 무료 체험은 이 계정이 쓸 수 있다고 서버가 확인했을 때만 약속한다(`proOffer`). 결제 조건을 알기 전에는 결제 버튼을 보여 주지 않는다. 주소에 붙어 온 토스의 `message` 는 화면에 쓰지 않는다.
+- 훅: `usePlanCheckout()`(`src/data/plan/useUserPlan.ts`)이 플랜·구독 상태·결제 수단 등록·변경·해지를 함께 준다. 문구는 `src/lib/billing/messages.ts` 에서만 만든다.
+- 규칙: 무료 체험은 이 계정이 쓸 수 있다고 서버가 확인했을 때만 약속한다(`proOffer`). 결제 조건을 알기 전에는 결제 버튼을 보여 주지 않는다. 주소에 붙어 온 결제사의 `message` 는 화면에 쓰지 않는다.
 - 결제 키가 없는 환경(501)은 오류가 아니라 "결제 준비 중"으로 보여 준다.
 
 </details>

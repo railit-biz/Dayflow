@@ -5,7 +5,6 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
 import { endProAfterPartialRefund, reconcileOrder, shouldRetry } from "@/lib/billing/reconcile";
 import { createSupabaseBillingStore } from "@/lib/billing/store";
-import { createTossClient } from "@/lib/billing/toss";
 import { paidEnv, setup, subscribe, type Env } from "./billing-fake";
 
 const ORDER = "pro_order_0001";
@@ -57,7 +56,7 @@ test("이미 처리된 주문의 조회 결과가 부분 취소면 승인된 결
   assert.equal(env.row().status, "active");
 });
 
-test("청구 기록을 남기지 못하면 청구하지 않고 다음 실행에서 같은 주문으로 한다", async () => {
+test("청구 기록을 남기지 못하면 청구하지 않고, 결제되지 않은 것을 확인한 뒤 새로 청구한다", async () => {
   const env = setup();
   await subscribe(env);
   env.advance(TRIAL_DAYS);
@@ -65,7 +64,12 @@ test("청구 기록을 남기지 못하면 청구하지 않고 다음 실행에�
   assert.equal((await env.service.runDue()).unknown, 1);
   assert.deepEqual(env.charges, []);
   assert.equal(env.row().pendingOrderId, "pro_order_0001");
+  // 기록을 이제야 남겼으니 결제가 없다는 답은 하루 뒤에 믿는다.
+  assert.equal((await env.service.runDue()).unknown, 1);
+  env.advance(1);
+  assert.equal((await env.service.runDue()).retry, 1);
   assert.equal((await env.service.runDue()).paid, 1);
+  assert.deepEqual(env.charges, ["pro_order_0002"]);
 });
 
 test("승인 기록을 남기지 못하면 주문을 붙잡아 두고 다음 실행에서 기록까지 마친다", async () => {
@@ -153,7 +157,7 @@ test("지난 기간의 결제를 환불하면 기록만 하고 지금 구독은 
 test("기간이 끝난 뒤에 환불한 결제는 다음 결제가 밀려 있어도 지난 결제로 본다", async () => {
   const env = await paidEnv();
   env.advance(31);
-  env.next.charge = "REJECT_CARD_PAYMENT";
+  env.next.charge = "PAYMENT_FAILED";
   assert.equal((await env.service.runDue()).failed, 1);
   env.cancelRemote(ORDER);
   assert.deepEqual(await reconcile(env), { kind: "applied", refundedAmount: 3900, full: true, pro: "kept" });
@@ -198,7 +202,7 @@ test("우리 기록과 다른 결제는 반영하지 않고 이유를 돌려준�
   assert.deepEqual(await reconcile(env), { kind: "unchanged", refundedAmount: 0, full: false });
   env.next.lookup = "down";
   const down = await reconcile(env);
-  assert.deepEqual(down, { kind: "toss_unavailable", reason: "network" });
+  assert.deepEqual(down, { kind: "gateway_unavailable", reason: "network" });
   assert.equal(shouldRetry(down), true);
 });
 
@@ -330,7 +334,7 @@ test("다음 기간의 청구가 진행 중이면 그 주문을 잃지 않게 �
     env.advance(30);
     const inPeriod = env.now().toISOString();
     env.advance(1);
-    env.next.charge = outcome === "paid" ? "lost" : "down";
+    env.next.charge = outcome === "paid" ? "lost" : "stuck";
     await env.service.runDue();
     // 기간 안에 환불했지만 청구 전 조회에는 아직 보이지 않았다.
     env.cancelRemote(ORDER).cancels![0].canceledAt = inPeriod;
@@ -340,7 +344,7 @@ test("다음 기간의 청구가 진행 중이면 그 주문을 잃지 않게 �
     assert.equal(env.row().pendingOrderId, "pro_order_0002");
     assert.equal(env.payment().refundedAmount, 3900, "환불 기록은 먼저 남긴다");
 
-    if (outcome === "declined") env.next.charge = "REJECT_CARD_PAYMENT";
+    if (outcome === "declined") env.finish("pro_order_0002", "ABORTED");
     await env.service.runDue();
     const pro = outcome === "paid" ? "kept" : "ended";
     assert.deepEqual(await reconcile(env), { kind: "applied", refundedAmount: 3900, full: true, pro });
@@ -378,34 +382,12 @@ test("부분 환불 뒤 Pro 를 끝내기로 하면 구독만 끝내고 다시 �
   assert.equal(await env.openApp(), "pro");
 });
 
-test("토스 조회와 취소는 결제 키를 경로에 넣고 취소에는 멱등키를 붙인다", async () => {
-  const calls: Array<{ url: string; init: RequestInit }> = [];
-  const toss = createTossClient({
-    secretKey: "test_sk_example",
-    fetch: async (url, init) => {
-      calls.push({ url: String(url), init: init ?? {} });
-      return Response.json({ code: "NOT_CANCELABLE_AMOUNT", message: "취소 할 수 없는 금액 입니다." }, { status: 403 });
-    },
-  });
-  await toss.paymentByKey("pay/1=");
-  assert.equal(calls[0].url, "https://api.tosspayments.com/v1/payments/pay%2F1%3D");
-  assert.equal(calls[0].init.method, "GET");
-  assert.deepEqual(await toss.cancelPayment({ paymentKey: "pay_1", reason: "고객 요청", amount: 1000, idempotencyKey: "refund_1" }), {
-    ok: false, kind: "rejected", status: 403, code: "NOT_CANCELABLE_AMOUNT", message: "취소 할 수 없는 금액 입니다.",
-  });
-  assert.equal(calls[1].url, "https://api.tosspayments.com/v1/payments/pay_1/cancel");
-  assert.equal(new Headers(calls[1].init.headers).get("idempotency-key"), "refund_1");
-  assert.deepEqual(JSON.parse(String(calls[1].init.body)), { cancelReason: "고객 요청", cancelAmount: 1000 });
-  await toss.cancelPayment({ paymentKey: "pay_1", reason: "전액", idempotencyKey: "refund_2" });
-  assert.deepEqual(JSON.parse(String(calls[2].init.body)), { cancelReason: "전액" });
-});
-
 test("https 가 아닌 영수증 주소는 저장하지 않는다", async () => {
   const env = setup();
   await subscribe(env);
   env.advance(TRIAL_DAYS);
-  const charge = env.toss.chargeBillingKey;
-  env.toss.chargeBillingKey = async (req) => {
+  const charge = env.gateway.chargeBillingKey;
+  env.gateway.chargeBillingKey = async (req) => {
     const result = await charge(req);
     return result.ok ? { ok: true, data: { ...result.data, receipt: { url: "javascript:alert(1)" } } } : result;
   };

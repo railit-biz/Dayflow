@@ -1,4 +1,4 @@
-// Pro 자동결제의 상태 전이. DB·토스 호출 없이 계산만 한다(서버 서비스와 테스트가 공유).
+// Pro 자동결제의 상태 전이. DB·결제사 호출 없이 계산만 한다(서버 서비스와 테스트가 공유).
 //
 // 상태
 // - none      고객 키만 있고 카드가 없다.
@@ -120,12 +120,12 @@ export function orderName(billing: CheckoutBilling): string {
   return billing === "year" ? "Dayflow Pro 연간" : "Dayflow Pro 월간";
 }
 
-/** 토스 주문번호 규칙(영문·숫자·-_=, 10~64자)을 지키는 무작위 값. */
+/** 주문번호이자 포트원 결제 번호(paymentId). 유추할 수 없는 무작위 값이다. */
 export function newOrderId(): string {
   return "pro_" + crypto.randomUUID().replaceAll("-", "");
 }
 
-/** 토스 customerKey 규칙(22~255자, 유추 불가)을 지키는 무작위 값. */
+/** 결제사에 알리는 고객 번호. 빌링키 주인을 확인하는 데 쓰므로 유추할 수 없는 무작위 값이다. */
 export function newCustomerKey(): string {
   return crypto.randomUUID();
 }

@@ -139,17 +139,6 @@ test("브라우저와 edge 설정도 같은 규칙을 쓴다", async () => {
   }
 });
 
-test("토스 주소에 든 빌링키와 결제 키를 보내지 않는다", () => {
-  const options = Sentry.getClient()?.getOptions();
-  const url = "https://api.tosspayments.com/v1/billing/secret-billing-key";
-  const crumb = options?.beforeBreadcrumb?.({ category: "http", data: { url } });
-  assert.equal(crumb?.data?.url, "https://api.tosspayments.com/v1/billing/[키]");
-  const payments = options?.beforeBreadcrumb?.({ message: "GET https://api.tosspayments.com/v1/payments/secret-key/cancel" });
-  assert.equal(payments?.message, "GET https://api.tosspayments.com/v1/payments/[키]/cancel");
-  const issue = "https://api.tosspayments.com/v1/billing/authorizations/issue";
-  assert.equal(options?.beforeBreadcrumb?.({ data: { url: issue } })?.data?.url, issue);
-});
-
 test("포트원 주소에 든 빌링키와 주문번호를 보내지 않는다", () => {
   const options = Sentry.getClient()?.getOptions();
   const clean = (url: string) => options?.beforeBreadcrumb?.({ category: "http", data: { url } })?.data?.url;

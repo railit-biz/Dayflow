@@ -36,7 +36,7 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 | `savings_goals` | `0018` | 저축 목표 | `name` 1~60자, `target`·`saved` bigint, `deadline` date | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert`·`update` 는 `name, target, saved, deadline`) + `savings_goals_owner` 1정책 + 수량 트리거 |
 | `billing_subscriptions` | `0019` (`0022` plan_off_at, `0023` cancel_requested_at) | Pro 구독 상태. 사람마다 한 행 | `status`, `billing` (`month`\|`year`), `customer_key`, `billing_key`, `card_label`, `trial_used`, `current_period_end`, `next_charge_at`, `failed_count`, `pending_order_id`, `plan_off_at`, `cancel_requested_at` | `user_id` (PK) | RLS 켜고 정책 없음 + revoke → service_role 전용 |
 | `billing_payments` | `0019` (`0020` 환불·영수증) | 청구 시도 기록 | PK `order_id`, `billing`, `amount`, `status` (`pending`\|`done`\|`failed`), `payment_key`, `period_end`, `refunded_amount`, `refund_applied_at`, `receipt_url` | `user_id` (탈퇴하면 `null`) | 위와 같음 |
-| `billing_refunds` | `0020` | 토스 취소 기록 | PK `transaction_key`, `order_id` → `billing_payments`, `amount`, `reason`, `canceled_at` | 없음 | 위와 같음. `billing_record_refunds()` 로만 쓴다 |
+| `billing_refunds` | `0020` | 결제 취소 기록 | PK `transaction_key`, `order_id` → `billing_payments`, `amount`, `reason`, `canceled_at` | 없음 | 위와 같음. `billing_record_refunds()` 로만 쓴다 |
 
 전체 테이블을 용도별로 묶으면 이렇다.
 

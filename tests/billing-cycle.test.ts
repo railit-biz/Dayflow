@@ -42,7 +42,7 @@ test("한 주기 뒤는 한국 시간 기준 같은 날짜이고 없는 날짜�
   assert.equal(addPeriod(now, "month").toISOString(), "2027-01-23T03:00:00.000Z");
 });
 
-test("토스 식별자 규칙에 맞는 주문번호와 고객 키를 만든다", () => {
+test("결제사에 보낼 수 있는 모양의 주문번호와 고객 키를 만든다", () => {
   const orderId = newOrderId();
   assert.match(orderId, /^[A-Za-z0-9_=-]{10,64}$/);
   assert.notEqual(orderId, newOrderId());

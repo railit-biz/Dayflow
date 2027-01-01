@@ -68,12 +68,12 @@ pnpm dev                 # http://localhost:3000
 | `DAYFLOW_PASSWORD_RECOVERY_SECRET` | 재설정 메일을 시험할 때 | `SUPABASE_SERVICE_ROLE_KEY` 로 대체. 둘 다 없으면 재설정 불가(`src/lib/auth/recovery.ts`) |
 | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_ENV` | 비워 둔다 | 사이트 주소 `http://localhost:3000`, 앱 환경 `development` |
 | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | 선택 | Sentry 완전 비활성 |
-| `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` | 결제를 시험할 때만. 토스는 테스트 키(`test_`)만 | `/api/billing/*` 501, 화면은 "결제 준비 중" |
-| `PORTONE_STORE_ID`, `PORTONE_CHANNEL_KEY`, `PORTONE_API_SECRET`, `PORTONE_WEBHOOK_SECRET`, `PORTONE_TEST=1` | 카카오페이 결제를 시험할 때만. 테스트 채널만 | 토스를 쓴다. 앞의 네 개 중 일부만 비우면 결제를 닫는다 |
-| `CRON_SECRET`, `TOSS_WEBHOOK_SECRET` | 청구 작업·웹훅을 시험할 때만 | 503 |
+| `SUPABASE_SERVICE_ROLE_KEY` | 결제를 시험할 때만 | `/api/billing/*` 501, 화면은 "결제 준비 중" |
+| `PORTONE_STORE_ID`, `PORTONE_CHANNEL_KEY`, `PORTONE_API_SECRET`, `PORTONE_WEBHOOK_SECRET`, `PORTONE_TEST=1` | 결제를 시험할 때만. 테스트 채널만 | 위와 같음. 웹훅은 503 |
+| `CRON_SECRET` | 청구 작업을 시험할 때만 | 503 |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | 넣지 않는다 (레거시 대체값) | 영향 없음 |
 
-- `.env.example` 에 없지만 코드가 읽는 값: 토스 키 세 개(`NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`, `TOSS_WEBHOOK_SECRET`. 포트원으로 바꾸면서 뺐고 코드는 아직 남아 있다), `NEXT_PUBLIC_DAYFLOW_DEMO`(`dev:demo` 가 넣음), `NEXT_PUBLIC_APP_VERSION`(`next.config.ts` 가 `package.json` 버전으로 넣음).
+- `.env.example` 에 없지만 코드가 읽는 값: `NEXT_PUBLIC_DAYFLOW_DEMO`(`dev:demo` 가 넣음), `NEXT_PUBLIC_APP_VERSION`(`next.config.ts` 가 `package.json` 버전으로 넣음).
 - 변수 전체 표와 환경별 값은 [환경과 배포](environments.md)에 있다.
 
 ### 포트는 3000 만 쓴다

@@ -4,7 +4,6 @@
 import { randomUUID } from "node:crypto";
 import { KEYS } from "./env";
 import { ApiError, Unsupported } from "./errors";
-import type { Charge } from "./toss";
 
 interface BillingKey {
   customerKey: string;
@@ -13,6 +12,13 @@ interface BillingKey {
   issuedAt: string;
   /** 카드 이름을 주지 않는 등록도 있다. 그때 화면은 "카카오페이" 만 쓴다. */
   cardName?: string;
+}
+
+export interface Charge {
+  customerKey: string;
+  billingKey: string;
+  orderId: string;
+  amount: number;
 }
 
 interface Payment extends Charge {
@@ -28,7 +34,7 @@ export class FakePortone {
   readonly cards: BillingKey[] = [];
   readonly charges: Payment[] = [];
 
-  /** 결제창이 빌링키를 발급한다. 토스와 달리 앱 서버가 아니라 브라우저가 부른다. */
+  /** 결제창이 빌링키를 발급한다. 앱 서버가 아니라 브라우저가 부른다. */
   issue(customerKey: string) {
     const order = this.cards.filter((card) => card.customerKey === customerKey).length + 1;
     const card: BillingKey = {

@@ -1,12 +1,11 @@
 // 포트원 결제창. 스크립트와 화면 이동을 흉내 내 결과를 어디로 보내는지만 본다.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kakaopayReturnUrl, portoneFailureCode } from "@/lib/billing/card-return";
+import { cardReturnUrl, portoneFailureCode } from "@/lib/billing/card-return";
 import { openCardWindow, type CardWindow } from "@/lib/billing/client";
 
-const returnUrl = kakaopayReturnUrl("https://dayflow.invalid/api/billing/confirm?billing=year&ticket=t1", "customer=1");
+const returnUrl = cardReturnUrl("https://dayflow.invalid/api/billing/confirm?billing=year&ticket=t1", "customer=1");
 const card: CardWindow = {
-  customerKey: "customer=1", customerEmail: null, successUrl: "https://dayflow.invalid/x", failUrl: "https://dayflow.invalid/y",
   portone: {
     storeId: "store", channelKey: "channel", billingKeyMethod: "EASY_PAY", issueId: "card1", issueName: "Dayflow Pro",
     customer: { customerId: "customer=1" }, redirectUrl: returnUrl, windowType: { pc: "IFRAME", mobile: "REDIRECTION" },
@@ -57,7 +56,7 @@ test("PC 에서 받은 빌링키를 confirm 주소로 넘긴다", async () => {
   const url = new URL(moved[0]);
   assert.equal(url.pathname, "/api/billing/confirm");
   assert.deepEqual(Object.fromEntries(url.searchParams), {
-    billing: "year", ticket: "t1", customerKey: "customer=1", via: "kakaopay", billingKey: "billing-key-1",
+    billing: "year", ticket: "t1", customerKey: "customer=1", billingKey: "billing-key-1",
   });
 });
 

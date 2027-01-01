@@ -23,7 +23,7 @@ async function buttons(patch: Partial<BillingSummary>) {
 }
 
 test("확인 중에는 해지만, 예약한 뒤에는 상태만 보여 준다", async () => {
-  assert.deepEqual((await buttons({})).labels, ["카드 변경", "구독 해지"]);
+  assert.deepEqual((await buttons({})).labels, ["결제 수단 변경", "구독 해지"]);
   assert.deepEqual((await buttons({ cardLabel: "카카오페이" })).labels, ["결제 수단 변경", "구독 해지"]);
   for (const status of ["active", "expired"] as const) {
     assert.deepEqual((await buttons({ status, pending: true })).labels, ["구독 해지"]);
@@ -35,8 +35,8 @@ test("확인 중에는 해지만, 예약한 뒤에는 상태만 보여 준다", 
 
 test("상태마다 할 수 있는 일만 버튼으로 보인다", async () => {
   const cases: Array<[Partial<BillingSummary>, string[], RegExp]> = [
-    [{ status: "trialing" }, ["카드 변경", "구독 해지"], /무료 체험 중/],
-    [{ status: "past_due" }, ["카드 변경", "구독 해지"], /결제하지 못했어요/],
+    [{ status: "trialing" }, ["결제 수단 변경", "구독 해지"], /무료 체험 중/],
+    [{ status: "past_due" }, ["결제 수단 변경", "구독 해지"], /결제하지 못했어요/],
     [{ status: "canceled" }, ["다시 구독하기"], /해지했어요/],
     [{ status: "none" }, [], /^$/],
     [{ status: "expired" }, [], /^$/],

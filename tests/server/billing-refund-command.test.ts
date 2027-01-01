@@ -37,28 +37,23 @@ test("필수 옵션이 빠지거나 겹치면 실행하지 않는다", () => {
 
 test("라이브 키는 --live 가 있어야 쓰고, 안내에 키와 전체 주소를 적지 않는다", () => {
   const values = {
-    NEXT_PUBLIC_SUPABASE_URL: "https://abcdefghijklmnop.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service-secret", TOSS_SECRET_KEY: "live_sk_secret",
+    NEXT_PUBLIC_SUPABASE_URL: "https://abcdefghijklmnop.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service-secret",
+    PORTONE_STORE_ID: "store-x", PORTONE_CHANNEL_KEY: "channel-x", PORTONE_API_SECRET: "portone-secret", PORTONE_WEBHOOK_SECRET: "whsec_secret",
   };
   const blocked = checkTarget(values, false);
   assert.equal(blocked.ok, false);
   const allowed = checkTarget(values, true);
   assert.ok(allowed.ok);
-  assert.equal(allowed.summary, "대상: Supabase abcd****.supabase.co · 토스 live 키");
+  assert.equal(allowed.summary, "대상: Supabase abcd****.supabase.co · 포트원 live 키");
   for (const text of [JSON.stringify(blocked), allowed.summary]) assert.doesNotMatch(text, /secret|efghij/);
-  assert.equal(checkTarget({ ...values, TOSS_SECRET_KEY: "test_sk_x" }, true).ok, false);
-  // 포트원은 PORTONE_TEST 로 구분하고, 파일에 없는 토스 키는 비워 셸의 값을 쓰지 않는다.
-  const portone = {
-    ...values, TOSS_SECRET_KEY: undefined, PORTONE_STORE_ID: "store-x", PORTONE_CHANNEL_KEY: "channel-x",
-    PORTONE_API_SECRET: "portone-secret", PORTONE_WEBHOOK_SECRET: "whsec_x",
-  };
-  assert.equal(checkTarget(portone, false).ok, false);
-  const target = checkTarget(portone, true);
-  assert.ok(target.ok && target.env.TOSS_SECRET_KEY === "" && !target.summary.includes("portone-secret"));
-  assert.equal(checkTarget({ ...portone, PORTONE_TEST: "1" }, false).ok, true);
-  assert.equal(checkTarget({ ...portone, TOSS_SECRET_KEY: "live_sk_x", PORTONE_API_SECRET: "" }, true).ok, false, "키가 일부면 토스로 넘어가지 않는다");
-  assert.equal(checkTarget({ ...values, TOSS_SECRET_KEY: "test_sk_x" }, false).ok, true);
-  assert.equal(checkTarget({ ...values, TOSS_SECRET_KEY: "sk_x" }, true).ok, false);
-  assert.equal(checkTarget({ ...values, SUPABASE_SERVICE_ROLE_KEY: "" }, true).ok, false);
+  // 파일에 없는 테스트 표시는 비워 셸의 값을 쓰지 않는다.
+  assert.equal(allowed.env.PORTONE_TEST, "");
+  const test = { ...values, PORTONE_TEST: "1" };
+  assert.equal(checkTarget(test, false).ok, true);
+  assert.equal(checkTarget(test, true).ok, false);
+  for (const key of ["SUPABASE_SERVICE_ROLE_KEY", "PORTONE_API_SECRET", "PORTONE_WEBHOOK_SECRET"]) {
+    assert.equal(checkTarget({ ...values, [key]: "" }, true).ok, false, key);
+  }
   assert.equal(maskHost("127.0.0.1:54321"), "127.0.0.1:54321");
 });
 
@@ -153,8 +148,8 @@ test("취소 응답을 못 받으면 조회로 확인하고, 처리되지 않았
   // 처리됐는데 조회까지 실패한 경우에도 다시 실행하면 두 번 환불하지 않는다.
   const blind = await paidEnv();
   blind.next.cancel = "lost";
-  const cancel = blind.toss.cancelPayment;
-  blind.toss.cancelPayment = async (request) => {
+  const cancel = blind.gateway.cancelPayment;
+  blind.gateway.cancelPayment = async (request) => {
     blind.next.lookup = "down";
     return cancel(request);
   };
@@ -204,7 +199,7 @@ function script(args: string[]) {
     const child = spawn(process.execPath, ["--conditions", "react-server", "--import", "tsx", "scripts/refund.ts", ...args], {
       env: {
         ...process.env, NODE_OPTIONS: "", NEXT_PUBLIC_SUPABASE_URL: "https://wrong-project.invalid",
-        SUPABASE_SERVICE_ROLE_KEY: "shell-key", TOSS_SECRET_KEY: "live_sk_shell",
+        SUPABASE_SERVICE_ROLE_KEY: "shell-key", PORTONE_API_SECRET: "shell-secret", PORTONE_TEST: "1",
       },
     });
     let output = "";
@@ -227,13 +222,13 @@ test("스크립트는 --env 파일의 값만 쓰고, 라이브 키는 --live 없
     rmSync(dir, { recursive: true, force: true });
   });
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const write = (name: string, toss: string) => {
+  const write = (name: string, mode: string) => {
     const path = join(dir, name);
-    writeFileSync(path, `NEXT_PUBLIC_SUPABASE_URL=${url}\nSUPABASE_SERVICE_ROLE_KEY=file-key\nTOSS_SECRET_KEY=${toss}\n`);
+    writeFileSync(path, `NEXT_PUBLIC_SUPABASE_URL=${url}\nSUPABASE_SERVICE_ROLE_KEY=file-key\nPORTONE_STORE_ID=s\nPORTONE_CHANNEL_KEY=c\nPORTONE_API_SECRET=file-secret\nPORTONE_WEBHOOK_SECRET=w\n${mode}\n`);
     return path;
   };
 
-  const live = await script([ORDER, "--unused", "--env", write("live", "live_sk_file")]);
+  const live = await script([ORDER, "--unused", "--env", write("live", "")]);
   assert.equal(live.code, 1);
   assert.match(live.output, /--live/);
   assert.equal(requests.length, 0);
@@ -242,11 +237,11 @@ test("스크립트는 --env 파일의 값만 쓰고, 라이브 키는 --live 없
   assert.equal(missing.code, 1);
   assert.match(missing.output, /--env/);
 
-  const ok = await script([ORDER, "--unused", "--env", write("test", "test_sk_file")]);
+  const ok = await script([ORDER, "--unused", "--env", write("test", "PORTONE_TEST=1")]);
   assert.equal(ok.code, 1);
-  assert.match(ok.output, /토스 test 키/);
+  assert.match(ok.output, /포트원 test 키/);
   assert.match(ok.output, /우리 DB 에 없는 주문이에요/);
-  assert.doesNotMatch(ok.output, /file-key|sk_file|shell/);
+  assert.doesNotMatch(ok.output, /file-key|file-secret|shell/);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].key, "file-key");
   assert.match(requests[0].url, /billing_payments.*order_id=eq\.pro_order_0001/);

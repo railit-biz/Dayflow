@@ -32,15 +32,19 @@ const quiet = (t: TestContext) => {
   for (const level of ["error", "warn"] as const) t.mock.method(console, level, () => undefined);
 };
 
-test("일시적인 거절이 되풀이되면 유예까지는 Pro 를 유지하고, 지나면 만료하고 카드를 지운다", async (t) => {
+test("결제사에 닿지 못하는 날이 되풀이되면 유예까지는 Pro 를 유지하고, 지나면 만료하고 카드를 지운다", async (t) => {
   quiet(t);
   const env = await dueToday();
   const key = env.row().billingKey;
-  await runDaily(env, GRACE_DAYS, "PROVIDER_ERROR");
+  await runDaily(env, GRACE_DAYS, "down");
   assert.equal(env.row().status, "trialing");
   assert.equal(env.profile.tier, "pro");
 
-  env.next.charge = "PROVIDER_ERROR";
+  // 유예가 지난 날 보낸 청구도 결과를 모른다. 플랜부터 내리고, 결제되지 않은 것이 확인되면 만료한다.
+  env.next.charge = "down";
+  assert.equal((await env.service.runDue()).unknown, 1);
+  assert.equal(env.profile.tier, "free");
+  env.advance(1);
   assert.equal((await env.service.runDue()).expired, 1);
   const { status, billingKey, cardLabel, nextChargeAt, pendingOrderId, planOffAt } = env.row();
   assert.deepEqual({ status, billingKey, cardLabel, nextChargeAt, pendingOrderId, planOffAt }, {
@@ -58,10 +62,9 @@ test("일시적인 거절이 되풀이되면 유예까지는 Pro 를 유지하�
 test("결과를 모르는 청구가 유예를 넘기면 주문은 붙잡아 두고 플랜만 내리고, 나중에 승인되면 다시 켠다", async (t) => {
   quiet(t);
   const env = await dueToday();
-  await runDaily(env, GRACE_DAYS, "down");
+  await runDaily(env, GRACE_DAYS, "stuck");
   assert.equal(env.profile.tier, "pro");
   for (let day = 0; day < 3; day += 1) {
-    env.next.charge = "down";
     assert.equal((await env.service.runDue()).unknown, 1);
     assert.equal(env.row().status, "trialing");
     assert.equal(env.row().pendingOrderId, ORDER);
@@ -70,8 +73,9 @@ test("결과를 모르는 청구가 유예를 넘기면 주문은 붙잡아 두�
     assert.equal(await env.openApp(), "free", "상태 조회가 되살리지 않는다");
     env.advance(1);
   }
+  env.finish(ORDER, "DONE");
   assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(new Set(env.charges), new Set([ORDER]));
+  assert.deepEqual(env.charges, [ORDER]);
   assert.equal(env.row().status, "active");
   assert.equal(env.profile.tier, "pro");
   assert.equal(env.row().currentPeriodEnd, env.payment().periodEnd);
@@ -80,12 +84,9 @@ test("결과를 모르는 청구가 유예를 넘기면 주문은 붙잡아 두�
 test("플랜을 내린 뒤 주문이 거절로 확인되면 그 실행에서 만료한다", async (t) => {
   quiet(t);
   const env = await dueToday();
-  await runDaily(env, GRACE_DAYS + 1, "down");
-  // 다시 물은 주문의 일시 거절은 확실한 답이 아니라 주문을 버리지 않는다.
-  env.next.charge = "PROVIDER_ERROR";
-  assert.equal((await env.service.runDue()).unknown, 1);
+  await runDaily(env, GRACE_DAYS + 1, "stuck");
   assert.equal(env.row().pendingOrderId, ORDER);
-  env.next.charge = "REJECT_CARD_PAYMENT";
+  env.finish(ORDER, "ABORTED");
   assert.equal((await env.service.runDue()).expired, 1);
   assert.equal(env.row().status, "expired");
   assert.equal(env.profile.tier, "free");
@@ -94,24 +95,22 @@ test("플랜을 내린 뒤 주문이 거절로 확인되면 그 실행에서 만
 test("플랜을 내린 뒤 다른 경로로 받은 Pro 는 다음 실행이 내리지 않는다", async (t) => {
   quiet(t);
   const env = await dueToday();
-  await runDaily(env, GRACE_DAYS + 1, "down");
+  await runDaily(env, GRACE_DAYS + 1, "stuck");
   assert.equal(env.profile.tier, "free");
   assert.equal(await env.deps.setPlan("user-1", "pro", env.now()), true);
-  await runDaily(env, 3, "down");
+  await runDaily(env, 3);
   assert.equal(env.profile.tier, "pro");
 });
 
 test("플랜을 내리지 못하면 기록이 남아 다음 실행이 내린다", async (t) => {
   quiet(t);
   const env = await dueToday();
-  await runDaily(env, GRACE_DAYS, "down");
+  await runDaily(env, GRACE_DAYS, "stuck");
   env.profile.down = true;
-  env.next.charge = "down";
   await env.service.runDue();
   assert.notEqual(env.row().planOffAt, null);
   assert.equal(env.profile.tier, "pro");
   env.profile.down = false;
-  env.next.charge = "down";
   assert.equal((await env.service.runDue()).ended, 1);
   assert.equal(env.profile.tier, "free");
   assert.equal(env.row().pendingOrderId, ORDER);
@@ -120,18 +119,18 @@ test("플랜을 내리지 못하면 기록이 남아 다음 실행이 내린다"
 test("플랜을 내리는 사이 다른 실행이 승인을 반영하면 Pro 가 남는다", async (t) => {
   quiet(t);
   const env = await dueToday();
-  await runDaily(env, GRACE_DAYS, "down");
+  await runDaily(env, GRACE_DAYS, "stuck");
   const { update } = env.store;
   env.store.update = async (userId, patch, guard) => {
     const changed = await update(userId, patch, guard);
     if (patch.planOffAt) {
       env.store.update = update;
       env.advance(1 / DAY);
+      env.finish(ORDER, "DONE");
       assert.equal((await env.service.runDue()).paid, 1);
     }
     return changed;
   };
-  env.next.charge = "down";
   await env.service.runDue();
   assert.equal(env.row().status, "active");
   assert.equal(env.row().planOffAt, null);
@@ -156,7 +155,7 @@ test("청구 작업이 열흘 멈췄다가 돌아도 먼저 청구하고, 성공
   }
 });
 
-for (const [name, charge] of [["일시 거절", "PROVIDER_ERROR"], ["카드 거절", "REJECT_CARD_PAYMENT"], ["모름", "down"]] as const) {
+for (const [name, charge] of [["카드 거절", "PAYMENT_FAILED"], ["모름", "stuck"]] as const) {
   test(`다시 돈 첫 청구가 ${name}이어도 바로 끝내지 않고 다음 날 한 번 더 청구한다`, async (t) => {
     quiet(t);
     const env = await dueToday();
@@ -175,7 +174,7 @@ for (const [name, charge] of [["일시 거절", "PROVIDER_ERROR"], ["카드 거�
     env.next.charge = charge;
     await env.service.runDue();
     assert.equal(env.profile.tier, "free", "다음 날도 안 되면 끝낸다");
-    assert.equal(env.row().status, charge === "down" ? "trialing" : "expired");
+    assert.equal(env.row().status, charge === "stuck" ? "trialing" : "expired");
   });
 }
 
@@ -188,7 +187,7 @@ test("시간이 모자라거나 키 문제로 청구해 보지 못한 구독은 
   assert.equal((await env.service.runDue({ budgetMs: -1 })).skipped, 2);
   assert.deepEqual([env.row(), env.rows.get("user-2")], before);
   for (let day = 0; day < 3; day += 1) {
-    env.next.charge = "UNAUTHORIZED_KEY";
+    env.next.charge = "PORTONE_UNAUTHORIZED";
     assert.equal((await env.service.runDue()).halted, true);
     env.advance(1);
   }

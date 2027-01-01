@@ -10,9 +10,9 @@ import {
   type RefundDeps,
   type ReconcileResult,
 } from "@/lib/billing/reconcile";
-import { PORTONE_KEYS, usesPortone } from "@/lib/billing/portone";
+import { PORTONE_KEYS } from "@/lib/billing/portone";
 import { quoteRefund, refundIdempotencyKey, REFUND_WINDOW_DAYS } from "@/lib/billing/refund";
-import type { TossPayment } from "@/lib/billing/toss";
+import type { GatewayPayment } from "@/lib/billing/gateway";
 import { formatPrice } from "@/lib/payments/pricing";
 
 export const USAGE = `사용법
@@ -104,8 +104,8 @@ export function parseRefundArgs(argv: string[]): Parsed {
 }
 
 const DB_KEYS = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
-/** 결제사를 정하는 변수. 파일에 없는 값은 비워 셸에 남은 다른 결제사 키를 쓰지 않게 한다. */
-const PROVIDER_KEYS = ["TOSS_SECRET_KEY", ...PORTONE_KEYS, "PORTONE_TEST"];
+/** 파일에 없는 값은 비워 셸에 남은 키나 테스트 표시를 쓰지 않게 한다. */
+const ENV_KEYS = [...DB_KEYS, ...PORTONE_KEYS, "PORTONE_TEST"];
 export type RefundEnv = Record<string, string>;
 
 /** 프로젝트 주소 앞 네 글자만 남긴다. 어느 DB 인지 구분할 수 있으면 된다. */
@@ -119,22 +119,19 @@ export function checkTarget(
   values: Record<string, string | undefined>,
   live: boolean,
 ): { ok: true; env: RefundEnv; summary: string } | { ok: false; message: string } {
-  const portone = usesPortone(values);
-  const keys = [...DB_KEYS, ...(portone ? PORTONE_KEYS : ["TOSS_SECRET_KEY"])];
-  const missing = keys.filter((key) => !values[key]);
+  const missing = [...DB_KEYS, ...PORTONE_KEYS].filter((key) => !values[key]);
   if (missing.length) return { ok: false, message: `환경 파일에 ${missing.join(", ")} 이(가) 없어요.` };
-  const env: RefundEnv = Object.fromEntries([...DB_KEYS, ...PROVIDER_KEYS].map((key) => [key, values[key] ?? ""]));
+  const env: RefundEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, values[key] ?? ""]));
   if (!URL.canParse(env.NEXT_PUBLIC_SUPABASE_URL)) return { ok: false, message: "NEXT_PUBLIC_SUPABASE_URL 이 주소가 아니에요." };
-  const kind = portone ? (env.PORTONE_TEST === "1" ? "test" : "live") : /^(live|test)_/.exec(env.TOSS_SECRET_KEY)?.[1];
-  const summary = `대상: Supabase ${maskHost(new URL(env.NEXT_PUBLIC_SUPABASE_URL).host)} · ${portone ? "포트원" : "토스"} ${kind ?? "알 수 없는"} 키`;
-  if (!kind) return { ok: false, message: `${summary}\nTOSS_SECRET_KEY 가 test_ 나 live_ 로 시작하지 않아요.` };
+  const kind = env.PORTONE_TEST === "1" ? "test" : "live";
+  const summary = `대상: Supabase ${maskHost(new URL(env.NEXT_PUBLIC_SUPABASE_URL).host)} · 포트원 ${kind} 키`;
   if (kind === "live" && !live) return { ok: false, message: `${summary}\n라이브 키예요. 실제 결제를 다루려면 --live 를 적어 주세요.` };
   if (kind === "test" && live) return { ok: false, message: `${summary}\n--live 를 적었지만 테스트 키예요. 환경 파일을 확인해 주세요.` };
   return { ok: true, env, summary };
 }
 
 const MISMATCH = {
-  not_found: "결제사에 없는 결제예요. 테스트·라이브 키를 바꿔 쓰지 않았는지 확인해 주세요",
+  not_found: "포트원에 없는 결제예요. 예전 토스 결제이거나 테스트·라이브 키를 바꿔 쓰지 않았는지 확인해 주세요",
   order_id: "결제사가 다른 주문을 돌려줬어요",
   payment_key: "결제 키가 우리 기록과 달라요",
   amount: "결제 금액이 우리 기록과 달라요",
@@ -146,7 +143,7 @@ export function describeResult(result: ReconcileResult): string {
   switch (result.kind) {
     case "unknown_order": return "우리 DB 에 없는 주문이에요.";
     case "payment_pending": return "승인 결과를 아직 DB 에 반영하지 못한 결제예요. 다음 청구 작업이 끝난 뒤 다시 실행해 주세요.";
-    case "toss_unavailable": return `결제사에서 결제를 조회하지 못했어요(${result.reason}). 다시 실행해 주세요.`;
+    case "gateway_unavailable": return `결제사에서 결제를 조회하지 못했어요(${result.reason}). 다시 실행해 주세요.`;
     case "mismatch": return `${MISMATCH[result.reason]}. 반영하지 않았어요.`;
     case "charge_in_progress": return "환불은 기록했지만 다른 청구가 진행 중이라 구독은 아직 그대로예요. 청구 작업이 끝난 뒤 다시 반영해야 해요.";
     case "apply_failed": return `환불은 기록했지만 ${result.step === "plan" ? "플랜" : "구독"}을 바꾸지 못했어요.`;
@@ -218,7 +215,6 @@ export async function runRefund(deps: RefundDeps, options: RefundOptions, print:
   const full = canceled + amount === payment.amount;
   if (full && options.pro === "keep") return refuse("전액을 환불하면 Pro 도 끝나요. --keep-pro 를 빼 주세요.");
   if (!full && !options.pro) return refuse("일부만 환불하는 결제예요. --keep-pro 와 --end-pro 중 하나를 적어 주세요.");
-  if (amount > 0 && amount < quote.remaining && remote.isPartialCancelable === false) return refuse("부분 취소를 할 수 없는 결제예요.");
 
   const pro = full || options.pro === "end" ? "이 결제로 쓰는 Pro 를 끝내요" : "Pro 는 그대로 둬요";
   print(`환불할 금액: ${formatPrice(amount)} (${full ? "전액" : "일부"}) · ${pro}`);
@@ -241,10 +237,10 @@ export async function runRefund(deps: RefundDeps, options: RefundOptions, print:
 /** 취소를 요청한다. 성공했으면 null. 응답이 실패나 모름이면 잔액을 조회해 실제로 취소됐는지 확인한다. */
 async function cancelOnce(
   deps: RefundDeps,
-  payment: TossPayment,
+  payment: GatewayPayment,
   { amount, reason, remaining }: { amount: number; reason: string; remaining: number },
 ): Promise<string | null> {
-  const result = await deps.toss.cancelPayment({
+  const result = await deps.gateway.cancelPayment({
     paymentKey: payment.paymentKey,
     reason,
     amount,
@@ -253,7 +249,7 @@ async function cancelOnce(
   });
   if (result.ok) return null;
   const cause = result.kind === "rejected" ? `${result.code} ${result.message}`.trim() : result.reason;
-  const lookup = await deps.toss.paymentByKey(payment.paymentKey);
+  const lookup = await deps.gateway.paymentByKey(payment.paymentKey);
   if (!lookup.ok) return `취소 결과를 확인하지 못했어요(${cause}). 같은 명령을 다시 실행하면 먼저 조회하고, 이미 취소됐으면 다시 취소하지 않아요.`;
   const balance = lookup.data.balanceAmount;
   if (balance === remaining - amount) return null;

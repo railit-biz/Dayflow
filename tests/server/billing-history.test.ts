@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PORTONE_KEYS } from "@/lib/billing/portone";
 import { createClient } from "@supabase/supabase-js";
 import { GET } from "../../app/api/billing/payments/route";
 import type { Database } from "@/data/source/db.types";
@@ -144,7 +145,7 @@ test("형식이 다른 커서는 조회하지 않고 400 으로 거절한다", a
 
 test("설정되지 않은 환경과 일시적인 실패를 구분해 알린다", async (t) => {
   t.mock.method(console, "error", () => {});
-  for (const name of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "TOSS_SECRET_KEY"]) {
+  for (const name of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", ...PORTONE_KEYS]) {
     delete process.env[name];
   }
   const closed = await GET(new Request(endpoint));
@@ -189,7 +190,7 @@ test("상태와 환불을 한국 날짜와 함께 문구로 바꾼다", () => {
   assert.equal(toPaymentItem(payment("order-0003", { status: "unexpected" })).status, "pending");
 });
 
-test("영수증은 토스의 https 주소일 때만 내보낸다", () => {
+test("영수증은 결제사의 https 주소일 때만 내보낸다", () => {
   assert.equal(safeReceiptUrl(receipt), receipt);
   for (const url of [
     null, "", "영수증", "javascript:alert(1)", "/receipt",

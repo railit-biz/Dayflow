@@ -1,13 +1,13 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { TossCallOptions, TossCancel, TossClient, TossPayment, TossResult } from "./toss";
-// 포트원 V2 + 카카오페이 정기결제를 결제 흐름이 쓰는 모양(TossClient)으로 맞춘다. 문서: https://developers.portone.io/api/rest-v2
+import type { CallOptions, GatewayCancel, GatewayPayment, GatewayResult, PaymentGateway } from "./gateway";
+// 포트원 V2 + 카카오페이 정기결제를 결제 흐름이 쓰는 모양(PaymentGateway)으로 맞춘다. 문서: https://developers.portone.io/api/rest-v2
 //
-// 토스와 다른 점
+// 알아 둘 점
 // - 빌링키는 브라우저(결제창)에서 이미 발급돼 온다. 누구나 주소에 넣을 수 있는 값이라 조회로 확인한 뒤에만 받는다.
 // - 결제 번호(paymentId)를 우리가 정한다. 주문번호를 그대로 쓰므로 paymentKey 도 주문번호다.
 // - 청구 응답에 금액과 상태가 없어 성공해도 조회로 확인한다.
-// - 멱등키를 3시간만 보관한다. 청구 작업은 하루 한 번이라 idempotentCharge 를 false 로 두고 다시 보내지 않는다.
+// - 멱등키를 3시간만 보관한다. 청구 작업은 하루 한 번이라 결과를 모르는 청구를 다시 보내지 않는다.
 
 const API = "https://api.portone.io";
 /** 문서 권장값(60초 이상)보다 조금 길게 기다린다. */
@@ -32,7 +32,7 @@ export interface PortoneConfig {
   test: boolean;
 }
 
-/** 키가 하나라도 있으면 포트원을 쓰려는 것이다. 토스 키가 함께 있어도 포트원이 먼저다. */
+/** 키가 하나라도 있으면 결제를 켜려는 것이다. 모자란 키는 setup.ts 가 알려 준다. */
 export function usesPortone(env: Env = process.env): boolean {
   return PORTONE_KEYS.some((key) => !!env[key]);
 }
@@ -57,7 +57,7 @@ export interface PortoneWindow {
   windowType: { pc: "IFRAME"; mobile: "REDIRECTION" };
 }
 
-/** 포트원을 쓰지 않거나 키가 모자라면 undefined. customerId 는 나중에 빌링키 주인을 확인하는 근거다. */
+/** 키가 모자라면 undefined. customerId 는 나중에 빌링키 주인을 확인하는 근거다. */
 export function portoneWindow(
   card: { customerKey: string; customerEmail: string | null; returnUrl: string; issueId?: string },
   config: PortoneConfig | null = portoneConfigFromEnv(),
@@ -104,9 +104,9 @@ function labelOf(methods: unknown): string {
   return "카카오페이";
 }
 
-function toPayment(json: Body, amount: Body): TossPayment {
+function toPayment(json: Body, amount: Body): GatewayPayment {
   const total = Number(amount.total);
-  const cancels = list(json.cancellations).map((cancel): TossCancel => ({
+  const cancels = list(json.cancellations).map((cancel): GatewayCancel => ({
     cancelAmount: Number(cancel.totalAmount),
     cancelReason: text(cancel.reason),
     canceledAt: text(cancel.cancelledAt) || text(cancel.requestedAt),
@@ -136,7 +136,7 @@ export function createPortoneClient({
   fetch: request = globalThis.fetch,
   timeoutMs = TIMEOUT_MS,
   lookupDelayMs = LOOKUP_DELAY_MS,
-}: Omit<PortoneConfig, "webhookSecret"> & { fetch?: typeof globalThis.fetch; timeoutMs?: number; lookupDelayMs?: number }): TossClient {
+}: Omit<PortoneConfig, "webhookSecret"> & { fetch?: typeof globalThis.fetch; timeoutMs?: number; lookupDelayMs?: number }): PaymentGateway {
   const path = (value: string) => encodeURIComponent(value);
   const query = `?${new URLSearchParams({ storeId })}`;
 
@@ -145,7 +145,7 @@ export function createPortoneClient({
     method: "GET" | "POST" | "DELETE",
     url: string,
     { body, idempotencyKey, timeout = timeoutMs }: { body?: Body; idempotencyKey?: string; timeout?: number } = {},
-  ): Promise<TossResult<Body>> {
+  ): Promise<GatewayResult<Body>> {
     const headers: Record<string, string> = { Authorization: `PortOne ${apiSecret}` };
     if (body) headers["Content-Type"] = "application/json";
     // 규격이 따옴표까지 요구한다.
@@ -170,7 +170,7 @@ export function createPortoneClient({
   }
 
   /** 결제 조회. failure 는 FAILED 일 때 결제사가 준 까닭이다. */
-  async function find(paymentId: string, options?: TossCallOptions): Promise<TossResult<TossPayment & { failure: string }>> {
+  async function find(paymentId: string, options?: CallOptions): Promise<GatewayResult<GatewayPayment & { failure: string }>> {
     const result = await call("GET", `/payments/${path(paymentId)}${query}`, { timeout: options?.timeoutMs });
     if (!result.ok) {
       return result.kind === "rejected" && result.code === "PAYMENT_NOT_FOUND" ? { ...result, code: "NOT_FOUND_PAYMENT" } : result;
@@ -187,12 +187,9 @@ export function createPortoneClient({
   }
 
   return {
-    provider: "portone",
-    idempotentCharge: false,
-
     /**
      * authKey 는 결제창이 준 빌링키다. 우리 상점·채널에서 이 고객이 발급한 키일 때만 받는다.
-     * 한 번 지운 키는 DELETED 로 조회되므로 once 를 따로 보지 않아도 지운 키를 다시 받지 않는다.
+     * 한 번 지운 키는 DELETED 로 조회되므로 다시 받지 않는다.
      */
     async issueBillingKey(authKey, customerKey, options) {
       const result = await call("GET", `/billing-keys/${path(authKey)}${query}`, { timeout: options?.timeoutMs });

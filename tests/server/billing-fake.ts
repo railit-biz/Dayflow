@@ -1,9 +1,9 @@
 import { TRIAL_DAYS } from "@/lib/payments/pricing";
-// 환불 테스트용 가짜 DB·토스. 실제 저장소의 조건부 갱신과 토스의 멱등키·취소 규칙을 흉내 낸다.
+// 환불 테스트용 가짜 DB·결제사. 실제 저장소의 조건부 갱신과 결제사(포트원)의 빌링키·취소 규칙을 흉내 낸다.
 import type { PlanTier } from "@/data/plan/types";
 import { isRenewing, type BillingSubscription } from "@/lib/billing/cycle";
 import { createBillingService, type BillingDeps, type BillingStore, type StoredPayment, type UpdateGuard } from "@/lib/billing/service";
-import type { TossBillingAuth, TossCancel, TossClient, TossPayment, TossResult } from "@/lib/billing/toss";
+import type { IssuedBillingKey, GatewayCancel, PaymentGateway, GatewayPayment, GatewayResult } from "@/lib/billing/gateway";
 
 export const DAY = 86_400_000;
 export const START = new Date("2026-12-23T03:00:00Z");
@@ -133,23 +133,22 @@ function memoryStore(now: () => Date) {
 const rejected = (status: number, code: string) => ({ ok: false, kind: "rejected", status, code, message: "" }) as const;
 const lost = { ok: false, kind: "unknown", reason: "network" } as const;
 
-function fakeToss(now: () => Date) {
-  const remote = new Map<string, TossPayment>();
-  const idempotent = new Map<string, TossResult<TossPayment>>();
+function fakeGateway(now: () => Date) {
+  const remote = new Map<string, GatewayPayment>();
+  const canceled = new Map<string, GatewayResult<GatewayPayment>>();
   const charges: string[] = [];
   /** 주문마다 실제로 승인된 카드. */
   const chargedWith = new Map<string, string>();
-  const issues = new Map<string, TossResult<TossBillingAuth>>();
   const cancels: Array<{ amount: number | undefined; reason: string; key: string }> = [];
   const deleted: string[] = [];
-  /** 청구·취소의 다음 동작. lost: 처리됐지만 응답을 못 받음. down: 처리되지 않고 응답도 없음. */
-  const next: { charge?: "lost" | "down" | string; cancel?: "lost" | "down" | string; lookup?: "down"; issue?: "lost" | TossResult<TossBillingAuth> } = {};
+  /** 청구·취소의 다음 동작. lost: 처리됐지만 응답을 못 받음. down: 처리되지 않고 응답도 없음. stuck: 결제사에서 끝나지 않고 멈춤(finish 로 끝낸다). */
+  const next: { charge?: "lost" | "down" | "stuck" | string; cancel?: "lost" | "down" | string; lookup?: "down"; issue?: "lost" | GatewayResult<IssuedBillingKey> } = {};
   let seq = 0;
 
   function cancelRemote(orderId: string, amount?: number, reason = "대시보드 취소") {
     const payment = remote.get(orderId)!;
     const cancelAmount = amount ?? payment.balanceAmount!;
-    const entry: TossCancel = {
+    const entry: GatewayCancel = {
       cancelAmount, cancelReason: reason, canceledAt: now().toISOString(), transactionKey: `cancel_${++seq}`, cancelStatus: "DONE",
     };
     const balanceAmount = payment.balanceAmount! - cancelAmount;
@@ -157,40 +156,35 @@ function fakeToss(now: () => Date) {
     remote.set(orderId, updated);
     return updated;
   }
-  const lookup = (found: TossPayment | undefined): TossResult<TossPayment> => {
+  const lookup = (found: GatewayPayment | undefined): GatewayResult<GatewayPayment> => {
     if (next.lookup === "down") return lost;
     return found ? { ok: true, data: { ...found } } : rejected(404, "NOT_FOUND_PAYMENT");
   };
-  const toss: TossClient = {
-    async issueBillingKey(authKey, customerKey, options) {
+  const gateway: PaymentGateway = {
+    // authKey 가 곧 결제창이 발급한 빌링키다. 지운 키는 다시 받지 않는다.
+    async issueBillingKey(authKey, customerKey) {
       const mode = next.issue;
       delete next.issue;
-      if (mode && mode !== "lost") return mode;
-      // authKey 는 한 번만 쓸 수 있다. 멱등키가 같은 재요청만 처음 응답을 다시 받는다.
-      const known = issues.get(authKey);
-      if (known) return options?.once ? rejected(400, "INVALID_REQUEST") : known;
-      const issued = { ok: true, data: { billingKey: `billing-key-${++seq}`, customerKey, card: { issuerCode: "61", cardType: "신용", number: `43301234****${seq}00*` } } } as const;
-      issues.set(authKey, issued);
-      return mode === "lost" ? lost : issued;
+      if (mode) return mode === "lost" ? lost : mode;
+      if (deleted.includes(authKey)) return rejected(409, "BILLING_KEY_ALREADY_DELETED");
+      return { ok: true, data: { billingKey: authKey, customerKey, label: `카카오페이 · ${authKey}` } };
     },
     async chargeBillingKey(req) {
+      // 늦게 다시 보낸 청구는 두 번 결제될 수 있다. 어떤 흐름에서도 같은 주문을 다시 보내면 안 된다.
+      if (charges.includes(req.orderId)) throw new Error(`같은 주문을 다시 청구했다: ${req.orderId}`);
       charges.push(req.orderId);
       const mode = next.charge;
       delete next.charge;
       if (mode === "down") return lost;
-      if (mode && mode !== "lost") return rejected(400, mode);
-      // 같은 멱등키면 지금 상태가 아니라 첫 응답을 돌려준다.
-      if (!idempotent.has(req.orderId)) {
-        if (deleted.includes(req.billingKey)) return rejected(400, "INVALID_BILL_KEY_REQUEST");
-        chargedWith.set(req.orderId, req.billingKey);
-        const payment: TossPayment = {
-          paymentKey: `pay_${req.orderId}`, orderId: req.orderId, status: "DONE", totalAmount: req.amount, balanceAmount: req.amount,
-          approvedAt: now().toISOString(), cancels: null, receipt: { url: `https://receipt.invalid/${req.orderId}` },
-        };
-        remote.set(req.orderId, payment);
-        idempotent.set(req.orderId, { ok: true, data: payment });
-      }
-      return mode === "lost" ? lost : idempotent.get(req.orderId)!;
+      if (mode && mode !== "lost" && mode !== "stuck") return rejected(402, mode);
+      if (deleted.includes(req.billingKey)) return rejected(404, "BILLING_KEY_NOT_FOUND");
+      chargedWith.set(req.orderId, req.billingKey);
+      const payment: GatewayPayment = {
+        paymentKey: req.orderId, orderId: req.orderId, status: mode === "stuck" ? "IN_PROGRESS" : "DONE", totalAmount: req.amount, balanceAmount: req.amount,
+        approvedAt: now().toISOString(), cancels: null, receipt: { url: `https://receipt.invalid/${req.orderId}` },
+      };
+      remote.set(req.orderId, payment);
+      return mode ? lost : { ok: true, data: payment };
     },
     paymentByOrderId: async (orderId) => lookup(remote.get(orderId)),
     paymentByKey: async (key) => lookup([...remote.values()].find((payment) => payment.paymentKey === key)),
@@ -200,35 +194,36 @@ function fakeToss(now: () => Date) {
       delete next.cancel;
       if (mode === "down") return lost;
       if (mode && mode !== "lost") return rejected(403, mode);
-      if (!idempotent.has(idempotencyKey)) {
+      if (!canceled.has(idempotencyKey)) {
         const payment = [...remote.values()].find((entry) => entry.paymentKey === paymentKey)!;
-        const result: TossResult<TossPayment> = payment.balanceAmount === 0
+        const result: GatewayResult<GatewayPayment> = payment.balanceAmount === 0
           ? rejected(400, "ALREADY_CANCELED_PAYMENT")
           : (amount ?? 0) > payment.balanceAmount!
             ? rejected(403, "NOT_CANCELABLE_AMOUNT")
             : { ok: true, data: cancelRemote(payment.orderId, amount, reason) };
-        idempotent.set(idempotencyKey, result);
+        canceled.set(idempotencyKey, result);
       }
-      return mode === "lost" ? lost : idempotent.get(idempotencyKey)!;
+      return mode === "lost" ? lost : canceled.get(idempotencyKey)!;
     },
     async deleteBillingKey(key) {
       deleted.push(key);
       return { ok: true, data: null };
     },
   };
-  return { toss, remote, idempotent, charges, chargedWith, cancels, deleted, next, cancelRemote };
+  const finish = (orderId: string, status: "DONE" | "ABORTED") => remote.set(orderId, { ...remote.get(orderId)!, status });
+  return { gateway, remote, finish, charges, chargedWith, cancels, deleted, next, cancelRemote };
 }
 
 export function setup() {
   let clock = START;
   let orders = 0;
   const memory = memoryStore(() => clock);
-  const fake = fakeToss(() => clock);
+  const fake = fakeGateway(() => clock);
   /** profiles 한 행. plan-sync 처럼 더 늦은 시각의 변경만 받고, 늦게 도착한 옛 변경은 할 일이 없는 것으로 본다. */
   const profile: { tier: PlanTier; at: number; down: boolean } = { tier: "free", at: 0, down: false };
   const deps: BillingDeps = {
     store: memory.store,
-    toss: fake.toss,
+    gateway: fake.gateway,
     async setPlan(_userId, tier, at) {
       if (profile.down) return false;
       if (at.getTime() < profile.at) return true;

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/data/auth";
 import { usePlanCheckout } from "@/data/plan/useUserPlan";
-import { checkoutTerms, openingLabel } from "@/lib/billing/messages";
+import { checkoutTerms, OPENING_LABEL } from "@/lib/billing/messages";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
 import { UpgradeContent } from "./upgrade/UpgradeContent";
@@ -31,7 +31,7 @@ export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
       error={offer ? notice : undefined}
       footer={offer ? (
         <Button variant="primary" size="lg" className={f.grow} disabled={busy} onClick={() => checkout(plan)}>
-          {busy ? openingLabel(view.kakaopay) : checkoutTerms(plan, view.trialAvailable, view.kakaopay).button}
+          {busy ? OPENING_LABEL : checkoutTerms(plan, view.trialAvailable).button}
         </Button>
       ) : view.retry && (
         <Button size="lg" className={f.grow} onClick={view.retry === "plan" ? retry : retryBilling}>다시 확인</Button>

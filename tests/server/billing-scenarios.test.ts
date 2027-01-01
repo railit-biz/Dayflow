@@ -1,6 +1,5 @@
-// 결제 상황 테스트. billing.test.ts 는 토스 클라이언트를 통째로 바꿔 서비스 로직을 보고,
-// 여기서는 실제 createTossClient 에 가짜 토스 서버(fetch)를 붙여 HTTP 응답부터 구독 반영까지 함께 본다.
-// 오류 코드와 상태 코드는 토스 문서의 "카드 자동결제 승인"·"카드 자동결제 빌링키 발급 요청" 표를 따른다.
+// 결제 상황 테스트. billing.test.ts 는 결제사 클라이언트를 통째로 바꿔 서비스 로직을 보고,
+// 여기서는 실제 createPortoneClient 에 가짜 포트원 서버(fetch)를 붙여 HTTP 응답부터 구독 반영까지 함께 본다.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,7 +8,7 @@ import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import type { PlanTier } from "@/data/plan/types";
 import { isRenewing, type BillingSubscription } from "@/lib/billing/cycle";
 import { createBillingService, type BillingStore } from "@/lib/billing/service";
-import { createTossClient } from "@/lib/billing/toss";
+import { createPortoneClient, PORTONE_KEYS } from "@/lib/billing/portone";
 import { GET as cron } from "../../app/api/cron/billing/route";
 
 const DAY = 86_400_000;
@@ -91,90 +90,89 @@ function memoryStore() {
 type Reply = { status: number; body: unknown };
 type Handler = (order: { orderId: string; amount: number }) => Reply | Promise<Reply>;
 
-const reject = (status: number, code: string): Reply => ({ status, body: { code, message: code } });
-const LIMIT_EXCEEDED = reject(403, "REJECT_CARD_PAYMENT");
-const STOPPED_CARD = reject(400, "INVALID_STOPPED_CARD");
+const STORE = "store-1";
+const CHANNEL = "channel-1";
+const reject = (status: number, type: string): Reply => ({ status, body: { type, message: type } });
+const paymentBody = (orderId: string, status: string, total = 3900, extra = {}) => ({
+  id: orderId, storeId: STORE, status, currency: "KRW", amount: { total, cancelled: 0 },
+  ...(status === "PAID" ? { paidAt: "2026-12-26T03:00:00Z" } : {}), ...extra,
+});
 
 /**
- * 가짜 토스 서버. 같은 멱등키로 다시 요청하면 처음 응답을 그대로 돌려주고,
- * 승인된 주문은 approved 에 한 번씩만 쌓인다(실제로 돈이 빠져나간 횟수).
- * 승인된 결제는 결제 키와 주문번호로 조회된다.
+ * 가짜 포트원 서버. 승인된 주문은 approved 에 쌓인다(실제로 돈이 빠져나간 횟수).
+ * 이미 승인된 주문을 다시 보내면 ALREADY_PAID 로 답한다. 빌링키는 지우기 전까지 이 고객의 것으로 조회된다.
  */
-function fakeToss() {
+function fakeGateway() {
   const approved: string[] = [];
-  const payments: Array<{ paymentKey: string; orderId: string; status: string; totalAmount: number; approvedAt: string }> = [];
-  const chargeKeys: string[] = [];
+  const payments = new Map<string, ReturnType<typeof paymentBody>>();
+  const sent: string[] = [];
   const deleted: string[] = [];
-  const replayed = new Map<string, Reply>();
   const charges: Handler[] = [];
-  const state: { issue?: Reply; lookup?: () => Promise<Response>; remove?: () => Promise<Response>; authFailure?: Reply } = {};
-  let issued = 0;
+  const state: { issue?: Reply; lookup?: () => Promise<Response>; remove?: () => Promise<Response>; authFailure?: Reply; lost?: boolean } = {};
 
   const approve: Handler = ({ orderId, amount }) => {
-    const payment = { paymentKey: `pay_${orderId}`, orderId, status: "DONE", totalAmount: amount, approvedAt: "2026-12-26T12:00:00+09:00" };
+    if (payments.get(orderId)?.status === "PAID") return reject(409, "ALREADY_PAID");
     approved.push(orderId);
-    payments.push(payment);
-    return { status: 200, body: payment };
+    payments.set(orderId, paymentBody(orderId, "PAID", amount));
+    return { status: 200, body: { payment: { pgTxId: "tx", paidAt: "2026-12-26T03:00:00Z" } } };
   };
-  const lookup = (pathname: string): Reply => {
-    const id = decodeURIComponent(pathname.split("/").at(-1)!);
-    const field = pathname.startsWith("/v1/payments/orders/") ? "orderId" : "paymentKey";
-    const payment = payments.find((entry) => entry[field] === id);
-    return payment ? { status: 200, body: payment } : reject(404, "NOT_FOUND_PAYMENT");
+  /** 카드사가 거절했다. 결제는 실패로 남고 응답은 502 다. */
+  const decline = (message: string): Handler => ({ orderId, amount }) => {
+    payments.set(orderId, paymentBody(orderId, "FAILED", amount, { failure: { pgMessage: message } }));
+    return reject(502, "PG_PROVIDER");
   };
   const send = ({ status, body }: Reply) => Response.json(body, { status });
 
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    const { pathname } = new URL(String(input));
-    // 키 검사는 멱등키보다 먼저다. 요청이 처리되지 않으므로 멱등키에도 남지 않는다.
+    const [, kind, path] = new URL(String(input)).pathname.split("/");
+    const id = decodeURIComponent(path);
     if (state.authFailure) return send(state.authFailure);
-    if (init?.method === "GET") return state.lookup ? state.lookup() : send(lookup(pathname));
-    if (init?.method === "DELETE") {
-      deleted.push(decodeURIComponent(pathname.split("/").at(-1)!));
-      return state.remove ? state.remove() : new Response(null, { status: 200 });
+    if (kind === "billing-keys") {
+      if (init?.method === "DELETE") {
+        deleted.push(id);
+        return state.remove ? state.remove() : Response.json({ deletedAt: "2026-12-26T03:00:00Z" });
+      }
+      return send(state.issue ?? { status: 200, body: {
+        status: deleted.includes(id) ? "DELETED" : "ISSUED", billingKey: id, storeId: STORE,
+        channels: [{ key: CHANNEL, type: "TEST" }], customer: { id: CUSTOMER }, methods: [],
+      } });
     }
-    const key = new Headers(init?.headers).get("idempotency-key");
-    assert.ok(key, "POST 요청에는 멱등키가 있어야 한다");
-    const body = JSON.parse(String(init?.body)) as { customerKey: string; orderId: string; amount: number };
-    const isCharge = !pathname.endsWith("/authorizations/issue");
-    if (isCharge) chargeKeys.push(key);
-    let reply = replayed.get(key);
-    if (!reply) {
-      reply = isCharge
-        ? await (charges.shift() ?? approve)(body)
-        : state.issue ?? { status: 200, body: { billingKey: `billing-key-${++issued}`, customerKey: body.customerKey, card: null } };
-      replayed.set(key, reply);
+    if (init?.method === "GET") {
+      if (state.lost) {
+        state.lost = false;
+        throw new TypeError("fetch failed");
+      }
+      if (state.lookup) return state.lookup();
+      const payment = payments.get(id);
+      return send(payment ? { status: 200, body: payment } : reject(404, "PAYMENT_NOT_FOUND"));
     }
-    return send(reply);
+    sent.push(id);
+    const body = JSON.parse(String(init?.body)) as { amount: { total: number } };
+    return send(await (charges.shift() ?? approve)({ orderId: id, amount: body.amount.total }));
   };
   return {
-    fetch, approve, approved, chargeKeys, deleted, state,
+    fetch, approve, decline, approved, payments, sent, deleted, state,
     next: (...handlers: Handler[]) => charges.push(...handlers),
-    /** 멱등키에 저장된 응답이 없는 상황(만료, 아직 처리 중)을 만든다. */
-    forget: (key: string) => replayed.delete(key),
+    /** 다음 청구를 처리하고 나서 응답과 바로 이어지는 조회를 모두 잃는다. */
+    lose: (handler: Handler = approve) => charges.push(async (order) => {
+      await handler(order);
+      state.lost = true;
+      throw new TypeError("fetch failed");
+    }),
   };
 }
 
-/** 토스는 승인했지만 응답이 오는 길에 끊긴다. */
-function loseResponse(toss: ReturnType<typeof fakeToss>): typeof globalThis.fetch {
-  let lost = false;
-  return async (input, init) => {
-    const res = await toss.fetch(input, init);
-    if (lost || !String(input).includes("/v1/billing/billing-key")) return res;
-    lost = true;
-    throw new TypeError("fetch failed");
-  };
-}
-
-function setup(options: { wrap?: (toss: ReturnType<typeof fakeToss>) => typeof globalThis.fetch } = {}) {
+function setup(options: { wrap?: (gateway: ReturnType<typeof fakeGateway>) => typeof globalThis.fetch } = {}) {
   const memory = memoryStore();
-  const toss = fakeToss();
+  const gateway = fakeGateway();
   const plan: { tier: PlanTier; fail: boolean } = { tier: "free", fail: false };
   let clock = new Date("2026-12-23T03:00:00Z");
   let orders = 0;
   const service = createBillingService({
     store: memory.store,
-    toss: createTossClient({ secretKey: "test_sk_example", fetch: options.wrap?.(toss) ?? toss.fetch }),
+    gateway: createPortoneClient({
+      storeId: STORE, channelKey: CHANNEL, apiSecret: "secret", test: true, lookupDelayMs: 0, fetch: options.wrap?.(gateway) ?? gateway.fetch,
+    }),
     setPlan: async (_userId, tier) => {
       if (plan.fail) return false;
       plan.tier = tier;
@@ -185,10 +183,10 @@ function setup(options: { wrap?: (toss: ReturnType<typeof fakeToss>) => typeof g
     newCustomerKey: () => CUSTOMER,
   });
   return {
-    ...memory, toss, plan, service,
+    ...memory, gateway, plan, service,
     row: () => memory.rows.get(USER)!,
     advance: (days: number) => { clock = new Date(clock.getTime() + days * DAY); },
-    register: async (authKey = "auth-key") => {
+    register: async (authKey = "billing-key-1") => {
       const prepared = await service.prepare(account, "month");
       return service.confirm(account, { authKey, customerKey: CUSTOMER, billing: "month", ticket: prepared.ok ? prepared.ticket : null });
     },
@@ -215,58 +213,55 @@ function trialUsed(options?: Parameters<typeof setup>[0]) {
 
 // ── 한도 초과 · 정지된 카드 ─────────────────────────────────────
 
-for (const [name, reply, code] of [
-  ["한도 초과", LIMIT_EXCEEDED, "REJECT_CARD_PAYMENT"],
-  ["정지된 카드", STOPPED_CARD, "INVALID_STOPPED_CARD"],
-] as const) {
-  test(`정기 청구: ${name} 응답이면 사유를 남기고 Pro 를 유지한 채 다음 날 새 주문으로 다시 청구한다`, async () => {
+for (const name of ["한도 초과", "정지된 카드"]) {
+  test(`정기 청구: ${name}로 거절되면 사유를 남기고 Pro 를 유지한 채 다음 날 새 주문으로 다시 청구한다`, async () => {
     const env = await dueToday();
-    env.toss.next(() => reply);
+    env.gateway.next(env.gateway.decline(name));
     assert.equal((await env.service.runDue()).failed, 1);
     assert.equal(env.row().status, "past_due");
     assert.equal(env.row().failedCount, 1);
     assert.equal(env.row().pendingOrderId, null);
-    assert.deepEqual(env.payments.get("pro_order_0001"), { status: "failed", code });
+    assert.deepEqual(env.payments.get("pro_order_0001"), { status: "failed", code: "PAYMENT_FAILED" });
     assert.equal(env.plan.tier, "pro");
     // 같은 날 다시 실행해도 카드를 또 긁지 않는다.
     await env.service.runDue();
-    assert.equal(env.toss.chargeKeys.length, 1);
+    assert.equal(env.gateway.sent.length, 1);
 
     env.advance(1);
     assert.equal((await env.service.runDue()).paid, 1);
-    assert.deepEqual(env.toss.chargeKeys, ["pro_order_0001", "pro_order_0002"]);
-    assert.deepEqual(env.toss.approved, ["pro_order_0002"]);
+    assert.deepEqual(env.gateway.sent, ["pro_order_0001", "pro_order_0002"]);
+    assert.deepEqual(env.gateway.approved, ["pro_order_0002"]);
   });
 
-  test(`재가입 즉시 청구: ${name} 응답이면 사유를 돌려주고 Pro 를 열지 않으며 카드를 지운다`, async () => {
+  test(`재가입 즉시 청구: ${name}로 거절되면 사유를 돌려주고 Pro 를 열지 않으며 카드를 지운다`, async () => {
     const env = trialUsed();
-    env.toss.next(() => reply);
-    assert.deepEqual(await env.register(), { ok: false, reason: "charge_failed", code, message: code });
+    env.gateway.next(env.gateway.decline(name));
+    assert.deepEqual(await env.register(), { ok: false, reason: "charge_failed", code: "PAYMENT_FAILED", message: name });
     assert.equal(env.row().status, "expired");
     assert.equal(env.row().billingKey, null);
     assert.equal(env.plan.tier, "free");
-    assert.deepEqual(env.toss.deleted, ["billing-key-1"]);
+    assert.deepEqual(env.gateway.deleted, ["billing-key-1"]);
     env.advance(1);
     await env.service.runDue();
-    assert.equal(env.toss.chargeKeys.length, 1);
+    assert.equal(env.gateway.sent.length, 1);
   });
 }
 
-test("카드 등록 단계에서 정지된 카드면 청구를 시도하지 않고 체험도 쓰지 않은 것으로 둔다", async () => {
+test("카드 등록 단계에서 발급되지 않은 빌링키면 청구를 시도하지 않고 체험도 쓰지 않은 것으로 둔다", async () => {
   const env = setup();
-  env.toss.state.issue = STOPPED_CARD;
+  env.gateway.state.issue = reject(404, "BILLING_KEY_NOT_FOUND");
   assert.deepEqual(await env.register(), {
-    ok: false, reason: "card_rejected", code: "INVALID_STOPPED_CARD", message: "INVALID_STOPPED_CARD",
+    ok: false, reason: "card_rejected", code: "BILLING_KEY_NOT_FOUND", message: "BILLING_KEY_NOT_FOUND",
   });
   assert.equal(env.row().trialUsed, false);
   assert.equal(env.plan.tier, "free");
-  assert.equal(env.toss.chargeKeys.length, 0);
+  assert.equal(env.gateway.sent.length, 0);
 });
 
 for (const [name, body] of [["빈 본문", ""], ["끊긴 본문", '{"billingKey":'], ["빌링키 없는 본문", "{}"]] as const) {
   test(`카드 등록 응답이 200 인데 ${name}이면 등록하지 않고 다시 시도할 수 있게 둔다`, async () => {
     const env = setup({ wrap: () => async () => new Response(body, { status: 200 }) });
-    assert.deepEqual(await env.register(), { ok: false, reason: "toss_unavailable" });
+    assert.deepEqual(await env.register(), { ok: false, reason: "gateway_unavailable" });
     assert.equal(env.row().status, "none");
     assert.equal(env.row().trialUsed, false);
     assert.equal(env.plan.tier, "free");
@@ -283,11 +278,11 @@ async function slowServer(t: TestContext, mode: "헤더 전" | "본문 도중") 
   const received: string[] = [];
   const asked: number[] = [];
   const server = createServer((req, res) => {
-    received.push(String(req.headers["idempotency-key"]));
+    received.push(`${req.method} ${req.url}`);
     req.resume();
     if (mode === "본문 도중") {
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.write('{"paymentKey":"pay_cut",');
+      res.write('{"payment":');
     }
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -306,21 +301,21 @@ async function slowServer(t: TestContext, mode: "헤더 전" | "본문 도중") 
 }
 
 for (const mode of ["헤더 전", "본문 도중"] as const) {
-  test(`정기 청구 시간 초과(${mode}): 결과를 모르는 것으로 두고 같은 주문으로 다시 확인한다`, async (t) => {
+  test(`정기 청구 시간 초과(${mode}): 결과를 모르는 것으로 두고 조회로 다시 확인한다`, async (t) => {
     const slow = await slowServer(t, mode);
     let hang = false;
     const env = await dueToday({
-      wrap: (toss) => async (input, init) => {
-        if (!hang) return toss.fetch(input, init);
-        await toss.fetch(input, init); // 토스는 승인을 끝냈지만 우리는 응답을 받지 못한다.
+      wrap: (gateway) => async (input, init) => {
+        if (!hang) return gateway.fetch(input, init);
+        await gateway.fetch(input, init); // 포트원은 승인을 끝냈지만 우리는 응답을 받지 못한다.
         return slow.slowFetch(input, init);
       },
     });
     hang = true;
     slow.asked.length = 0;
     assert.equal((await env.service.runDue()).unknown, 1);
-    assert.deepEqual(slow.received, ["pro_order_0001"]);
-    assert.ok(slow.asked.every((ms) => ms < 60_000), "함수 실행 시간(60초) 안에 끊어야 한다");
+    assert.deepEqual(slow.received, ["POST /payments/pro_order_0001/billing-key", "GET /payments/pro_order_0001"]);
+    assert.ok(slow.asked.reduce((sum, ms) => sum + ms, 0) < 60_000, "함수 실행 시간(60초) 안에 끊어야 한다");
     assert.equal(env.row().pendingOrderId, "pro_order_0001");
     assert.equal(env.row().failedCount, 0);
     assert.equal(env.payments.get("pro_order_0001")!.status, "pending");
@@ -329,7 +324,7 @@ for (const mode of ["헤더 전", "본문 도중"] as const) {
     hang = false;
     env.advance(1);
     assert.equal((await env.service.runDue()).paid, 1);
-    assert.deepEqual(env.toss.approved, ["pro_order_0001"], "돈은 한 번만 빠져나간다");
+    assert.deepEqual(env.gateway.approved, ["pro_order_0001"], "돈은 한 번만 빠져나간다");
     assert.equal(env.row().pendingOrderId, null);
   });
 }
@@ -337,7 +332,7 @@ for (const mode of ["헤더 전", "본문 도중"] as const) {
 test("카드 등록 시간 초과: Pro 를 열지 않고 다시 시도할 수 있게 둔다", async (t) => {
   const slow = await slowServer(t, "헤더 전");
   const env = setup({ wrap: () => slow.slowFetch });
-  assert.deepEqual(await env.register(), { ok: false, reason: "toss_unavailable" });
+  assert.deepEqual(await env.register(), { ok: false, reason: "gateway_unavailable" });
   assert.equal(env.row().status, "none");
   assert.equal(env.row().trialUsed, false);
   assert.equal(env.plan.tier, "free");
@@ -345,13 +340,13 @@ test("카드 등록 시간 초과: Pro 를 열지 않고 다시 시도할 수 �
 
 test("시간 초과는 실패 횟수에 넣지 않아 만료를 앞당기지 않는다", async () => {
   const env = await dueToday();
-  env.toss.next(() => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED);
+  env.gateway.next(env.gateway.decline("한도 초과"), env.gateway.decline("한도 초과"));
   await env.service.runDue();
   env.advance(1);
   await env.service.runDue();
   assert.equal(env.row().failedCount, 2);
   env.advance(1);
-  env.toss.next(() => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); });
+  env.gateway.next(() => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); });
   assert.equal((await env.service.runDue()).unknown, 1);
   assert.equal(env.row().failedCount, 2);
   assert.equal(env.row().status, "past_due");
@@ -360,20 +355,21 @@ test("시간 초과는 실패 횟수에 넣지 않아 만료를 앞당기지 않
 
 // ── 중복 청구 ───────────────────────────────────────────────────
 
-test("응답을 잃은 재가입 청구는 다시 등록해도 새로 청구하지 않고, 청구 작업이 같은 주문으로 확인한다", async () => {
-  const env = trialUsed({ wrap: loseResponse });
+test("응답을 잃은 재가입 청구는 다시 등록해도 새로 청구하지 않고, 청구 작업이 조회로 확인한다", async () => {
+  const env = trialUsed();
+  env.gateway.lose();
   assert.deepEqual(await env.register(), { ok: false, reason: "pending" });
   assert.equal(env.plan.tier, "free");
-  assert.deepEqual(await env.register("auth-key-2"), { ok: false, reason: "pending" });
+  assert.deepEqual(await env.register("billing-key-2"), { ok: false, reason: "pending" });
   assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(env.toss.chargeKeys, ["pro_order_0001", "pro_order_0001"]);
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+  assert.deepEqual(env.gateway.sent, ["pro_order_0001"]);
+  assert.deepEqual(env.gateway.approved, ["pro_order_0001"]);
   assert.equal(env.plan.tier, "pro");
 });
 
 test("응답을 잃은 재가입 청구가 거절로 확인되면 Pro 를 열지 않고 카드를 지운 뒤 더 청구하지 않는다", async () => {
-  const env = trialUsed({ wrap: loseResponse });
-  env.toss.next(() => LIMIT_EXCEEDED);
+  const env = trialUsed();
+  env.gateway.lose(env.gateway.decline("한도 초과"));
   assert.deepEqual(await env.register(), { ok: false, reason: "pending" });
   assert.equal((await env.service.runDue()).failed, 1);
   assert.equal(env.row().status, "expired");
@@ -381,22 +377,23 @@ test("응답을 잃은 재가입 청구가 거절로 확인되면 Pro 를 열지
   assert.equal(env.plan.tier, "free");
   env.advance(1);
   await env.service.runDue();
-  assert.deepEqual(env.toss.approved, []);
-  assert.equal(env.toss.chargeKeys.length, 2);
+  assert.deepEqual(env.gateway.approved, []);
+  assert.equal(env.gateway.sent.length, 1);
 });
 
 test("결과를 모르는 주문을 두 실행이 동시에 확인해도 돈은 한 번만 빠지고 한 번만 반영한다", async () => {
-  const env = await dueToday({ wrap: loseResponse });
+  const env = await dueToday();
+  env.gateway.lose();
   assert.equal((await env.service.runDue()).unknown, 1);
   env.advance(1);
   const [first, second] = await Promise.all([env.service.runDue(), env.service.runDue()]);
   assert.equal(first.paid + second.paid, 1);
-  assert.deepEqual([...new Set(env.toss.chargeKeys)], ["pro_order_0001"]);
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+  assert.deepEqual(env.gateway.sent, ["pro_order_0001"]);
+  assert.deepEqual(env.gateway.approved, ["pro_order_0001"]);
   assert.equal(env.row().nextChargeAt, "2027-01-30T03:00:00.000Z");
 });
 
-test("승인 뒤 저장에 실패해도 다음 실행이 같은 주문으로 반영하고 다시 청구하지 않는다", async () => {
+test("승인 뒤 저장에 실패해도 다음 실행이 조회로 반영하고 다시 청구하지 않는다", async () => {
   const env = await dueToday();
   const update = env.store.update;
   env.store.update = async (userId, patch, guard) => {
@@ -407,42 +404,40 @@ test("승인 뒤 저장에 실패해도 다음 실행이 같은 주문으로 반
   assert.equal(env.row().pendingOrderId, "pro_order_0001");
   env.store.update = update;
   assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+  assert.deepEqual(env.gateway.approved, ["pro_order_0001"]);
   assert.equal(env.row().status, "active");
 });
 
-test("이미 승인된 주문이라는 응답이면 조회해서 반영하고 새로 청구하지 않는다", async () => {
+test("이미 결제된 주문이라는 응답이면 조회해서 반영하고 새로 청구하지 않는다", async () => {
   const env = await dueToday();
-  env.toss.next(() => reject(400, "DUPLICATED_ORDER_ID"));
-  env.toss.state.lookup = async () => Response.json({
-    paymentKey: "pay_before", orderId: "pro_order_0001", status: "DONE", totalAmount: 3900, approvedAt: "2026-12-26T12:00:00+09:00",
-  });
+  env.gateway.approve({ orderId: "pro_order_0001", amount: 3900 });
   assert.equal((await env.service.runDue()).paid, 1);
   assert.equal(env.row().status, "active");
-  assert.equal(env.toss.chargeKeys.length, 1);
+  assert.deepEqual(env.gateway.sent, ["pro_order_0001"]);
+  assert.deepEqual(env.gateway.approved, ["pro_order_0001"]);
 });
 
 // ── 3회 실패 만료 ───────────────────────────────────────────────
 
-test("세 번 연달아 실패하면 Pro 와 카드를 지우고, 토스 카드 삭제가 실패해도 그 뒤로 청구하지 않는다", async () => {
+test("세 번 연달아 실패하면 Pro 와 카드를 지우고, 결제 수단 삭제가 실패해도 그 뒤로 청구하지 않는다", async () => {
   const env = await dueToday();
-  env.toss.state.remove = async () => { throw new TypeError("fetch failed"); };
-  env.toss.next(() => LIMIT_EXCEEDED, () => STOPPED_CARD, () => LIMIT_EXCEEDED);
+  env.gateway.state.remove = async () => { throw new TypeError("fetch failed"); };
+  env.gateway.next(env.gateway.decline("한도 초과"), env.gateway.decline("정지된 카드"), env.gateway.decline("한도 초과"));
   for (const expected of ["past_due", "past_due", "expired"]) {
     await env.service.runDue();
     assert.equal(env.row().status, expected);
     assert.equal(env.plan.tier, expected === "expired" ? "free" : "pro");
     env.advance(1);
   }
-  assert.deepEqual(env.toss.deleted, ["billing-key-1"]);
+  assert.deepEqual(env.gateway.deleted, ["billing-key-1"]);
   assert.equal(env.row().billingKey, null);
   assert.equal(env.row().nextChargeAt, null);
   for (let day = 0; day < 40; day += 1) {
     await env.service.runDue();
     env.advance(1);
   }
-  assert.equal(env.toss.chargeKeys.length, 3);
-  assert.deepEqual(env.toss.approved, []);
+  assert.equal(env.gateway.sent.length, 3);
+  assert.deepEqual(env.gateway.approved, []);
   // 만료된 뒤 상태를 조회해도 Pro 가 되살아나지 않는다.
   await env.service.status(account);
   assert.equal(env.plan.tier, "free");
@@ -450,7 +445,7 @@ test("세 번 연달아 실패하면 Pro 와 카드를 지우고, 토스 카드 
 
 test("두 번 실패한 뒤 성공하면 횟수를 0 으로 되돌려 다음 달에 다시 세 번까지 기다린다", async () => {
   const env = await dueToday();
-  env.toss.next(() => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED);
+  env.gateway.next(env.gateway.decline("한도 초과"), env.gateway.decline("한도 초과"));
   await env.service.runDue();
   env.advance(1);
   await env.service.runDue();
@@ -461,7 +456,7 @@ test("두 번 실패한 뒤 성공하면 횟수를 0 으로 되돌려 다음 달
   assert.equal(env.row().nextChargeAt, "2027-01-30T03:00:00.000Z", "늦게 결제돼도 원래 결제일을 지킨다");
 
   env.advance(30);
-  env.toss.next(() => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED);
+  env.gateway.next(env.gateway.decline("한도 초과"), env.gateway.decline("한도 초과"), env.gateway.decline("한도 초과"));
   for (const expected of ["past_due", "past_due", "expired"]) {
     await env.service.runDue();
     assert.equal(env.row().status, expected);
@@ -471,9 +466,9 @@ test("두 번 실패한 뒤 성공하면 횟수를 0 으로 되돌려 다음 달
 
 // ── cron 인증 ───────────────────────────────────────────────────
 
-function cronEnv(t: TestContext, values: { toss?: string; secret?: string }) {
-  const env = {
-    TOSS_SECRET_KEY: values.toss, CRON_SECRET: values.secret,
+function cronEnv(t: TestContext, values: { portone?: boolean; secret?: string }) {
+  const env: Record<string, string | undefined> = {
+    ...Object.fromEntries(PORTONE_KEYS.map((key) => [key, values.portone ? "x" : undefined])), CRON_SECRET: values.secret,
     NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid", SUPABASE_SERVICE_ROLE_KEY: "local-service-role",
   };
   const before = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
@@ -498,15 +493,15 @@ const callCron = (authorization?: string) =>
 test("cron: CRON_SECRET 이 없으면 어떤 헤더로도 실행하지 않는다", async (t) => {
   for (const secret of [undefined, ""]) {
     await t.test(secret === undefined ? "없음" : "빈 값", async (t) => {
-      const requests = cronEnv(t, { toss: "test_sk_example", secret });
+      const requests = cronEnv(t, { portone: true, secret });
       for (const header of [undefined, "Bearer ", "Bearer undefined"]) assert.equal((await callCron(header)).status, 503);
       assert.deepEqual(requests, []);
     });
   }
 });
 
-test("cron: 비밀값이 없거나 틀리면 401 이고 DB·토스를 부르지 않는다", async (t) => {
-  const requests = cronEnv(t, { toss: "test_sk_example", secret: "cron-secret-value" });
+test("cron: 비밀값이 없거나 틀리면 401 이고 DB·포트원을 부르지 않는다", async (t) => {
+  const requests = cronEnv(t, { portone: true, secret: "cron-secret-value" });
   for (const header of [
     undefined, "", "Bearer", "Bearer ", "cron-secret-value", "Basic cron-secret-value",
     "Bearer cron-secret-valuE", "Bearer cron-secret-valu", "Bearer cron-secret-value-more",
@@ -520,7 +515,7 @@ test("cron: 비밀값이 없거나 틀리면 401 이고 DB·토스를 부르지 
 
 test("cron: 비밀값이 맞으면 청구 작업을 실행하고, 결제를 켜지 않은 배포는 건너뛴다", async (t) => {
   await t.test("실행", async (t) => {
-    const requests = cronEnv(t, { toss: "test_sk_example", secret: "cron-secret-value" });
+    const requests = cronEnv(t, { portone: true, secret: "cron-secret-value" });
     const res = await callCron("Bearer cron-secret-value");
     assert.equal(res.status, 200);
     const counts = (await res.json()) as Record<string, unknown>;
@@ -538,124 +533,73 @@ test("cron: 비밀값이 맞으면 청구 작업을 실행하고, 결제를 켜�
 // ── 결과를 모르는 주문 ──────────────────────────────────────────
 // 확실한 답을 받을 때까지 새 주문으로 청구하지 않는다.
 
-test("결과를 모르는 주문을 다시 물을 때 토스 키 오류(401)가 나도 그 주문을 버리지 않는다", async () => {
-  const env = await dueToday({ wrap: loseResponse });
-  assert.equal((await env.service.runDue()).unknown, 1); // 승인됐지만 응답을 잃었다.
-  env.advance(1);
-  env.toss.state.authFailure = reject(401, "UNAUTHORIZED_KEY");
-  assert.equal((await env.service.runDue()).halted, true, "키가 틀리면 나머지도 실패하므로 멈춘다");
-  assert.equal(env.row().pendingOrderId, "pro_order_0001");
-  assert.equal(env.payments.get("pro_order_0001")!.status, "pending");
-  env.toss.state.authFailure = undefined;
-  env.advance(1);
-  await env.service.runDue();
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
-});
-
-test("이미 승인된 주문의 조회 응답이 도중에 끊기면 거절로 보지 않는다", async () => {
-  const env = await dueToday({ wrap: loseResponse });
-  assert.equal((await env.service.runDue()).unknown, 1);
-  // 멱등키가 만료된 뒤처럼, 다시 요청하면 이미 승인된 주문이라고 답한다.
-  env.advance(1);
-  env.toss.state.lookup = async () => new Response('{"paymentKey":', { status: 200 });
-  env.toss.forget("pro_order_0001");
-  env.toss.next(() => reject(400, "DUPLICATED_ORDER_ID"));
-  await env.service.runDue();
-  env.advance(1);
-  await env.service.runDue();
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
-});
-
-test("결과를 모르는 주문을 다시 물을 때 일시적인 거절이 와도 그 주문을 버리지 않는다", async () => {
-  const env = await dueToday({ wrap: loseResponse });
-  assert.equal((await env.service.runDue()).unknown, 1);
-  env.toss.state.authFailure = reject(403, "FORBIDDEN_CONSECUTIVE_REQUEST");
-  assert.equal((await env.service.runDue()).unknown, 1);
-  env.toss.state.authFailure = undefined;
-  assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
-});
-
 for (const [name, reply] of [
-  ["키 오류(401)", reject(401, "UNAUTHORIZED_KEY")],
-  ["권한 오류(403)", reject(403, "FORBIDDEN_REQUEST")],
-  ["다른 이유의 404", reject(404, "NOT_FOUND_MERCHANT")],
-  ["아직 끝나지 않은 결제", { status: 200, body: { paymentKey: "pay_1", orderId: "pro_order_0001", status: "IN_PROGRESS", totalAmount: 3900, approvedAt: null } }],
+  ["키 오류(401)", reject(401, "UNAUTHORIZED")],
+  ["권한 오류(403)", reject(403, "FORBIDDEN")],
+  ["다른 이유의 404", reject(404, "STORE_NOT_FOUND")],
+  ["서버 오류(500)", reject(500, "INTERNAL")],
+  ["아직 끝나지 않은 결제", { status: 200, body: paymentBody("pro_order_0001", "PAY_PENDING") }],
+  ["다른 상점의 결제", { status: 200, body: { ...paymentBody("pro_order_0001", "FAILED"), storeId: "store-2" } }],
+  ["끊긴 본문", null],
 ] as const) {
-  test(`이미 승인된 주문의 조회가 ${name}이면 거절로 보지 않고, 조회가 되면 그 주문을 반영한다`, async () => {
-    const env = await dueToday({ wrap: loseResponse });
+  test(`결과를 모르는 주문의 조회가 ${name}이면 그 주문을 버리지 않고, 조회가 되면 반영한다`, async () => {
+    const env = await dueToday();
+    env.gateway.lose();
     assert.equal((await env.service.runDue()).unknown, 1);
-    env.advance(1);
-    env.toss.forget("pro_order_0001");
-    env.toss.next(() => reject(400, "DUPLICATED_ORDER_ID"));
-    env.toss.state.lookup = async () => Response.json(reply.body, { status: reply.status });
-    assert.equal((await env.service.runDue()).unknown, 1);
-    assert.equal(env.row().pendingOrderId, "pro_order_0001");
-    assert.equal(env.row().failedCount, 0);
-    env.toss.state.lookup = undefined;
+    env.gateway.state.lookup = async () =>
+      reply ? Response.json(reply.body, { status: reply.status }) : new Response('{"id":', { status: 200 });
+    for (let day = 0; day < 2; day += 1) {
+      env.advance(1);
+      const result = await env.service.runDue();
+      assert.deepEqual([result.paid, result.failed, result.retry], [0, 0, 0]);
+      assert.equal(env.row().pendingOrderId, "pro_order_0001");
+      assert.equal(env.payments.get("pro_order_0001")!.status, "pending");
+      assert.equal(env.row().failedCount, 0);
+    }
+    env.gateway.state.lookup = undefined;
     assert.equal((await env.service.runDue()).paid, 1);
-    assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+    assert.deepEqual(env.gateway.sent, ["pro_order_0001"]);
+    assert.deepEqual(env.gateway.approved, ["pro_order_0001"]);
   });
 }
 
-test("멱등키가 만료된 뒤 다시 물어 카드 거절이 와도, 처음 요청이 승인돼 있으면 결제로 반영한다", async () => {
-  const env = await dueToday({ wrap: loseResponse });
-  assert.equal((await env.service.runDue()).unknown, 1);
-  env.advance(16);
-  env.toss.forget("pro_order_0001");
-  env.toss.next(() => STOPPED_CARD);
-  assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
+test("처음 보낸 청구가 키 오류면 나머지도 실패하므로 멈추고, 고객의 실패로 세지 않는다", async () => {
+  const env = await dueToday();
+  env.gateway.state.authFailure = reject(401, "UNAUTHORIZED");
+  assert.equal((await env.service.runDue()).halted, true);
   assert.equal(env.row().failedCount, 0);
+  assert.equal(env.plan.tier, "pro");
+  env.gateway.state.authFailure = undefined;
+  env.advance(1);
+  assert.equal((await env.service.runDue()).paid, 1);
+  assert.equal(env.gateway.approved.length, 1);
 });
 
 test("승인에 실패한 결제로 조회되면 거절로 확정하고 다음 날 새 주문으로 청구한다", async () => {
   const env = await dueToday();
-  env.toss.next(() => { throw new TypeError("fetch failed"); }, () => LIMIT_EXCEEDED);
+  env.gateway.lose(env.gateway.decline("한도 초과"));
   assert.equal((await env.service.runDue()).unknown, 1);
-  env.toss.state.lookup = async () => Response.json({ paymentKey: "pay_1", orderId: "pro_order_0001", status: "ABORTED", totalAmount: 3900, approvedAt: null });
   assert.equal((await env.service.runDue()).failed, 1);
-  assert.deepEqual(env.payments.get("pro_order_0001"), { status: "failed", code: "REJECT_CARD_PAYMENT" });
-  env.toss.state.lookup = undefined;
+  assert.equal(env.payments.get("pro_order_0001")!.status, "failed");
   env.advance(1);
   assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(env.toss.approved, ["pro_order_0002"]);
+  assert.deepEqual(env.gateway.approved, ["pro_order_0002"]);
 });
 
-test("처음 보낸 청구에 처리 중(DUPLICATED_REQUEST)이라고 답해도 새 주문으로 청구하지 않는다", async () => {
+test("같은 요청이 처리 중이라는 응답이면 승인될 때까지 새 주문으로 청구하지 않는다", async () => {
   const env = await dueToday();
-  env.toss.next((order) => {
-    env.toss.approve(order);
-    return reject(400, "DUPLICATED_REQUEST");
+  env.gateway.next(({ orderId }) => {
+    env.gateway.payments.set(orderId, paymentBody(orderId, "PAY_PENDING"));
+    return reject(409, "IDEMPOTENCY_OUTSTANDING_REQUEST");
   });
-  assert.equal((await env.service.runDue()).unknown, 1);
-  assert.equal(env.row().pendingOrderId, "pro_order_0001");
-  // 같은 응답이 되풀이돼도 조회로 승인을 확인한다.
-  assert.equal((await env.service.runDue()).paid, 1);
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
-});
-
-test("결과를 모르는 주문을 토스가 찾지 못해도, 거절 응답이 아니면 새 주문으로 청구하지 않는다", async () => {
-  const env = await dueToday();
-  const processing = () => reject(400, "ALREADY_PROCESSING_REQUEST");
-  env.toss.next(processing);
   for (let day = 0; day < 3; day += 1) {
     assert.equal((await env.service.runDue()).unknown, 1);
     env.advance(1);
   }
-  assert.deepEqual([...new Set(env.toss.chargeKeys)], ["pro_order_0001"]);
+  env.gateway.payments.set("pro_order_0001", paymentBody("pro_order_0001", "PAID"));
+  assert.equal((await env.service.runDue()).paid, 1);
+  assert.deepEqual(env.gateway.sent, ["pro_order_0001"]);
   assert.equal(env.row().failedCount, 0);
-});
-
-test("같은 주문이 처리 중이라는 응답(ALREADY_PROCESSING_REQUEST)이면 선점을 풀지 않는다", async () => {
-  const env = await dueToday({ wrap: loseResponse });
-  assert.equal((await env.service.runDue()).unknown, 1);
-  env.toss.forget("pro_order_0001");
-  env.toss.next(() => reject(400, "ALREADY_PROCESSING_REQUEST"));
-  await env.service.runDue();
-  env.advance(1);
-  await env.service.runDue();
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
 });
 
 // ── 겹친 카드 등록 ──────────────────────────────────────────────
@@ -663,24 +607,24 @@ test("같은 주문이 처리 중이라는 응답(ALREADY_PROCESSING_REQUEST)이
 test("등록 완료 주소가 겹쳐 열려도 방금 등록한 카드를 지우지 않는다", async () => {
   const env = setup();
   await env.service.prepare(account, "month");
-  const input = { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" as const, ticket: null };
+  const input = { authKey: "billing-key-1", customerKey: CUSTOMER, billing: "month" as const, ticket: null };
   const results = await Promise.all([env.service.confirm(account, input), env.service.confirm(account, input)]);
   assert.equal(results.filter((result) => result.ok).length, 1);
   assert.deepEqual(results.find((result) => !result.ok), { ok: false, reason: "already_subscribed" });
   assert.equal(env.row().billingKey, "billing-key-1");
-  assert.deepEqual(env.toss.deleted, []);
+  assert.deepEqual(env.gateway.deleted, []);
 });
 
 test("재가입 등록 주소가 겹쳐 열려도 카드를 지우지 않고 한 번만 청구한다", async () => {
   const env = trialUsed();
   const prepared = await env.service.prepare(account, "month");
   assert.ok(prepared.ok);
-  const input = { authKey: "auth-key", customerKey: CUSTOMER, billing: "month" as const, ticket: prepared.ticket };
+  const input = { authKey: "billing-key-1", customerKey: CUSTOMER, billing: "month" as const, ticket: prepared.ticket };
   const results = await Promise.all([env.service.confirm(account, input), env.service.confirm(account, input)]);
   assert.deepEqual(results.filter((result) => result.ok), [{ ok: true, status: "active" }]);
   assert.deepEqual(results.find((result) => !result.ok), { ok: false, reason: "pending" });
-  assert.deepEqual(env.toss.approved, ["pro_order_0001"]);
-  assert.deepEqual(env.toss.deleted, []);
+  assert.deepEqual(env.gateway.approved, ["pro_order_0001"]);
+  assert.deepEqual(env.gateway.deleted, []);
   assert.equal(env.row().billingKey, "billing-key-1");
 });
 
@@ -694,9 +638,9 @@ test("카드를 저장하지 못하면 새 카드를 지우고, 저장은 됐는
       if (committed) await update(...args);
       throw new Error("db down");
     };
-    const result = await env.service.confirm(account, { authKey: "auth-key", customerKey: CUSTOMER, billing: "month", ticket: null });
+    const result = await env.service.confirm(account, { authKey: "billing-key-1", customerKey: CUSTOMER, billing: "month", ticket: null });
     assert.deepEqual(result, committed ? { ok: true, status: "trialing" } : { ok: false, reason: "store_error" });
-    assert.deepEqual(env.toss.deleted, committed ? [] : ["billing-key-1"]);
+    assert.deepEqual(env.gateway.deleted, committed ? [] : ["billing-key-1"]);
     assert.equal(env.plan.tier, committed ? "pro" : "free");
   }
 });
@@ -705,7 +649,7 @@ test("카드를 저장하지 못하면 새 카드를 지우고, 저장은 됐는
 
 test("만료할 때 플랜 반영이 한 번 실패해도 다음 실행이 Pro 를 끈다", async () => {
   const env = await dueToday();
-  env.toss.next(() => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED);
+  env.gateway.next(env.gateway.decline("한도 초과"), env.gateway.decline("한도 초과"), env.gateway.decline("한도 초과"));
   for (let day = 0; day < 3; day += 1) {
     env.plan.fail = day === 2;
     await env.service.runDue();
@@ -717,9 +661,9 @@ test("만료할 때 플랜 반영이 한 번 실패해도 다음 실행이 Pro �
   assert.equal(env.plan.tier, "free");
 });
 
-test("만료할 때 토스 카드 삭제가 늦어져도 함수 실행 시간 안에 Pro 를 끈다", async (t) => {
+test("만료할 때 결제 수단 삭제가 늦어져도 함수 실행 시간 안에 Pro 를 끈다", async (t) => {
   const env = await dueToday();
-  env.toss.next(() => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED, () => LIMIT_EXCEEDED);
+  env.gateway.next(env.gateway.decline("한도 초과"), env.gateway.decline("한도 초과"), env.gateway.decline("한도 초과"));
   await env.service.runDue();
   env.advance(1);
   await env.service.runDue();
@@ -731,9 +675,9 @@ test("만료할 때 토스 카드 삭제가 늦어져도 함수 실행 시간 �
     return timeout(ms);
   });
   let tierWhileDeleting: PlanTier | undefined;
-  env.toss.state.remove = async () => {
+  env.gateway.state.remove = async () => {
     tierWhileDeleting = env.plan.tier;
-    return new Response(null, { status: 200 });
+    return Response.json({});
   };
   await env.service.runDue();
   assert.equal(env.row().status, "expired");

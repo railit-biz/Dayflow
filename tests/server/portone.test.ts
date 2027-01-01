@@ -9,7 +9,7 @@ import { billingDepsFromEnv } from "@/lib/billing/server";
 import { reconcilePortoneOrder } from "@/lib/billing/portone-webhook";
 import { createBillingService } from "@/lib/billing/service";
 import { billingSetupProblem } from "@/lib/billing/setup";
-import { cardLabelOf, classifyRejection } from "@/lib/billing/toss";
+import { cardLabelOf, classifyRejection } from "@/lib/billing/gateway";
 import { parseRefundArgs, runRefund } from "../../scripts/lib/refund-command";
 import { account, paidEnv, setup, subscribe } from "./billing-fake";
 
@@ -237,7 +237,7 @@ function service() {
     if (mode === "declined") return error(502, "PG_PROVIDER", { pgCode: "-1", pgMessage: "거절" });
     return mode === "lost" ? "down" : { json: { payment: {} } };
   });
-  const deps = { ...env.deps, toss: portone };
+  const deps = { ...env.deps, gateway: portone };
   return { ...env, deps, service: createBillingService(deps), remote: payments, next, sent, removed };
 }
 async function trialEnded() {
@@ -296,7 +296,6 @@ test("결과를 모르는 청구는 다음 날 다시 보내지 않고 조회로
 
 test("재가입 즉시 청구의 결과가 끝내 없으면 카드를 지우고 다시 등록할 수 있다", async () => {
   const env = await paidEnv();
-  env.toss.idempotentCharge = false;
   await env.service.cancel("user-1");
   env.advance(40);
   await env.service.runDue();
@@ -345,31 +344,28 @@ test("환불 명령은 부분 취소를 기록하고, 대기 중인 취소는 �
 const keys = { PORTONE_STORE_ID: "store-1", PORTONE_CHANNEL_KEY: "channel-1", PORTONE_API_SECRET: "api-secret", PORTONE_WEBHOOK_SECRET: "whsec_x" };
 
 test("키가 하나라도 있으면 포트원이고, 일부만 있으면 결제를 닫는다", async () => {
-  assert.equal(usesPortone({ TOSS_SECRET_KEY: "test_sk_x", PORTONE_TEST: "1" }), false);
+  assert.equal(usesPortone({ PORTONE_TEST: "1" }), false);
   for (const key of Object.keys(keys)) {
     assert.equal(usesPortone({ [key]: "x" }), true);
     assert.equal(portoneConfigFromEnv({ ...keys, [key]: "" }), null);
   }
   const saved = { ...process.env };
-  for (const key of ["TOSS_SECRET_KEY", "CRON_SECRET", "PORTONE_TEST", ...Object.keys(keys)]) delete process.env[key];
+  for (const key of ["CRON_SECRET", "PORTONE_TEST", ...Object.keys(keys)]) delete process.env[key];
   try {
     Object.assign(process.env, { NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:1", SUPABASE_SERVICE_ROLE_KEY: "x" });
     const run = () => runCron(new Request("https://app.test/api/cron/billing"));
     assert.deepEqual(await (await run()).json(), { skipped: "not_configured" });
-    process.env.TOSS_SECRET_KEY = "test_sk_x";
-    assert.equal(billingDepsFromEnv()?.toss.idempotentCharge, undefined);
     process.env.PORTONE_API_SECRET = "x";
     assert.equal(billingDepsFromEnv(), null);
-    delete process.env.TOSS_SECRET_KEY;
     assert.equal((await run()).status, 503);
     Object.assign(process.env, keys);
-    assert.equal(billingDepsFromEnv()?.toss.idempotentCharge, false);
+    assert.ok(billingDepsFromEnv());
   } finally {
     process.env = saved;
   }
 });
 
-test("운영에 테스트 표시가 있거나 개발에 없으면 카드 등록을 막는다", () => {
+test("운영에 테스트 표시가 있거나 개발에 없으면 결제 수단 등록을 막는다", () => {
   const live = { ...keys, CRON_SECRET: "cron" };
   assert.equal(billingSetupProblem(live, true), null);
   assert.match(billingSetupProblem({ ...live, PORTONE_TEST: "1" }, true) ?? "", /PORTONE_TEST/);
@@ -443,17 +439,6 @@ test("결과를 모르는 재가입 청구는 승인 웹훅이 오면 조회로 
   assert.equal(env.sent.filter((id) => id === order).length, 1);
 });
 
-test("청구를 다시 보내는 토스에서는 웹훅이 결과를 모르는 주문을 건드리지 않는다", async () => {
-  const env = setup();
-  await subscribe(env);
-  env.advance(TRIAL_DAYS);
-  env.next.charge = "lost";
-  await env.service.runDue();
-  await env.service.settlePending("pro_order_0001");
-  assert.equal(env.row().pendingOrderId, "pro_order_0001");
-  assert.equal(env.charges.length, 1);
-});
-
 test("지난 결제의 취소가 대기 중이면 다음 기간을 청구하지 않고, 끝나면 환불로 처리한다", async () => {
   const env = await trialEnded();
   await env.service.runDue();
@@ -476,25 +461,25 @@ test("지난 결제의 취소가 대기 중이면 다음 기간을 청구하지 
   assert.equal((await failed.service.runDue()).paid, 1);
 });
 
-/** 토스로 쓰던 DB 에 포트원 키를 넣은 상태로 바꾼다. */
-function switchToPortone(toss: ReturnType<typeof setup>) {
+/** 예전 토스 구독과 결제 기록이 남은 DB 를 포트원으로 운영하는 상태. 토스는 결제 키가 주문번호와 달랐다. */
+function switchToPortone(old: ReturnType<typeof setup>) {
   const env = service();
-  env.rows.set("user-1", toss.row());
-  for (const [id, entry] of toss.payments) env.payments.set(id, entry);
-  env.advance((toss.now().getTime() - env.now().getTime()) / 86_400_000);
-  // 주문번호가 토스 때의 것과 겹치지 않게 한다.
+  env.rows.set("user-1", { ...old.row(), cardLabel: "현대 신용카드 (끝번호 123*)" });
+  for (const [id, entry] of old.payments) env.payments.set(id, { ...entry, paymentKey: entry.paymentKey && `toss_${id}` });
+  env.advance((old.now().getTime() - env.now().getTime()) / 86_400_000);
+  // 주문번호가 예전 것과 겹치지 않게 한다.
   let orders = 100;
   env.deps.newOrderId = () => `pro_order_${++orders}`;
   return env;
 }
 
 test("토스로 보낸 결과 모를 주문은 포트원에 없다는 답으로 놓지 않는다", async () => {
-  const toss = setup();
-  await subscribe(toss);
-  toss.advance(TRIAL_DAYS);
-  toss.next.charge = "lost";
-  await toss.service.runDue();
-  const env = switchToPortone(toss);
+  const old = setup();
+  await subscribe(old);
+  old.advance(TRIAL_DAYS);
+  old.next.charge = "lost";
+  await old.service.runDue();
+  const env = switchToPortone(old);
   env.advance(1);
   for (let day = 0; day < 5; day += 1) {
     await env.service.runDue();
@@ -531,12 +516,6 @@ test("다른 결제사의 지난 결제가 전액 환불로 기록돼 있으면 
   env.payments.set("pro_order_0001", { ...env.payment(), refundedAmount: 3900, refundedAt: env.now().toISOString() });
   await env.service.runDue();
   assert.equal(env.sent.length, 0);
-});
-
-test("포트원 구독은 토스로 되돌려도 토스에 청구하지 않는다", async () => {
-  const env = await trialEnded();
-  const result = await createBillingService({ ...env.deps, toss: env.toss }).runDue();
-  assert.deepEqual([result.retry, env.charges.length, env.row().status], [1, 0, "trialing"]);
 });
 
 test("등록을 받지 않고 끝내면 방금 발급된 본인 키만 지우고, 저장된 키는 지우지 않는다", async () => {

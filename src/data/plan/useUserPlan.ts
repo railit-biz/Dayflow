@@ -113,7 +113,7 @@ export function useBillingSummary(account: PlanAccount) {
   return confirmedBilling(access, query);
 }
 
-/** 플랜과 자동결제 상태, 카드 등록·변경·해지. 설정(PC)과 업그레이드 시트·프로필(모바일)이 함께 쓴다. */
+/** 플랜과 자동결제 상태, 결제 수단 등록·변경·해지. 설정(PC)과 업그레이드 시트·프로필(모바일)이 함께 쓴다. */
 export function usePlanCheckout(account: PlanAccount) {
   const client = useQueryClient();
   const { access, retry } = usePlanAccess(account);

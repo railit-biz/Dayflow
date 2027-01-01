@@ -1,55 +1,95 @@
-import { cardWindow } from "./support/card-window";
-import { KEYS } from "./support/env";
+// 카카오페이(포트원)로 가입하고 해지하기까지의 흐름.
+// PC 는 화면 위의 창에서, 모바일은 결제사 화면으로 옮겨 갔다가 돌아와 등록한다.
+import { APP_URL, KEYS } from "./support/env";
 import { expect, signIn, test } from "./support/fixtures";
+import { kakaopayWindow } from "./support/portone-window";
 
 const ACCOUNT = "/dashboard/settings?tab=account";
 const MONTHLY_PRICE = 3900;
 
-test("Pro 체험을 시작해 카드를 바꾸고, 첫 결제 내역을 본 뒤 해지한다", async ({ page, account, isMobile }) => {
-  const card = cardWindow(page);
+test("카카오페이로 Pro 체험을 시작해 결제 수단을 바꾸고, 첫 결제 내역을 본 뒤 해지한다", async ({ page, account, isMobile }) => {
+  const kakaopay = kakaopayWindow(page);
   const notice = (text: string) => page.getByRole("status").filter({ hasText: text });
   const history = page.getByRole("region", { name: "결제 내역", exact: true });
-
-  await signIn(page, account, ACCOUNT);
-  await expect(history.getByText("아직 결제 내역이 없어요", { exact: true })).toBeVisible();
-
-  await test.step("카드 등록을 취소하면 아무 일도 일어나지 않는다", async () => {
+  const start = page.getByRole("button", { name: "7일 무료 체험 시작", exact: true });
+  const change = page.getByRole("button", { name: "결제 수단 변경", exact: true });
+  const chooseMonthly = async () => {
     if (isMobile) await page.getByRole("button", { name: /^Pro로 업그레이드/ }).click();
     const plans = page.getByRole("radiogroup", { name: "결제 주기", exact: true });
     // 라디오는 화면에서 숨겨져 있어 사용자처럼 라벨을 누른다.
     await plans.getByText("월간", { exact: true }).click();
     await expect(plans.getByRole("radio", { name: /^월간/ })).toBeChecked();
-    const start = page.getByRole("button", { name: "7일 무료 체험 시작", exact: true });
+  };
+  /** 모바일만 앱을 떠나 결제사 화면으로 옮겨 간다. */
+  const expectWindow = async () => {
+    await expect(kakaopay.dialog).toBeVisible();
+    expect(new URL(page.url()).origin === APP_URL).toBe(!isMobile);
+  };
+
+  await signIn(page, account, ACCOUNT);
+  await expect(history.getByText("아직 결제 내역이 없어요", { exact: true })).toBeVisible();
+
+  await test.step("카카오페이 등록을 취소하면 아무 일도 일어나지 않는다", async () => {
+    await chooseMonthly();
+    // 결제 전에 실제 결제 수단을 알린다.
+    await expect(page.getByText(/^카카오페이로 결제해요\. 카카오페이를 등록해도 지금은 결제되지 않아요\./)).toBeVisible();
     await start.click();
-    await card.cancel();
-    await expect(start).toBeEnabled();
+    await expectWindow();
+    await kakaopay.cancel();
+    if (isMobile) {
+      await expect(notice("카카오페이 등록을 취소했어요. 결제되지 않았어요.")).toBeVisible();
+      await page.goto(ACCOUNT);
+      await chooseMonthly();
+    } else {
+      await expect(kakaopay.dialog).toBeHidden();
+      await expect(start).toBeEnabled();
+    }
     expect(await account.billing()).toMatchObject({ plan: "free", cards: [], charges: [] });
-    await start.click();
   });
 
-  await test.step("카드를 등록하면 결제 없이 Pro 체험이 시작된다", async () => {
-    await card.register();
+  await test.step("카카오페이를 등록하면 결제 없이 Pro 체험이 시작된다", async () => {
+    await start.click();
+    await expectWindow();
+    await kakaopay.register();
     await expect(notice("Dayflow Pro를 시작했어요.")).toBeVisible();
+    // 빌링키가 주소에 남지 않는다.
+    await expect(page).toHaveURL(`${APP_URL}/dashboard`);
     await page.goto(ACCOUNT);
     await expect(page.getByText("월간 구독 · 무료 체험 중", { exact: true })).toBeVisible();
     await expect(page.getByText(/에 ₩3,900 결제 예정$/)).toBeVisible();
-    await expect(page.getByText("결제 카드 현대 신용카드 (끝번호 001*)", { exact: true })).toBeVisible();
-    expect(await account.billing()).toMatchObject({ plan: "pro", subscription: { status: "trialing" }, charges: [] });
+    await expect(page.getByText("결제 수단 카카오페이 · 현대카드", { exact: true })).toBeVisible();
+    const state = await account.billing();
+    expect(state).toMatchObject({ plan: "pro", subscription: { status: "trialing" }, cards: [{ deleted: false }], charges: [] });
+    expect(state.subscription?.billing_key).toBe(state.cards[0].billingKey);
   });
 
-  await test.step("카드를 바꾸면 새 카드만 남고 결제하지 않는다", async () => {
-    await page.getByRole("button", { name: "카드 변경", exact: true }).click();
-    await card.register();
-    await expect(notice("결제 카드를 바꿨어요.")).toBeVisible();
-    await expect(page.getByText("결제 카드 신한 체크카드 (끝번호 002*)", { exact: true })).toBeVisible();
-    expect(await account.billing()).toMatchObject({
+  await test.step("결제 수단 변경을 취소하면 기존 결제 수단이 그대로다", async () => {
+    await change.click();
+    await expectWindow();
+    await kakaopay.cancel();
+    await expect(change).toBeEnabled();
+    await expect(page).toHaveURL(APP_URL + ACCOUNT);
+    await expect(page.getByText("결제 수단 카카오페이 · 현대카드", { exact: true })).toBeVisible();
+    expect(await account.billing()).toMatchObject({ subscription: { status: "trialing" }, cards: [{ deleted: false }] });
+  });
+
+  await test.step("결제 수단을 바꾸면 새 등록만 남고 결제하지 않는다", async () => {
+    await change.click();
+    await expectWindow();
+    await kakaopay.register();
+    await expect(notice("결제 수단을 바꿨어요.")).toBeVisible();
+    await expect(page).toHaveURL(APP_URL + ACCOUNT);
+    await expect(page.getByText("결제 수단 카카오페이", { exact: true })).toBeVisible();
+    const state = await account.billing();
+    expect(state).toMatchObject({
       subscription: { status: "trialing" },
       cards: [{ deleted: true }, { deleted: false }],
       charges: [],
     });
+    expect(state.subscription?.billing_key).toBe(state.cards[1].billingKey);
   });
 
-  await test.step("체험이 끝나면 새 카드로 한 번 결제하고 결제 내역에 보인다", async () => {
+  await test.step("체험이 끝나면 새 결제 수단으로 한 번 결제하고 결제 내역에 보인다", async () => {
     await account.makeDue();
     const runBilling = () => page.request.get("/api/cron/billing", { headers: { Authorization: `Bearer ${KEYS.cron}` } });
     expect(await (await runBilling()).json()).toMatchObject({ paid: 1, failed: 0, errors: 0 });
@@ -65,15 +105,18 @@ test("Pro 체험을 시작해 카드를 바꾸고, 첫 결제 내역을 본 뒤 
     await expect(payments).toContainText("결제 완료");
     await expect(payments).toContainText("Pro 월간");
     await expect(payments).toContainText("₩3,900");
-    await expect(payments.getByRole("link", { name: /결제 영수증, 새 창$/ })).toHaveAttribute("href", /^https:\/\/dashboard\.tosspayments\.com\//);
+    await expect(payments.getByRole("link", { name: /결제 영수증, 새 창$/ })).toHaveAttribute("href", /^https:\/\/pg-web\.kakao\.com\//);
   });
 
-  await test.step("해지하면 카드를 지우고 남은 기간은 Pro 를 유지한다", async () => {
+  await test.step("해지하면 카카오페이 등록을 지우고 남은 기간은 Pro 를 유지한다", async () => {
     await page.getByRole("button", { name: "구독 해지", exact: true }).click();
     await page.getByRole("group", { name: "구독 해지 확인", exact: true }).getByRole("button", { name: "해지하기", exact: true }).click();
     const canceled = page.getByText("해지했어요", { exact: true });
     await expect(canceled).toBeVisible();
+    const again = page.getByText(/^다시 구독하면 카카오페이를 새로 등록하고/);
+    await expect(again).toBeVisible();
     await page.reload();
+    await expect(again).toBeVisible();
     await expect(canceled).toBeVisible();
     await expect(page.getByText(/까지 Pro를 쓸 수 있고, 더 결제되지 않아요\.$/)).toBeVisible();
     await expect(history.getByRole("listitem")).toHaveCount(1);

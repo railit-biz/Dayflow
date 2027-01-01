@@ -4,6 +4,7 @@ import test, { type TestContext } from "node:test";
 import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/data/source/db.types";
+import { PORTONE_KEYS } from "@/lib/billing/portone";
 import { reconcileOrder } from "@/lib/billing/reconcile";
 import { billingDepsFromEnv } from "@/lib/billing/server";
 import { createSupabaseBillingStore } from "@/lib/billing/store";
@@ -16,7 +17,7 @@ const endings: Record<string, () => Promise<Env>> = {
     await subscribe(env);
     env.advance(TRIAL_DAYS);
     for (let day = 0; day < 3; day += 1) {
-      env.next.charge = "REJECT_CARD_PAYMENT";
+      env.next.charge = "PAYMENT_FAILED";
       env.profile.down = day === 2;
       await env.service.runDue();
       if (day < 2) env.advance(1);
@@ -35,7 +36,7 @@ const endings: Record<string, () => Promise<Env>> = {
     const env = setup();
     await subscribe(env);
     env.advance(TRIAL_DAYS);
-    env.next.charge = "REJECT_CARD_PAYMENT";
+    env.next.charge = "PAYMENT_FAILED";
     await env.service.runDue();
     env.profile.down = true;
     assert.ok((await env.service.cancel("user-1")).ok, "플랜을 못 내려도 해지는 끝난다");
@@ -124,7 +125,7 @@ test("환불은 카드 삭제가 끝나지 않아도 플랜을 먼저 내린다"
   const env = await paidEnv();
   env.cancelRemote("pro_order_0001");
   let tier: string | undefined;
-  env.toss.deleteBillingKey = async () => {
+  env.gateway.deleteBillingKey = async () => {
     tier = env.profile.tier;
     return { ok: false, kind: "unknown", reason: "network" };
   };
@@ -153,7 +154,7 @@ test("저장소는 끝난 해지와 내리지 못한 플랜을 함께 읽고, �
 });
 
 test("이미 더 늦은 변경이 있으면 플랜 반영을 끝난 것으로, DB 오류면 다시 할 것으로 본다", async (t: TestContext) => {
-  const env = { TOSS_SECRET_KEY: "test_sk_example", NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid", SUPABASE_SERVICE_ROLE_KEY: "local-service-role" };
+  const env = { ...Object.fromEntries(PORTONE_KEYS.map((key) => [key, "x"])), NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid", SUPABASE_SERVICE_ROLE_KEY: "local-service-role" };
   const before = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
   t.after(() => {

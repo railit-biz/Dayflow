@@ -13,13 +13,12 @@ type SentryEvent = Parameters<NonNullable<Options["beforeSend"]>>[0]
 const ELEMENT_LABEL = /\[(?:aria-label|title|alt)=(?:.*\]|.*$)/s;
 const URL_PARAMS = /(\/[^\s?#]*)[?#]\S*/g;
 // 결제사 주소에는 빌링키와 결제 키가 경로로 들어간다. 스팬에는 주소의 경로만 따로 실리기도 한다.
-const TOSS_KEY = /(\/v1\/(?:billing\/(?!authorizations\/)|payments\/(?:orders\/)?))[^\s/?#"']+/g;
 const PORTONE_KEY = /(\/billing-keys\/|(?:^|\s|api\.portone\.io)\/payments\/)[^\s/?#"']+/g;
 const EMAIL = /[^\s"'<>()=:,]+@[^\s"'<>()=:,]+\.[^\s"'<>()=:,]+/g;
 const PRIVATE_KEY = /query|fragment|body|cookie|authorization/i;
 
 function cleanText(text: string): string {
-  return text.replace(ELEMENT_LABEL, "").replace(URL_PARAMS, "$1").replace(TOSS_KEY, "$1[키]").replace(PORTONE_KEY, "$1[키]").replace(EMAIL, "[이메일]");
+  return text.replace(ELEMENT_LABEL, "").replace(URL_PARAMS, "$1").replace(PORTONE_KEY, "$1[키]").replace(EMAIL, "[이메일]");
 }
 
 function cleanData(data: Record<string, unknown>): void {

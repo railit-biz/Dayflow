@@ -45,7 +45,7 @@ test("승인된 결제 기록은 늦게 끝난 실행이 덮지 못한다", asyn
   assert.deepEqual(env.payment(ORDER), before);
 });
 
-test("목록을 읽은 뒤 다른 실행이 정리한 주문은 토스에 보내지 않는다", async () => {
+test("목록을 읽은 뒤 다른 실행이 정리한 주문은 결제사에 보내지 않는다", async () => {
   const env = await lostRejoin();
   const stale = await env.store.due(env.now(), 10);
   await env.service.runDue();
@@ -62,18 +62,23 @@ test("청구 기록에 실패하면 주문을 놓지 않아 옛 목록으로 두
   env.failOnce.add("logPayment");
   await env.service.runDue();
   assert.equal(env.row().pendingOrderId, "pro_order_0002");
+  // 기록을 이제야 남겼으니 결제가 없다는 답은 하루 뒤에 믿는다.
+  assert.equal((await env.service.runDue()).unknown, 1);
+  env.advance(1);
+  assert.equal((await env.service.runDue()).retry, 1, "보내지 않은 주문인 것을 확인하고 놓는다");
   await Promise.all([env.service.runDue(), env.service.runDue()]);
-  assert.deepEqual([...env.remote.keys()], [ORDER, "pro_order_0002"]);
+  assert.deepEqual(env.charges, [ORDER, "pro_order_0003"]);
   assert.equal(env.row().pendingOrderId, null);
 });
 
-test("결과를 확인하는 사이 가격이 바뀌어도 처음 기록한 금액으로 다시 묻는다", async () => {
+test("결과를 확인하는 사이 가격이 바뀌어도 처음 기록한 금액으로 승인을 확인한다", async () => {
   const env = setup();
   await env.service.prepare(account, "month");
   env.rows.set("user-1", { ...env.row(), status: "expired", trialUsed: true });
-  env.next.charge = "down";
+  env.next.charge = "lost";
   await subscribe(env);
   env.payments.set(ORDER, { ...env.payment(ORDER), amount: 2900 });
-  await env.service.runDue();
-  assert.equal(env.remote.get(ORDER)?.totalAmount, 2900);
+  env.remote.set(ORDER, { ...env.remote.get(ORDER)!, totalAmount: 2900, balanceAmount: 2900 });
+  assert.equal((await env.service.runDue()).paid, 1);
+  assert.equal(env.payment(ORDER).status, "done");
 });

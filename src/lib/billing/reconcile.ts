@@ -1,15 +1,15 @@
 import "server-only";
-// 토스에서 취소된 결제를 DB·구독·플랜에 반영한다. 웹훅과 운영자 스크립트, 청구 작업이 같이 쓴다.
+// 결제사에서 취소된 결제를 DB·구독·플랜에 반영한다. 웹훅과 운영자 스크립트, 청구 작업이 같이 쓴다.
 //
-// - 전달받은 본문은 믿지 않고 주문번호로 토스에 다시 조회한 Payment 만 반영한다.
+// - 전달받은 본문은 믿지 않고 주문번호로 결제사에 다시 조회한 Payment 만 반영한다.
 // - 취소는 transactionKey 로 한 번만 남고, 합계는 DB 가 기록에서 다시 계산한다.
 // - 전액 환불의 구독·플랜 처리는 끝낸 뒤 refund_applied_at 에 적는다. 중간에 끊기면 비어 있으므로
 //   다시 불렀을 때 나머지를 마저 하고, 끝낸 뒤에는 그사이 새로 시작한 구독을 건드리지 않는다.
 import { afterRefund } from "./cycle";
 import type { BillingDeps, RefundEntry, StoredPayment } from "./service";
-import { discardBillingKey, receiptUrlOf, type TossCallOptions, type TossPayment } from "./toss";
+import { discardBillingKey, receiptUrlOf, type CallOptions, type GatewayPayment } from "./gateway";
 
-export type RefundDeps = Pick<BillingDeps, "store" | "toss" | "setPlan" | "now">;
+export type RefundDeps = Pick<BillingDeps, "store" | "gateway" | "setPlan" | "now">;
 
 /**
  * 끝난 구독의 Pro 를 끈다. planOffAt 은 구독을 끝내면서 함께 저장한 시각이다.
@@ -27,12 +27,12 @@ export async function turnOffPro(deps: Pick<BillingDeps, "store" | "setPlan">, u
 }
 
 export type MismatchReason =
-  /** 토스에 없는 결제. 테스트·라이브 키를 바꿔 쓴 경우가 많다. */
+  /** 결제사에 없는 결제. 테스트·라이브 키를 바꿔 쓴 경우가 많다. */
   | "not_found"
   | "order_id"
   | "payment_key"
   | "amount"
-  /** 우리가 실패로 기록한 주문이 토스에는 승인·취소로 남아 있다. */
+  /** 우리가 실패로 기록한 주문이 결제사에는 승인·취소로 남아 있다. */
   | "status"
   /** 취소 목록이 잘못됐거나 합계가 총액 - 잔액과 다르다. */
   | "cancels";
@@ -42,7 +42,7 @@ export type ReconcileFailure =
   | { kind: "unknown_order" }
   /** 승인 결과를 아직 DB 에 반영하지 못했다. 진행 중인 요청이나 다음 청구 작업이 마무리한다. */
   | { kind: "payment_pending" }
-  | { kind: "toss_unavailable"; reason: string }
+  | { kind: "gateway_unavailable"; reason: string }
   | { kind: "mismatch"; reason: MismatchReason }
   /** 환불은 기록했지만 다른 청구가 진행 중이라 구독을 아직 끝내지 못했다. */
   | { kind: "charge_in_progress" }
@@ -60,21 +60,21 @@ export type ReconcileResult =
 
 /** 나중에 다시 부르면 달라질 수 있는 결과인지. 웹훅은 true 면 5xx 로 답해 재전송을 받는다. */
 export function shouldRetry(result: ReconcileResult): boolean {
-  return ["payment_pending", "toss_unavailable", "charge_in_progress", "apply_failed", "store_error"].includes(result.kind);
+  return ["payment_pending", "gateway_unavailable", "charge_in_progress", "apply_failed", "store_error"].includes(result.kind);
 }
 
 export interface Inspection {
   payment: StoredPayment;
-  remote: TossPayment;
+  remote: GatewayPayment;
   refunds: RefundEntry[];
-  /** 토스 기준으로 취소된 금액의 합. */
+  /** 결제사 기준으로 취소된 금액의 합. */
   canceled: number;
 }
 
 const APPROVED = ["DONE", "PARTIAL_CANCELED", "CANCELED"];
 
 /** 끝난 취소만 골라 금액과 식별자를 확인한다. 합계가 총액 - 잔액과 다르면 null. */
-function readCancels(remote: TossPayment): Pick<Inspection, "refunds" | "canceled"> | null {
+function readCancels(remote: GatewayPayment): Pick<Inspection, "refunds" | "canceled"> | null {
   if (!APPROVED.includes(remote.status)) return { refunds: [], canceled: 0 };
   const refunds = (remote.cancels ?? [])
     .filter((cancel) => cancel.cancelStatus === "DONE")
@@ -92,9 +92,9 @@ function readCancels(remote: TossPayment): Pick<Inspection, "refunds" | "cancele
   return valid && remote.balanceAmount === remote.totalAmount - canceled ? { refunds, canceled } : null;
 }
 
-/** 우리 결제와 토스 결제를 읽어 같은 결제인지 확인한다. 아무것도 쓰지 않는다. */
-export async function inspectOrder(deps: RefundDeps, orderId: string, options?: TossCallOptions): Promise<Inspection | ReconcileFailure> {
-  const { store, toss } = deps;
+/** 우리 결제와 결제사 결제를 읽어 같은 결제인지 확인한다. 아무것도 쓰지 않는다. */
+export async function inspectOrder(deps: RefundDeps, orderId: string, options?: CallOptions): Promise<Inspection | ReconcileFailure> {
+  const { store, gateway } = deps;
   let payment = await store.payment(orderId);
   if (!payment) return { kind: "unknown_order" };
   if (payment.status === "pending") {
@@ -106,14 +106,14 @@ export async function inspectOrder(deps: RefundDeps, orderId: string, options?: 
     if (!payment) return { kind: "unknown_order" };
   }
 
-  const lookup = await toss.paymentByOrderId(orderId, options);
+  const lookup = await gateway.paymentByOrderId(orderId, options);
   if (!lookup.ok) {
-    if (lookup.kind === "unknown") return { kind: "toss_unavailable", reason: lookup.reason };
-    return lookup.status === 404 ? { kind: "mismatch", reason: "not_found" } : { kind: "toss_unavailable", reason: lookup.code };
+    if (lookup.kind === "unknown") return { kind: "gateway_unavailable", reason: lookup.reason };
+    return lookup.status === 404 ? { kind: "mismatch", reason: "not_found" } : { kind: "gateway_unavailable", reason: lookup.code };
   }
   const remote = lookup.data;
   const mismatch = (reason: MismatchReason): ReconcileFailure => {
-    console.error(`[billing] 결제사 결제와 기록이 달라요: ${reason} (order=${orderId})`);
+    console.error(`[billing] 결제사의 결제와 기록이 달라요: ${reason} (order=${orderId})`);
     return { kind: "mismatch", reason };
   };
   if (!remote || remote.orderId !== orderId) return mismatch("order_id");
@@ -173,14 +173,14 @@ async function endSubscription(deps: RefundDeps, payment: StoredPayment, refunde
     const planOffAt = ended ? sub.planOffAt : patch.planOffAt;
     const off = !planOffAt || await turnOffPro(deps, sub.userId, planOffAt);
     // 카드 삭제는 늦어질 수 있어 플랜을 내린 뒤에 한다.
-    if (!ended) await discardBillingKey(deps.toss, sub);
+    if (!ended) await discardBillingKey(deps.gateway, sub);
     return off ? finish("ended") : { kind: "apply_failed", step: "plan" };
   }
   return { kind: "apply_failed", step: "subscription" };
 }
 
 /** 주문 하나의 취소를 반영한다. 몇 번을 불러도 결과가 같고, 예외를 던지지 않는다. */
-export async function reconcileOrder(deps: RefundDeps, orderId: string, options?: TossCallOptions): Promise<ReconcileResult> {
+export async function reconcileOrder(deps: RefundDeps, orderId: string, options?: CallOptions): Promise<ReconcileResult> {
   const { store } = deps;
   try {
     const seen = await inspectOrder(deps, orderId, options);

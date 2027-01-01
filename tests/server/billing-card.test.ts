@@ -4,7 +4,7 @@ import test from "node:test";
 import { TRIAL_DAYS } from "@/lib/payments/pricing";
 import { createCardConfirmHandler, createCardPrepareHandler } from "@/lib/billing/card-change";
 import type { BillingSubscription } from "@/lib/billing/cycle";
-import { createTossClient } from "@/lib/billing/toss";
+import { PORTONE_KEYS } from "@/lib/billing/portone";
 import { newAuthKey, paidEnv, setup, subscribe, type Env } from "./billing-fake";
 
 const USER = "user-1";
@@ -29,7 +29,7 @@ async function pastDueEnv() {
   const env = setup();
   await subscribe(env);
   env.advance(TRIAL_DAYS);
-  env.next.charge = "REJECT_CARD_PAYMENT";
+  env.next.charge = "PAYMENT_FAILED";
   await env.service.runDue();
   assert.equal(env.row().status, "past_due");
   return env;
@@ -55,7 +55,7 @@ for (const [status, make] of Object.entries(renewing)) {
     assert.deepEqual(rest(env.row()), rest(before));
     assert.notEqual(env.row().billingKey, before.billingKey);
     assert.notEqual(env.row().cardLabel, before.cardLabel);
-    assert.match(env.row().cardLabel!, /^현대 신용카드/);
+    assert.match(env.row().cardLabel!, /^카카오페이 · /);
     assert.deepEqual(env.deleted, [before.billingKey]);
     assert.equal(env.charges.length, charges);
     assert.equal(env.profile.tier, "pro");
@@ -94,8 +94,8 @@ test("결제가 밀린 상태에서 바꾸면 정해진 다음 청구 때 새 �
 
 test("발급이 거절되거나 결과를 모르면 기존 카드를 그대로 쓴다", async () => {
   for (const [issue, expected] of [
-    [rejected("INVALID_STOPPED_CARD"), { ok: false, reason: "card_rejected", code: "INVALID_STOPPED_CARD", message: "" }],
-    ["lost", { ok: false, reason: "toss_unavailable" }],
+    [rejected("BILLING_KEY_NOT_ISSUED"), { ok: false, reason: "card_rejected", code: "BILLING_KEY_NOT_ISSUED", message: "" }],
+    ["lost", { ok: false, reason: "gateway_unavailable" }],
   ] as const) {
     const env = await paidEnv();
     const before = env.row();
@@ -145,7 +145,7 @@ test("저장됐는지 확인하지 못하면 어느 카드도 지우지 않는�
   assert.deepEqual(env.deleted, []);
 });
 
-test("결제 결과를 확인하는 중에는 바꾸지 않고 발급도 하지 않는다", async () => {
+test("결제 결과를 확인하는 중에는 바꾸지 않고, 방금 발급된 키만 지운다", async () => {
   const env = await paidEnv();
   const input = await begin(env);
   env.advance(31);
@@ -155,7 +155,7 @@ test("결제 결과를 확인하는 중에는 바꾸지 않고 발급도 하지 
   assert.deepEqual(await env.service.prepareCardChange(USER), { ok: false, reason: "payment_in_progress" });
   assert.deepEqual(await env.service.changeCard(USER, input), { ok: false, reason: "payment_in_progress" });
   assert.deepEqual(env.row(), before);
-  assert.deepEqual(env.deleted, []);
+  assert.deepEqual(env.deleted, [input.authKey]);
 });
 
 test("카드를 발급하는 사이 청구가 시작되면 새 카드를 지우고, 그 청구는 기존 카드로 한 번만 끝난다", async () => {
@@ -165,9 +165,9 @@ test("카드를 발급하는 사이 청구가 시작되면 새 카드를 지우�
     const before = env.row().billingKey;
     const input = await begin(env);
     env.advance(TRIAL_DAYS);
-    const issue = env.toss.issueBillingKey;
+    const issue = env.gateway.issueBillingKey;
     let next = "";
-    env.toss.issueBillingKey = async (...args) => {
+    env.gateway.issueBillingKey = async (...args) => {
       const issued = await issue(...args);
       if (issued.ok) next = issued.data.billingKey;
       env.next.charge = charge;
@@ -215,9 +215,9 @@ test("그사이 해지하면 새 카드를 지우고 구독을 되살리지 않�
   const during = await paidEnv();
   const old = during.row().billingKey;
   const late = await begin(during);
-  const issue = during.toss.issueBillingKey;
+  const issue = during.gateway.issueBillingKey;
   let next = "";
-  during.toss.issueBillingKey = async (...args) => {
+  during.gateway.issueBillingKey = async (...args) => {
     const issued = await issue(...args);
     if (issued.ok) next = issued.data.billingKey;
     await during.service.cancel(USER);
@@ -245,11 +245,11 @@ test("해지하는 사이 카드가 바뀌면 새 카드까지 지운다", async
   assert.equal(env.deleted[0], old);
 });
 
-test("토스가 같은 빌링키를 돌려주면 지우지 않고 그대로 쓴다", async () => {
+test("지금 쓰는 빌링키가 다시 오면 지우지 않고 그대로 쓴다", async () => {
   const env = await paidEnv();
   const before = env.row();
   const input = await begin(env);
-  env.next.issue = { ok: true, data: { billingKey: before.billingKey!, customerKey: input.customerKey, card: null } };
+  env.next.issue = { ok: true, data: { billingKey: before.billingKey!, customerKey: input.customerKey, label: "카카오페이" } };
   assert.deepEqual(await env.service.changeCard(USER, input), { ok: true });
   assert.deepEqual(env.row(), before);
   assert.deepEqual(env.deleted, []);
@@ -260,7 +260,7 @@ test("다른 사람의 고객 키로는 발급하지 않고 두 사람의 카드
   env.rows.set("user-2", { ...env.row(), userId: "user-2", customerKey: "customer-key-2222-2222-2222", billingKey: "billing-key-other" });
   const before = [env.row(), env.rows.get("user-2")];
   const input = await begin(env);
-  env.toss.issueBillingKey = async () => assert.fail("발급하면 안 된다");
+  env.gateway.issueBillingKey = async () => assert.fail("발급하면 안 된다");
   assert.deepEqual(await env.service.changeCard("user-2", input), { ok: false, reason: "customer_mismatch" });
   assert.deepEqual(await env.service.changeCard("user-3", input), { ok: false, reason: "customer_mismatch" });
   assert.deepEqual([env.row(), env.rows.get("user-2")], before);
@@ -307,20 +307,6 @@ test("실패해서 지운 카드는 같은 주소를 다시 열어도 저장되�
   assert.equal((await env.service.runDue()).paid, 1);
 });
 
-test("카드 변경의 발급은 부를 때마다 멱등키가 다르고, 가입은 같은 authKey 에 같은 멱등키를 쓴다", async () => {
-  const keys: Array<string | null> = [];
-  const toss = createTossClient({
-    secretKey: "test_sk_example",
-    fetch: async (_url, init) => {
-      keys.push(new Headers(init?.headers).get("idempotency-key"));
-      return Response.json({ billingKey: "k", customerKey: "c" });
-    },
-  });
-  for (const options of [undefined, undefined, { once: true }, { once: true }]) await toss.issueBillingKey("auth", "customer", options);
-  assert.equal(keys[0], keys[1]);
-  assert.equal(new Set(keys).size, 3);
-});
-
 // ── 라우트 ──────────────────────────────────────────────────────
 
 const ORIGIN = "https://preview.dayflow.invalid";
@@ -344,26 +330,29 @@ function routes(env: Env, userId: string | null = USER) {
   };
 }
 
-/** 토스가 successUrl 에 붙여 돌려보내는 주소. */
-function tossReturn(successUrl: string, customerKey: string, authKey = newAuthKey()) {
-  const url = new URL(successUrl);
-  url.searchParams.set("customerKey", customerKey);
-  url.searchParams.set("authKey", authKey);
+test.before(() => { for (const key of PORTONE_KEYS) process.env[key] = `value-of-${key}`; });
+test.after(() => { for (const key of PORTONE_KEYS) delete process.env[key]; });
+
+/** 포트원이 redirectUrl 에 빌링키를 붙여 돌려보내는 주소. */
+function windowReturn(redirectUrl: string, billingKey = newAuthKey()) {
+  const url = new URL(redirectUrl);
+  url.searchParams.set("billingKey", billingKey);
   return url.href;
 }
+const redirectOf = async (res: Response) => ((await res.json()) as { portone: { redirectUrl: string } }).portone.redirectUrl;
 
 test("라우트: 요청한 주소로 돌아와 카드를 바꾸고, 다시 열어도 바뀐 것으로 안내한다", async () => {
   const env = await paidEnv();
   const { prepare, confirm } = routes(env);
   const res = await prepare();
   assert.equal(res.status, 200);
-  const body = await res.json() as Record<string, string>;
-  assert.equal(new URL(body.successUrl).origin, ORIGIN);
-  assert.equal(new URL(body.successUrl).pathname, "/api/billing/card/confirm");
-  assert.equal(body.failUrl, `${RETURN}&card=failed`);
-  assert.ok(!JSON.stringify(body).includes(env.row().billingKey!), "빌링키를 보내지 않는다");
+  const text = await res.clone().text();
+  const redirectUrl = await redirectOf(res);
+  assert.equal(new URL(redirectUrl).origin, ORIGIN);
+  assert.equal(new URL(redirectUrl).pathname, "/api/billing/card/confirm");
+  assert.ok(!text.includes(env.row().billingKey!), "빌링키를 보내지 않는다");
 
-  const url = tossReturn(body.successUrl, body.customerKey);
+  const url = windowReturn(redirectUrl);
   const before = env.row();
   assert.equal(await confirm(url), `${RETURN}&card=changed`);
   const after = env.row();
@@ -378,13 +367,13 @@ test("라우트: 다른 사이트·비로그인·바꿀 수 없는 상태를 거
   assert.equal((await routes(env, null).prepare()).status, 401);
   assert.equal((await routes(env, "user-2").prepare()).status, 409);
   const { prepare, confirm } = routes(env);
-  const body = await (await prepare()).json() as Record<string, string>;
-  const url = tossReturn(body.successUrl, body.customerKey);
+  const redirectUrl = await redirectOf(await prepare());
+  const url = windowReturn(redirectUrl);
   assert.equal(await routes(env, null).confirm(url), `${ORIGIN}/login?next=${encodeURIComponent("/dashboard/settings?tab=account")}`);
   assert.equal(await routes(env, "user-2").confirm(url), `${RETURN}&card=failed&code=CUSTOMER_MISMATCH`);
-  assert.equal(await confirm(body.successUrl), `${RETURN}&card=failed&code=INVALID_REQUEST`);
-  env.next.issue = rejected("INVALID_CARD_EXPIRATION");
-  assert.equal(await confirm(url), `${RETURN}&card=failed&code=INVALID_CARD_EXPIRATION`);
+  assert.equal(await confirm(redirectUrl), `${RETURN}&card=failed&code=INVALID_REQUEST`);
+  env.next.issue = rejected("BILLING_KEY_NOT_ISSUED");
+  assert.equal(await confirm(url), `${RETURN}&card=failed&code=BILLING_KEY_NOT_ISSUED`);
 
   await env.service.cancel(USER);
   const res = await prepare();
@@ -401,7 +390,7 @@ test("라우트: 카드 변경 주소로 가입하거나, 가입 확인으로 �
   const env = setup();
   await env.service.prepare({ userId: USER, tier: "free" }, "month");
   const { customerKey } = env.row();
-  const location = await routes(env).confirm(tossReturn(`${ORIGIN}/api/billing/card/confirm?ticket=x`, customerKey));
+  const location = await routes(env).confirm(windowReturn(`${ORIGIN}/api/billing/card/confirm?ticket=x&customerKey=${customerKey}`));
   assert.equal(location, `${RETURN}&card=failed&code=NOT_SUBSCRIBED`);
   assert.equal(env.row().status, "none");
   assert.equal(env.row().trialUsed, false);

@@ -36,7 +36,7 @@ flowchart LR
 | [아키텍처](architecture.md) | 요청 흐름, 라우트 트리, 데이터 계층, 인증, 플랜으로 막힌 기능, "어느 층을 고치나" |
 | [기능별 가이드](features.md) | 기능마다 화면·훅·로직·DB·테스트 위치와 깨뜨리면 안 되는 규칙 |
 | [프론트 규칙](frontend.md) | 토큰, CSS 모듈, 공용 컴포넌트, 접근성, 문구 톤, 새 화면 체크리스트 |
-| [결제](billing.md) | 구독 상태, 청구 작업, 결과를 모를 때, 카드 변경·해지·환불, 토스 웹훅, 운영자 명령, 결제를 여는 순서 |
+| [결제](billing.md) | 구독 상태, 청구 작업, 결과를 모를 때, 결제 수단 변경·해지·환불, 포트원 웹훅, 운영자 명령, 결제를 여는 순서 |
 | [DB](database.md) | 테이블 지도, 마이그레이션 목록, 트리거·RPC, RLS 규칙, 마이그레이션 추가 절차 |
 | [환경과 배포](environments.md) | 로컬·개발 서버·운영 구분, 환경 변수 표, 브랜치 흐름, 스키마 반영 순서 |
 | [테스트](testing.md) | 단위·서버·DB·e2e·운영 스모크 테스트를 돌리고 쓰는 법 |
@@ -50,7 +50,7 @@ flowchart LR
 | --- | --- |
 | [CLAUDE.md](../../CLAUDE.md) | 작업 규칙 요약. Claude Code 세션이 자동으로 읽는다 |
 | [docs/redesign-2026-12.md](../redesign-2026-12.md) | UI 스펙(토큰·공용 컴포넌트·화면별 규칙)의 원본 |
-| [docs/dev-environment.md](../dev-environment.md) | 개발 서버 최초 설정 절차서(Vercel·Supabase·Google OAuth·토스 테스트 키) |
+| [docs/dev-environment.md](../dev-environment.md) | 개발 서버 최초 설정 절차서(Vercel·Supabase·Google OAuth·포트원 테스트 채널) |
 | [supabase/bootstrap/README.md](../../supabase/bootstrap/README.md) | 빈 Supabase 프로젝트를 저장소만으로 만드는 절차 |
 | [supabase/checks/README.md](../../supabase/checks/README.md) | 배포 전 읽기 전용 구조 점검 |
 | [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) | Supabase 연동 수동 점검표 |

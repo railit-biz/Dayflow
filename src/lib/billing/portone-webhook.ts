@@ -8,7 +8,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { reconcileOrder } from "./reconcile";
 import { createBillingService, type BillingDeps } from "./service";
-import { parseJson, readBody, reconcileWithin, toWebhookOutcome, type ReconcileOutcome, type ReconcileTossOrder } from "./toss-webhook";
+import { parseJson, readBody, reconcileWithin, toWebhookOutcome, type ReconcileOrder, type ReconcileOutcome } from "./webhook";
 
 /** 발송 시각이 수신 시각과 이보다 많이 차이 나면 재생 공격으로 보고 거부한다. 다시 보낼 때는 시각도 새로 찍힌다. */
 const MAX_CLOCK_SKEW_MS = 5 * 60_000;
@@ -48,7 +48,7 @@ export async function reconcilePortoneOrder(deps: BillingDeps, orderId: string):
 export interface PortoneWebhookDeps {
   /** 요청마다 읽는다. 비어 있으면 503. */
   secret(): string | undefined;
-  reconcile: ReconcileTossOrder;
+  reconcile: ReconcileOrder;
   now?(): Date;
   timeoutMs?: number;
 }
@@ -64,7 +64,7 @@ export function createPortoneWebhookHandler(deps: PortoneWebhookDeps) {
     const orderId = data && typeof data === "object" && "paymentId" in data ? data.paymentId : null;
     if (typeof orderId !== "string" || !orderId) return fail("invalid_event", 400);
 
-    const outcome = await reconcileWithin(deps.reconcile, orderId, "portone", deps.timeoutMs);
+    const outcome = await reconcileWithin(deps.reconcile, orderId, deps.timeoutMs);
     if (outcome.kind === "pending" || outcome.kind === "unavailable") return fail(outcome.kind, 503);
     if (outcome.kind === "mismatch") {
       console.error(`[webhook:portone] 결제 불일치, 확인 필요 (order=${JSON.stringify(orderId)}, ${outcome.reason})`);
