@@ -243,6 +243,7 @@ flowchart LR
 | 파일 | 확인하는 것 |
 | --- | --- |
 | `e2e/live/auth.spec.ts` | 틀린 비밀번호 안내, 새로고침 뒤 로그인 유지, 로그아웃 |
+| `e2e/live/widgets.pc.spec.ts` | Pro 계정의 홈 위젯 편집: 끌기·화살표·숨기기·좌우 바꾸기가 홈과 새로고침 뒤에 반영되는지 |
 | `e2e/live/records.pc.spec.ts`, `e2e/live/records.mobile.spec.ts` | 거래·일정·메모·구독의 추가·수정·삭제가 새로고침 뒤에도 남는지 |
 | `e2e/live/billing.spec.ts` | 체험 시작, 카드 변경, 첫 결제 내역, 해지 |
 

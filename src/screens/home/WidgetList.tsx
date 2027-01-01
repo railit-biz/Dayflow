@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { Icon } from "@/components/Icon";
-import { Checkbox, IconButton, Notice, TextLink } from "@/components/ui";
+import { Checkbox, IconButton, Notice } from "@/components/ui";
 import accessibility from "@/components/ui/visuallyHidden.module.css";
 import { widgetNames, type HomeLayout, type Widget } from "@/lib/home-widgets";
 import styles from "./WidgetEditor.module.css";
@@ -11,15 +11,13 @@ export interface WidgetListProps {
   onMove: (id: Widget, offset: 1 | -1) => void;
   /** 고른 것 가운데 화면에 나올 위젯이 하나도 없다 */
   empty: boolean;
-  /** 화면 설정에서 미니 캘린더를 꺼 두었다(PC 만) */
-  calendarOff?: boolean;
   /** 옮긴 자리를 읽어 줄 글 */
   announcement?: string;
   listRef?: RefObject<HTMLUListElement | null>;
 }
 
-/** 위젯을 켜고 끄고 순서를 바꾸는 목록. PC 모달과 모바일 홈이 함께 쓴다. */
-export function WidgetList({ layout, onToggle, onMove, empty, calendarOff, announcement, listRef }: WidgetListProps) {
+/** 위젯을 켜고 끄고 순서를 바꾸는 목록. 모바일 홈이 쓴다. PC 는 WidgetBoard. */
+export function WidgetList({ layout, onToggle, onMove, empty, announcement, listRef }: WidgetListProps) {
   return (
     <>
       <ul ref={listRef} className={styles.list}>
@@ -47,17 +45,14 @@ export function WidgetList({ layout, onToggle, onMove, empty, calendarOff, annou
         })}
       </ul>
       <p className={accessibility.visuallyHidden} aria-live="polite">{announcement}</p>
-      {empty && (
-        <Notice role="alert" tone="alert" icon={<Icon name="alert" size={18} />}>
-          표시할 수 있는 위젯을 하나 이상 선택해 주세요.
-        </Notice>
-      )}
-      {calendarOff && (
-        <Notice icon={<Icon name="cal" size={18} />}
-          action={<TextLink href="/dashboard/settings?tab=appearance">화면 설정</TextLink>}>
-          미니 캘린더는 화면 설정에서 켜야 표시돼요.
-        </Notice>
-      )}
+      {empty && <NoWidgets />}
     </>
   );
 }
+
+/** 고른 것 가운데 화면에 나올 위젯이 없을 때. PC 와 모바일 편집기가 함께 쓴다. */
+export const NoWidgets = () => (
+  <Notice role="alert" tone="alert" icon={<Icon name="alert" size={18} />}>
+    표시할 수 있는 위젯을 하나 이상 선택해 주세요.
+  </Notice>
+);

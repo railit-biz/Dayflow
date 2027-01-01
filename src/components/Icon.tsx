@@ -375,6 +375,9 @@ const Icon = ({ name, size = 18, className }: IconProps) => {
         <path d="M19.4 9A8.5 8.5 0 1 0 20.5 13" />
       </>
     ),
+    grip: (
+      <path d="M9 5.5v.01M15 5.5v.01M9 12v.01M15 12v.01M9 18.5v.01M15 18.5v.01" strokeWidth={2.6} />
+    ),
     flipHorizontal: (
       <>
         <path d="M12 3v18" strokeDasharray="2 3" />

@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { homeLayout, moveWidget, toggleWidget, widgetNames, type HomeLayout, type Widget } from "@/lib/home-widgets";
 
-/** 저장하기 전까지의 위젯 배치. 옮긴 뒤 포커스와 알림도 여기서 정한다. */
-export function useWidgetDraft(layout: HomeLayout, mobile: boolean) {
+/** 모바일 편집기에서 저장하기 전까지의 위젯 배치. 옮긴 뒤 포커스와 알림도 여기서 정한다. */
+export function useWidgetDraft(layout: HomeLayout) {
   const [draft, setDraft] = useState(layout);
   const [announcement, setAnnouncement] = useState("");
   const listRef = useRef<HTMLUListElement>(null);
@@ -30,7 +30,7 @@ export function useWidgetDraft(layout: HomeLayout, mobile: boolean) {
       setAnnouncement(`${widgetNames[id]}, ${next.order.length}개 중 ${next.order.indexOf(id) + 1}번째`);
     },
     reset: () => {
-      setDraft(homeLayout(mobile));
+      setDraft(homeLayout(true));
       setAnnouncement("기본 배치로 되돌렸어요");
     },
   };

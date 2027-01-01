@@ -55,7 +55,7 @@ function InlineEditor({ layout, canShow, onSave, onClose }: {
   onSave: (layout: HomeLayout) => void;
   onClose: () => void;
 }) {
-  const { draft, announcement, listRef, toggle, move, reset } = useWidgetDraft(layout, true);
+  const { draft, announcement, listRef, toggle, move, reset } = useWidgetDraft(layout);
   const empty = !hasVisibleWidget(draft, canShow);
   return (
     <InlinePanel>

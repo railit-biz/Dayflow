@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hasVisibleWidget, homeLayout, moveWidget, toggleWidget, visibleWidgets } from "@/lib/home-widgets";
 import { neighborTask, splitTasks, taskInHash } from "@/screens/home/checklistOrder";
-import { homeColumns } from "@/screens/home/homeColumns";
+import { homeColumns, placeInColumn, swapSides, toggleInColumns } from "@/screens/home/homeColumns";
 import { monthProgress } from "@/lib/month-progress";
 import { keepFocus } from "@/screens/home/keepFocus";
 import type { ChecklistTask } from "@/types";
@@ -10,6 +10,27 @@ import type { ChecklistTask } from "@/types";
 test("PC 홈은 맨 앞 위젯이 있는 단을 왼쪽에 둔다", () => {
   assert.equal(homeColumns(homeLayout(false).order), "wideFirst");
   assert.equal(homeColumns(moveWidget(homeLayout(false), "budget", 1).order), "narrowFirst");
+});
+
+test("위젯을 옮기거나 숨겨도 왼쪽·오른쪽 칸은 그대로고, 바꾸기를 눌러야 바뀐다", () => {
+  const all = () => true;
+  const layout = homeLayout(false);
+  const wide = (order: readonly string[]) => order.filter((id) => ["budget", "board", "recent"].includes(id));
+
+  const moved = placeInColumn(layout, "budget", 2, all);
+  assert.deepEqual(wide(moved.order), ["board", "recent", "budget"]);
+  assert.equal(homeColumns(moved.order), "wideFirst");
+  assert.equal(placeInColumn(layout, "budget", 3, all), layout);
+
+  const hidden = toggleInColumns(layout, "budget", all);
+  assert.equal(homeColumns(visibleWidgets(hidden, all)), "wideFirst");
+
+  const swapped = swapSides(layout, all);
+  assert.equal(homeColumns(swapped.order), "narrowFirst");
+  assert.deepEqual(wide(swapped.order), wide(layout.order));
+  assert.deepEqual(wide(swapSides(swapped, all).order), wide(layout.order));
+  const narrowHidden = toggleInColumns(swapped, "upcoming", all);
+  assert.equal(homeColumns(visibleWidgets(narrowHidden, all)), "narrowFirst");
 });
 
 test("한쪽 위젯만 켜면 그 단이 전체 폭을 쓴다", () => {

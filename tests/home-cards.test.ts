@@ -254,7 +254,7 @@ test("위젯 편집 버튼은 무료일 때만 Pro 기능이라고 알린다", (
   assert.equal(render(h(WidgetEditor, { ...props, pro: true })).get("button").name, "홈 위젯 편집");
 });
 
-test("위젯 목록의 끝에서는 더 옮길 수 없고 하나도 없으면 저장을 막는다", () => {
+test("위젯은 칸의 끝에서 더 옮길 수 없고 하나도 없으면 저장을 막는다", () => {
   const modal = (hidden: string[], calendarOff = false) => render(h(WidgetEditModal, {
     layout: { ...homeLayout(false), hidden } as ReturnType<typeof homeLayout>,
     onSave: noop, onClose: noop, calendarOff, canShow: (id) => !calendarOff || id !== "calendar",
@@ -263,8 +263,11 @@ test("위젯 목록의 끝에서는 더 옮길 수 없고 하나도 없으면 �
   assert.equal(view.get("dialog").name, "홈 위젯 편집");
   assert.equal("disabled" in view.get("button", "예산 위로").attrs, true);
   assert.equal("disabled" in view.get("button", "예산 아래로").attrs, false);
+  assert.equal("disabled" in view.get("button", "다가오는 일 위로").attrs, true);
   assert.equal("disabled" in view.get("button", "미니 캘린더 아래로").attrs, true);
-  assert.equal("checked" in view.get("checkbox", "오늘 할 일").attrs, false);
+  assert.equal(view.all("button").some((button) => button.name === "오늘 할 일 숨기기"), false);
+  view.get("button", "오늘 할 일 다시 보이기");
+  view.get("button", "왼쪽·오른쪽 바꾸기");
   assert.equal(view.all("alert").length, 0);
 
   const none = modal(["budget", "upcoming", "board", "tasks", "recent"], true);

@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
-import { Badge, Button, IconButton } from "@/components/ui";
+import { Badge, Button, IconButton, Notice, TextLink } from "@/components/ui";
 import { hasVisibleWidget, type HomeLayout, type Widget } from "@/lib/home-widgets";
-import { useWidgetDraft } from "./useWidgetDraft";
-import { WidgetList } from "./WidgetList";
+import { useWidgetBoard } from "./useWidgetBoard";
+import { WidgetBoard } from "./WidgetBoard";
+import { NoWidgets } from "./WidgetList";
 import styles from "./WidgetEditor.module.css";
 
 export interface WidgetEditorProps {
@@ -59,18 +60,24 @@ function ModalHead({ pro = false, onClose }: { pro?: boolean; onClose: () => voi
 
 export function WidgetEditModal({ layout, onSave, canShow, calendarOff, onClose }:
   Omit<WidgetEditorProps, "pro" | "offer"> & { onClose: () => void }) {
-  const { draft, announcement, listRef, toggle, move, reset } = useWidgetDraft(layout, false);
+  const { draft, dragging, announcement, boardRef, toggle, move, swap, reset, startDrag } = useWidgetBoard(layout, canShow);
   const empty = !hasVisibleWidget(draft, canShow);
   return (
-    <Modal label="홈 위젯 편집" onClose={onClose}>
+    <Modal label="홈 위젯 편집" className={styles.wide} onClose={onClose}>
       <ModalHead onClose={onClose} />
       <div className={`modal-body ${styles.body}`}>
         <p className={styles.lead}>
-          PC 홈에 표시할 위젯과 순서를 골라 주세요.<br />
-          내용이 없는 위젯은 표시되지 않을 수 있어요.
+          여기 놓인 자리 그대로 홈에 나와요. 카드를 끌거나 화살표로 옮겨 보세요.
         </p>
-        <WidgetList layout={draft} onToggle={toggle} onMove={move} empty={empty}
-          calendarOff={calendarOff} announcement={announcement} listRef={listRef} />
+        <WidgetBoard layout={draft} canShow={canShow} dragging={dragging} announcement={announcement} boardRef={boardRef}
+          onMove={move} onToggle={toggle} onSwap={swap} onDragStart={startDrag} />
+        {empty && <NoWidgets />}
+        {calendarOff && (
+          <Notice icon={<Icon name="cal" size={18} />}
+            action={<TextLink href="/dashboard/settings?tab=appearance">화면 설정</TextLink>}>
+            미니 캘린더는 화면 설정에서 켜야 표시돼요.
+          </Notice>
+        )}
       </div>
       <div className={`modal-foot ${styles.foot}`}>
         <Button variant="ghost" className={styles.reset} onClick={reset}>

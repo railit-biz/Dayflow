@@ -201,6 +201,10 @@ export class FakeBackend {
       for (const row of mine("billing_subscriptions")) Object.assign(row, { current_period_end: past, next_charge_at: past });
       return null;
     }
+    if (verb === "POST" && target === "pro") {
+      Object.assign(mine("profiles")[0], { plan: "pro" });
+      return null;
+    }
     if (verb === "GET") return mine(target);
     throw new Unsupported("테스트 주소");
   }

@@ -29,9 +29,11 @@ export class Account {
     return new Account(id, email, password);
   }
 
-  rows = (table: "transactions" | "calendar_events" | "notes" | "subscriptions") =>
+  rows = (table: "profiles" | "transactions" | "calendar_events" | "notes" | "subscriptions") =>
     control<Row[]>("GET", `/users/${this.id}/${table}`);
   billing = () => control<BillingState>("GET", `/users/${this.id}/billing`);
+  /** 결제 과정 없이 Pro 로 만든다. Pro 화면만 볼 때 쓴다. */
+  makePro = () => control<null>("POST", `/users/${this.id}/pro`);
   /** 다음 결제일이 지난 것으로 만든다. */
   makeDue = () => control<null>("POST", `/users/${this.id}/due`);
 }

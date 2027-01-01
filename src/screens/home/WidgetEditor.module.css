@@ -4,6 +4,10 @@
   white-space: nowrap;
 }
 
+.wide.wide {
+  width: 600px;
+}
+
 .title {
   display: flex;
   align-items: center;
