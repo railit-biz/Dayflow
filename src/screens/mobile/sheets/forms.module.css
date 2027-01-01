@@ -32,20 +32,6 @@
   gap: var(--space-3);
 }
 
-/* 분류 칩 격자 — 넓어도 6열, 320px 에서는 5열. 긴 이름은 .wide 로 두 칸을 쓴다. */
-.catGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(48px, (100% - 5 * var(--space-2)) / 6), 1fr));
-  gap: var(--space-2);
-}
-.catGrid > * {
-  min-width: 0;
-  padding: 0;
-}
-.catGrid > .wide {
-  grid-column: span 2;
-}
-
 /* 라벨 + 칩 묶음 (role="group") */
 .group {
   display: flex;

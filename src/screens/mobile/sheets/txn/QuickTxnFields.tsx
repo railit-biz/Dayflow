@@ -1,5 +1,6 @@
 import { useId, useState, type Ref } from "react";
 import { Icon } from "@/components/Icon";
+import { TxnCategoryPicker } from "@/components/TxnCategoryPicker";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
 import { Amount, Badge, Button, Chip, Field } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
@@ -91,24 +92,18 @@ export function QuickTxnFields({
       </div>
 
       {parsed && editing === "cat" && (
-        <div className={f.group} role="group" aria-labelledby={`${id}-cat`}>
+        <div className={f.group}>
           <span id={`${id}-cat`} className={f.groupLabel}>분류 고르기</span>
-          <div className={cx(f.catGrid, fields.quiet)}>
-            {cats.map((name) => (
-              <Chip
-                key={name}
-                selected={parsed.cat === name}
-                className={name.length > 3 ? f.wide : undefined}
-                disabled={saving}
-                onClick={() => {
-                  onCat(name);
-                  setEditing(null);
-                }}
-              >
-                <span className={fields.ellipsis}>{name}</span>
-              </Chip>
-            ))}
-          </div>
+          <TxnCategoryPicker
+            labelledBy={`${id}-cat`}
+            cats={cats}
+            value={parsed.cat}
+            disabled={saving}
+            onChange={(name) => {
+              onCat(name);
+              setEditing(null);
+            }}
+          />
         </div>
       )}
       {parsed && editing === "date" && (
@@ -120,7 +115,7 @@ export function QuickTxnFields({
       {frequent.length > 0 && (
         <div className={f.group} role="group" aria-labelledby={`${id}-freq`}>
           <span id={`${id}-freq`} className={f.groupLabel}>자주 쓰는 기록</span>
-          <div className={cx(styles.frequent, fields.quiet)}>
+          <div className={styles.frequent}>
             {frequent.map((record) => (
               <Chip
                 key={`${record.label}-${record.cat ?? ""}`}

@@ -1,0 +1,25 @@
+/* 넓어도 6열, 320px 에서는 5열 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(48px, (100% - 5 * 6px) / 6), 1fr));
+  gap: 6px;
+}
+.grid > .tile {
+  flex-direction: column;
+  min-width: 0;
+  height: 62px;
+  padding: 0 2px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+}
+.grid > .wide {
+  grid-column: span 2;
+}
+.tile svg {
+  flex: none;
+}
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

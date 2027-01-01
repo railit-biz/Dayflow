@@ -7,12 +7,12 @@
   gap: var(--space-1);
   box-sizing: border-box;
   margin: 0;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink);
+  border: 1px solid transparent; /* 고대비 모드에서만 보인다 */
+  border-radius: 10px;
+  background: var(--chip-bg, var(--sunken));
+  color: var(--ink-2);
   font-family: inherit;
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-snug);
   white-space: nowrap;
   cursor: pointer;
@@ -23,21 +23,35 @@
     color 0.12s;
 }
 .chip:hover:not(:disabled) {
-  border-color: var(--ink);
+  color: var(--ink);
 }
 
 .selected {
   background: var(--highlight);
-  border-color: var(--ink);
   color: var(--on-highlight);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
+}
+.selected:hover:not(:disabled) {
+  color: var(--on-highlight);
+}
+@media (forced-colors: active) {
+  .selected {
+    border-color: Highlight;
+  }
 }
 
 /* ---- 크기 ---- */
+/* 보이는 높이는 40, 누르는 자리는 44 */
 .md {
-  height: 44px;
+  position: relative;
+  height: 40px;
   padding: 0 var(--space-4);
   font-size: var(--text-base);
+}
+.md::after {
+  position: absolute;
+  inset: -3px;
+  content: "";
 }
 .sm {
   height: 36px;

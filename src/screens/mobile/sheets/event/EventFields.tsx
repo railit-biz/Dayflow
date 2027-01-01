@@ -1,6 +1,5 @@
 import type { FormEvent } from "react";
 import { Button, Checkbox, Chip, Dot, Field, Segmented } from "@/components/ui";
-import { cx } from "@/components/ui/cx";
 import { eventColor } from "@/lib/categories";
 import { fmtDate, fmtTime, type ParsedEvent } from "@/lib/event-parse";
 import type { EventRepeat } from "@/types";
@@ -87,7 +86,7 @@ export function EventFields({ id, quick, values, errors, savedColor, onChange, o
 
       <div className={f.group} role="group" aria-labelledby={`${id}-cat`}>
         <span id={`${id}-cat`} className={f.groupLabel}>분류</span>
-        <div className={cx(styles.cats, fields.quiet)}>
+        <div className={styles.cats}>
           {eventCategories(values.cat).map((cat) => (
             <Chip
               key={cat}

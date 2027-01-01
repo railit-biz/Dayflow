@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
+import { TxnCategoryPicker } from "@/components/TxnCategoryPicker";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
-import { Chip, Field, MINUS_SIGN } from "@/components/ui";
+import { Field, MINUS_SIGN } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import type { TxnType } from "@/types";
 import fields from "../fields.module.css";
@@ -71,21 +72,9 @@ export function TxnFields({
         </Field>
       </div>
 
-      <div className={f.group} role="group" aria-labelledby={`${id}-cat`}>
+      <div className={f.group}>
         <span id={`${id}-cat`} className={f.groupLabel}>분류</span>
-        <div className={cx(f.catGrid, fields.quiet)}>
-          {cats.map((name) => (
-            <Chip
-              key={name}
-              selected={cat === name}
-              // 기본 목록에 없는 예전 분류는 이름이 길 수 있다.
-              className={name.length > 3 ? f.wide : undefined}
-              onClick={() => setCat(name)}
-            >
-              <span className={fields.ellipsis}>{name}</span>
-            </Chip>
-          ))}
-        </div>
+        <TxnCategoryPicker labelledBy={`${id}-cat`} cats={cats} value={cat} onChange={setCat} />
       </div>
 
       <div className={fields.rows}>

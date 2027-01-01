@@ -163,6 +163,15 @@ const Icon = ({ name, size = 18, className }: IconProps) => {
       </>
     ),
     zap: <path d="M13 2L3 14h7l-1 8 10-12h-7z" />,
+    meal: <path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 3c-2 1-3 4-3 7h3zm0 7v11" />,
+    bowl: <path d="M4 11h16a8 8 0 0 1-16 0zM8 21h8M9 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4" />,
+    bus: <path d="M6 4h12v13H6zM6 11h12M8 17v3M16 17v3M9 14h.01M15 14h.01" />,
+    fuel: <path d="M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M4 21h11M5 10h9M14 12h2a1 1 0 0 1 1 1v4a1.5 1.5 0 0 0 3 0V9l-3-3" />,
+    bag: <path d="M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0" />,
+    ticket: <path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 6v12" />,
+    heart: <path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z" />,
+    transfer: <path d="M4 8h15l-4-4M20 16H5l4 4" />,
+    gift: <path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-2 0-5-1-4-3s4 0 4 3c0-3 3-5 4-3s-2 3-4 3" />,
     coffee: (
       <>
         <path d="M18 8h1a3 3 0 0 1 0 6h-1" />

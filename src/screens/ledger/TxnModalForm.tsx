@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { DELETE_FAILED, ModalCloseButton, ModalEditActions, SAVE_FAILED, type ModalAction } from "@/components/ModalActions";
+import { TxnCategoryPicker } from "@/components/TxnCategoryPicker";
 import { TxnTypeSelector } from "@/components/TxnTypeSelector";
-import { Chip, Field } from "@/components/ui";
+import { Field } from "@/components/ui";
 import { useTxnForm } from "@/hooks/useTxnForm";
 import type { TxnDraft } from "@/types";
 import form from "@/components/ModalForm.module.css";
@@ -99,13 +100,7 @@ export function TxnModalForm({
             <span id={`${formId}-cat`} className={form.cap}>
               분류
             </span>
-            <div className={form.chipRow} role="group" aria-labelledby={`${formId}-cat`}>
-              {cats.map((c) => (
-                <Chip key={c} size="sm" selected={cat === c} onClick={() => setCat(c)}>
-                  {c}
-                </Chip>
-              ))}
-            </div>
+            <TxnCategoryPicker labelledBy={`${formId}-cat`} cats={cats} value={cat} onChange={setCat} />
           </div>
 
           <div className={form.pair}>

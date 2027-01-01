@@ -4,9 +4,9 @@ import { useId, type ChangeEvent } from "react";
 import { Chip, Field } from "@/components/ui";
 import type { Mood } from "@/data/daily-log";
 import { MOODS } from "@/data/lookups";
-import { cx } from "@/components/ui/cx";
 import { toLocalYmd } from "@/lib/date";
 import { Panel, SaveError, type PaperProps } from "./BoardPanel";
+import { MoodFace } from "./MoodFace";
 import { useDailyLog } from "./useDailyLog";
 import styles from "./StickyNotes.module.css";
 
@@ -56,15 +56,15 @@ export function DailyLogView({
         </time>
       }
     >
-      <div className={cx(styles.moodPick, onBoard && styles.moodPaper)} role="group" aria-label="오늘 기분">
+      <div className={styles.moodPick} role="group" aria-label="오늘 기분">
         {MOODS.map((m) => (
           <Chip
             key={m.value}
-            size={onBoard ? "sm" : "md"}
             className={styles.mood}
             selected={mood === m.value}
             onClick={() => onMood(m.value)}
           >
+            <MoodFace mood={m.value} />
             {m.label}
           </Chip>
         ))}

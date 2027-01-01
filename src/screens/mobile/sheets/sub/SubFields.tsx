@@ -61,7 +61,7 @@ export function SubFields({
         <>
           <div className={f.group} role="group" aria-labelledby={`${id}-preset`}>
             <span id={`${id}-preset`} className={f.groupLabel}>자주 쓰는 서비스</span>
-            <div className={cx(fields.wrapChips, fields.quiet)}>
+            <div className={fields.wrapChips}>
               {SUB_PRESETS.map((preset) => (
                 <Chip key={preset.name} onClick={() => applyPreset(preset)}>{preset.name}</Chip>
               ))}
@@ -122,7 +122,7 @@ export function SubFields({
 
       <div className={f.group} role="group" aria-labelledby={`${id}-cat`}>
         <span id={`${id}-cat`} className={f.groupLabel}>분류</span>
-        <div className={cx(fields.wrapChips, fields.quiet)}>
+        <div className={fields.wrapChips}>
           {subscriptionCategoryOptions(cat).map((option) => (
             <Chip key={option.id} selected={cat === option.id} onClick={() => setCat(option.id)}>
               <span className={fields.ellipsis}>{option.label}</span>

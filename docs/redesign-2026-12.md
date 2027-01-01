@@ -95,7 +95,7 @@
 
 ### 3.3 모서리 · 간격
 
-- 모서리: `--radius-sm` 8 (작은 버튼, 배지) · `--radius-md` 12 (버튼, 입력, 작은 카드) · `--radius-lg` 16 (카드) · `--radius-pill` 999 (칩).
+- 모서리: `--radius-sm` 8 (작은 버튼, 배지) · `--radius-md` 12 (버튼, 입력, 작은 카드) · `--radius-lg` 16 (카드) · `--radius-pill` 999 (스위치, 점, 아바타).
 - 간격: 4 · 8 · 12 · 16 · 20 · 24 · 32 (`--space-1` … `--space-7`). 카드 안쪽 24, 카드 사이 20.
 
 ## 4. 공용 컴포넌트 (`src/components/ui/`)
@@ -107,7 +107,7 @@
 | `Button` | `variant: "primary" \| "secondary" \| "ghost" \| "danger"`, `size: "lg"(52px) \| "md"(44px) \| "sm"(36px)`, 실제 `<button>`; `href` 주면 `<a>` |
 | `IconButton` | 정사각 44/36px, `aria-label` 필수 |
 | `Segmented` | `options`, `value`, `onChange`. `role="group"` + `aria-pressed` |
-| `Chip` | 선택형 알약. `selected` 면 `--highlight` 바탕 + `--ink` 테두리 |
+| `Chip` | 선택형 버튼. 테두리 없이 `--sunken` 으로 옅게 채운 둥근 네모이고, `selected` 면 `--highlight` 바탕 + 굵은 글자. 거래 분류는 그림 타일 `TxnCategoryPicker` 를 쓴다 |
 | `Card` | `--surface` + 1px `--line` + `--radius-lg`, `padding` prop |
 | `PageHeader` | 제목(`h1`, `--text-xl`) + 선택적 보조줄(`subPlacement: "above" \| "inline" \| "below"`) + 우측 액션 슬롯. 손글씨 부제 없음 |
 | `Amount` | `value`, `type: "in" \| "out"`, 기호·색·고정폭 숫자·`₩` 표기 일괄 처리 |
@@ -166,7 +166,7 @@
    - `RecentTxns`: 최근 5건, 실제 `<table>`, "전체 거래" 링크.
 3. **`DeskBoard` "내 보드"**: 스티커 메모(무료 3장·Pro 12장) · 오늘의 한 줄(daily-log) · 자주 쓰는 정보(pinned-info)를 카드 하나 안의 점 무늬 판에 붙여 둔다. 따로 떨어진 카드로 나누지 않는다(한 판에 모여 있는 밀도가 이 영역의 성격이다).
    - 자주 쓰는 정보는 한 줄에 정보 하나(제목·구분선 없음). 비워 두고 나가면 지워진다. 지우면 아래에 "되돌리기"가 나온다.
-   - 오늘의 한 줄은 줄 노트 모양 종이에 바로 적는다(상자 안에 상자를 두지 않는다). 포커스하면 네모 대신 노트 줄이 진해진다. 기분은 28px 의 옅은 알약이다. 모바일은 일반 입력 상자와 44px 칩을 쓴다.
+   - 오늘의 한 줄은 줄 노트 모양 종이에 바로 적는다(상자 안에 상자를 두지 않는다). 포커스하면 네모 대신 노트 줄이 진해진다. 기분은 얼굴 그림(`MoodFace`)으로 고르고 고른 얼굴만 노랗게 채운다. 모바일은 일반 입력 상자를 쓴다.
    - 모바일은 홈 탭 끝에 `DailyLogCard` · `PinnedInfoCard` 를 카드로 둔다.
 4. **위젯 편집**(`WidgetEditor`): 상단 버튼이 모달을 연다. 무료면 같은 버튼이 Pro 안내를 연다. 모바일은 홈 맨 아래에서 펼친다.
 
@@ -220,7 +220,7 @@
 - 계산기: PC 와 같은 화면에 `SubHeader` 머리줄(뒤로 + 제목)만 바꿔 쓴다.
 - 캘린더: 날짜 칸에는 분류 색 점(세 개까지), 아래에 고른 날의 일정.
 - 빠른 기록 시트: 유형 세그먼트 → 한 줄 입력 → 해석 결과(금액 + 분류·날짜. 분류와 날짜는 누르면 그 자리에서 고친다) → 자주 쓰는 기록 → 자세히 입력 / 저장.
-- 입력 시트(거래·일정·구독)와 거래 탭 안의 추가 폼: 칸마다 테두리를 두르지 않고 카드 하나 안에서 얇은 줄로 나눈다(`sheets/fields.module.css` 의 `rows`). 값은 같은 자리에서 시작한다. 고르지 않은 분류 칩은 테두리를 옅게 둔다(PC 창도 같다).
+- 입력 시트(거래·일정·구독)와 거래 탭 안의 추가 폼: 칸마다 테두리를 두르지 않고 카드 하나 안에서 얇은 줄로 나눈다(`sheets/fields.module.css` 의 `rows`). 값은 같은 자리에서 시작한다.
   - 거래: 유형 → 금액·내용 → 분류 → 날짜·시간·받는 분·메모
   - 일정: 빠르게 적기 → 제목·날짜·하루 종일·시작·끝 → 분류 → 반복 → 장소·메모
   - 구독: 자주 쓰는 서비스 → 매월/매년 → 이름·금액·결제일 → 분류
@@ -348,12 +348,12 @@ Import everything from one path: `import { Button, IconButton, Segmented, Chip, 
   block?: boolean   (full width, items share it equally); disabled?: boolean; className?: string; + div props
   Example: <Segmented aria-label="유형" value={type} onChange={setType} options={[{value:"all",label:"전체"},{value:"out",label:"지출"},{value:"in",label:"수입"}]} />
 
-4) Chip — pill <button type="button">
+4) Chip — soft rounded <button type="button">
   selected?: boolean   (true/false sets aria-pressed; leaving it out makes a plain button)
-  size?: "md" | "sm"   (44 / 36px, default "md")
+  size?: "md" | "sm"   (40 / 36px, default "md"; md keeps a 44px hit area)
   current?: boolean   (the view being shown: aria-current="page"; do not combine with selected)
   children?: ReactNode; className?: string; + button props
-  Selected = --highlight background, --ink border, --on-highlight text, weight 600.
+  No visible border; --sunken fill. Selected = --highlight background, --on-highlight text, weight 700.
 
 5) Card — --surface, 1px --line, --radius-lg, no shadow
   as?: "div" | "section" | "article" | "aside" | "li"   (default "div")

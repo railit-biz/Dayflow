@@ -50,11 +50,6 @@
   padding: 0 var(--space-3) var(--space-3);
 }
 
-/* 고른 것만 눈에 띄게 나머지 칩의 테두리를 옅게 한다 */
-.quiet > button:not([aria-pressed="true"]) {
-  border-color: var(--line-strong);
-}
-
 /* 금액 칸: 앞의 "₩" 와 숫자를 붙인다 */
 .money input {
   margin-left: calc(-1 * var(--space-2));

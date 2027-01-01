@@ -73,7 +73,7 @@
   --radius-sm: 8px; /* 작은 버튼, 배지 */
   --radius-md: 12px; /* 버튼, 입력, 작은 카드 */
   --radius-lg: 16px; /* 카드, 모달 */
-  --radius-pill: 999px; /* 칩 */
+  --radius-pill: 999px; /* 스위치, 점, 아바타 */
 
   /* ---- 간격 (§3.3) — 카드 안쪽 24(--space-6), 카드 사이 20(--space-5) ---- */
   --space-1: 4px;
@@ -358,38 +358,6 @@ body {
 .seg button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
-}
-/* 칩(§4 Chip 과 같은 모양): 선택 시 --highlight 바탕 + --ink 테두리 */
-.cat-chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.cat-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  font-family: inherit;
-  font-size: var(--text-sm);
-  padding: 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-.cat-chip:hover {
-  border-color: var(--ink);
-}
-.cat-chip.on {
-  background: var(--highlight);
-  color: var(--on-highlight);
-  border-color: var(--ink);
-  font-weight: var(--weight-semibold);
-}
-.cat-chip:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
 }
 /* `.amount-display` rules moved to TxnModal.module.css (Phase 4b). */
 .color-chip-row {
