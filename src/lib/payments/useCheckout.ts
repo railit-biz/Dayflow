@@ -30,7 +30,7 @@ export function useCheckout(refresh: () => void) {
   const open = useCallback(
     async <T extends CardWindow>(
       prepare: () => Promise<BillingResponse<T>>,
-      failure: (code: string) => string | null,
+      failure: (code: string, kakaopay: boolean) => string | null,
       check?: (card: T) => string | null,
     ) => {
       if (pending.current) return;
@@ -58,12 +58,12 @@ export function useCheckout(refresh: () => void) {
         return;
       }
       try {
-        // 등록이 끝나면 토스가 페이지를 옮기므로 busy 를 유지한다.
+        // 등록이 끝나면 페이지가 옮겨 가므로 busy 를 유지한다.
         await openCardWindow(result.data);
       } catch (error) {
         if (!mounted.current) return;
         const code = codeOf(error);
-        stop(isCardWindowCanceled(code) ? null : failure(code));
+        stop(isCardWindowCanceled(code) ? null : failure(code, !!result.data.portone));
       }
     },
     [refresh],

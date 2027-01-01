@@ -149,3 +149,17 @@ test("토스 주소에 든 빌링키와 결제 키를 보내지 않는다", () =
   const issue = "https://api.tosspayments.com/v1/billing/authorizations/issue";
   assert.equal(options?.beforeBreadcrumb?.({ data: { url: issue } })?.data?.url, issue);
 });
+
+test("포트원 주소에 든 빌링키와 주문번호를 보내지 않는다", () => {
+  const options = Sentry.getClient()?.getOptions();
+  const clean = (url: string) => options?.beforeBreadcrumb?.({ category: "http", data: { url } })?.data?.url;
+  const api = "https://api.portone.io";
+  assert.equal(clean(`${api}/billing-keys/secret-key?storeId=store-1`), `${api}/billing-keys/[키]`);
+  assert.equal(clean(`${api}/payments/pro_order_0001/billing-key`), `${api}/payments/[키]/billing-key`);
+  assert.equal(clean("/billing-keys/secret-key"), "/billing-keys/[키]");
+  assert.equal(clean("/payments/pro_order_0001"), "/payments/[키]");
+  assert.equal(clean("https://app.test/api/billing/payments"), "https://app.test/api/billing/payments");
+  const span = options?.beforeSendSpan as unknown as (span: { description: string; data: Record<string, unknown> }) => { description: string; data: Record<string, unknown> };
+  const seen = span({ description: `DELETE ${api}/billing-keys/secret-key`, data: { "url.full": `${api}/billing-keys/secret-key` } });
+  assert.deepEqual([seen.description, seen.data["url.full"]], [`DELETE ${api}/billing-keys/[키]`, `${api}/billing-keys/[키]`]);
+});

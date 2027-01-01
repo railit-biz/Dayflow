@@ -8,11 +8,19 @@ import { createClient } from "@/lib/supabase/server";
 import { newCustomerKey, newOrderId } from "./cycle";
 import { createBillingService, type BillingAccount, type BillingDeps, type BillingService } from "./service";
 import { createSupabaseBillingStore } from "./store";
-import { tossClientFromEnv, type TossCallOptions } from "./toss";
+import { createPortoneClient, portoneConfigFromEnv, usesPortone } from "./portone";
+import { tossClientFromEnv, type TossCallOptions, type TossClient } from "./toss";
 
-/** 토스 시크릿 키·서비스 역할 키·Supabase 주소가 모두 있어야 결제를 연다. 환불 반영(reconcile.ts)도 같은 값을 쓴다. */
+/** 포트원 키가 있으면 포트원, 없으면 토스. 키가 일부만 있으면 토스로 넘어가지 않고 결제를 닫는다. */
+function paymentClientFromEnv(options: TossCallOptions): TossClient | null {
+  if (!usesPortone()) return tossClientFromEnv(options);
+  const config = portoneConfigFromEnv();
+  return config && createPortoneClient({ ...config, ...options });
+}
+
+/** 결제사 키·서비스 역할 키·Supabase 주소가 모두 있어야 결제를 연다. 환불 반영(reconcile.ts)도 같은 값을 쓴다. */
 export function billingDepsFromEnv(options: TossCallOptions = {}): BillingDeps | null {
-  const toss = tossClientFromEnv(options);
+  const toss = paymentClientFromEnv(options);
   const admin = getAdminClient();
   if (!toss || !admin) return null;
   return {

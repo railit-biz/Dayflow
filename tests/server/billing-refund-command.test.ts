@@ -18,7 +18,7 @@ async function run(env: Env, ...args: string[]) {
   const code = await runRefund(env.deps, parsed.options, (line) => lines.push(line));
   return { code, text: lines.join("\n") };
 }
-/** DB·토스의 지금 상태. 미리 보기가 아무것도 바꾸지 않는지 비교한다. */
+/** DB·결제사의 지금 상태. 미리 보기가 아무것도 바꾸지 않는지 비교한다. */
 const snapshot = (env: Env) => JSON.stringify([[...env.rows], [...env.payments], [...env.refunds], [...env.remote], env.cancels, env.deleted, env.profile]);
 
 test("필수 옵션이 빠지거나 겹치면 실행하지 않는다", () => {
@@ -46,6 +46,16 @@ test("라이브 키는 --live 가 있어야 쓰고, 안내에 키와 전체 주�
   assert.equal(allowed.summary, "대상: Supabase abcd****.supabase.co · 토스 live 키");
   for (const text of [JSON.stringify(blocked), allowed.summary]) assert.doesNotMatch(text, /secret|efghij/);
   assert.equal(checkTarget({ ...values, TOSS_SECRET_KEY: "test_sk_x" }, true).ok, false);
+  // 포트원은 PORTONE_TEST 로 구분하고, 파일에 없는 토스 키는 비워 셸의 값을 쓰지 않는다.
+  const portone = {
+    ...values, TOSS_SECRET_KEY: undefined, PORTONE_STORE_ID: "store-x", PORTONE_CHANNEL_KEY: "channel-x",
+    PORTONE_API_SECRET: "portone-secret", PORTONE_WEBHOOK_SECRET: "whsec_x",
+  };
+  assert.equal(checkTarget(portone, false).ok, false);
+  const target = checkTarget(portone, true);
+  assert.ok(target.ok && target.env.TOSS_SECRET_KEY === "" && !target.summary.includes("portone-secret"));
+  assert.equal(checkTarget({ ...portone, PORTONE_TEST: "1" }, false).ok, true);
+  assert.equal(checkTarget({ ...portone, TOSS_SECRET_KEY: "live_sk_x", PORTONE_API_SECRET: "" }, true).ok, false, "키가 일부면 토스로 넘어가지 않는다");
   assert.equal(checkTarget({ ...values, TOSS_SECRET_KEY: "test_sk_x" }, false).ok, true);
   assert.equal(checkTarget({ ...values, TOSS_SECRET_KEY: "sk_x" }, true).ok, false);
   assert.equal(checkTarget({ ...values, SUPABASE_SERVICE_ROLE_KEY: "" }, true).ok, false);
@@ -78,7 +88,7 @@ test("일부만 환불할 때는 Pro 를 어떻게 할지 정해야 하고, 전�
   assert.equal(env.cancels.length, 0);
 });
 
-test("미사용 전액 환불은 토스에서 취소하고 Pro 를 끝내며, 다시 실행해도 한 번만 환불한다", async () => {
+test("미사용 전액 환불은 결제사에서 취소하고 Pro 를 끝내며, 다시 실행해도 한 번만 환불한다", async () => {
   const env = await paidEnv();
   env.advance(1);
   const first = await run(env, "--unused", "--execute");
@@ -156,7 +166,7 @@ test("취소 응답을 못 받으면 조회로 확인하고, 처리되지 않았
   assert.equal(await blind.openApp(), "free");
 });
 
-test("토스가 거절하면 아무것도 반영하지 않고 이유를 알려 준다", async () => {
+test("결제사가 거절하면 아무것도 반영하지 않고 이유를 알려 준다", async () => {
   const env = await paidEnv();
   env.next.cancel = "NOT_CANCELABLE_PAYMENT";
   const result = await run(env, "--unused", "--execute");
@@ -179,7 +189,7 @@ test("취소한 뒤 DB 반영이 끊겨도 --sync 로 나머지를 마저 반영
   assert.equal(env.cancels.length, 1);
 });
 
-test("--sync 는 토스에 취소를 요청하지 않고 대시보드에서 한 취소를 반영한다", async () => {
+test("--sync 는 결제사에 취소를 요청하지 않고 대시보드에서 한 취소를 반영한다", async () => {
   const env = await paidEnv();
   assert.equal((await run(env, "--sync", "--execute")).code, 1, "취소 기록이 없으면 할 일이 없다");
   env.cancelRemote(ORDER);
@@ -206,7 +216,7 @@ function script(args: string[]) {
 test("스크립트는 --env 파일의 값만 쓰고, 라이브 키는 --live 없이 거절한다", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "dayflow-refund-"));
   const requests: Array<{ url: string; key: string | undefined }> = [];
-  // 없는 주문이라 토스는 부르지 않는다.
+  // 없는 주문이라 결제사는 부르지 않는다.
   const server = createServer((req, res) => {
     requests.push({ url: req.url ?? "", key: req.headers.apikey as string | undefined });
     res.setHeader("Content-Type", "application/json").end("[]");

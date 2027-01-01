@@ -20,7 +20,7 @@ flowchart LR
 
 | 무엇 | 어디 | 비고 |
 | --- | --- | --- |
-| 서버 로그 | Vercel 프로젝트의 함수 로그 | 결제는 `[billing]`, 웹훅은 `[webhook:toss]` 로 시작한다. 주문번호(`order=pro_…`)로 찾는다 |
+| 서버 로그 | Vercel 프로젝트의 함수 로그 | 결제는 `[billing]`, 웹훅은 `[webhook:toss]` 나 `[webhook:portone]` 으로 시작한다. 주문번호(`order=pro_…`)로 찾는다 |
 | 에러 이벤트 | Sentry (DSN 을 설정한 환경만) | 아래 [Sentry](#sentry-에-이벤트가-없거나-섞인다) |
 | 브라우저 | 개발자 도구 Network·Console | 대시보드 재시도 화면은 원인을 화면에 보여 주지 않는다 |
 | Supabase | 대시보드의 Auth URL 설정, Edge Functions, SQL Editor | 운영·개발 프로젝트가 따로다. 어느 프로젝트인지 먼저 확인한다 |
@@ -134,7 +134,7 @@ flowchart LR
 
 ## 결제·플랜
 
-흐름과 용어는 [결제](billing.md)에 있다. 여기는 증상에서 원인을 찾는 표다.
+흐름과 용어는 [결제](billing.md)에 있다. 포트원을 쓰는 환경에서는 아래의 "토스에서 확인"을 포트원 콘솔로 읽는다. 여기는 증상에서 원인을 찾는 표다.
 
 먼저 SQL Editor 에서 그 사용자의 상태를 본다. 빌링키는 조회하지 않는다.
 
@@ -183,6 +183,11 @@ flowchart TD
 | 로그 | 뜻 | 조치 |
 | --- | --- | --- |
 | `직전 결제가 환불됐는지 확인하지 못해 청구를 미뤄요` | 지난 결제를 토스에 조회하지 못했거나 기록이 다르다 | `toss_unavailable` 이면 다음 실행이 다시 한다. `mismatch` 면 토스와 대조한다 |
+| `다른 결제사에서 만든 구독이라 청구하지 않아요` | 토스로 구독한 사람이 있는데 포트원으로 바꿨거나 그 반대다 | [바꾸는 순서](billing.md#바꾸는-순서) 1번을 본다. 결과를 모르는 주문번호가 적혀 있으면 원래 결제사에서 확인한다. `pending_order_id` 를 손으로 비우지 않는다 |
+| `직전 결제가 다른 결제사 것이라 환불됐는지 조회하지 못했어요` | 결제사를 바꾼 뒤 결제 수단도 바꾼 사람이다. 청구는 한다 | 원래 결제사에서 환불한 적이 있으면 그 결제사 키로 `--sync --execute` |
+| `직전 결제의 취소가 끝나지 않아 청구를 미뤄요` | 포트원 취소가 대기 중이다 | 포트원 콘솔에서 취소 상태를 확인한다. 끝나면 다음 실행이 반영한다 |
+| `실패로 기록한 주문이 결제사에는 승인돼 있어요` | 결제되지 않은 것으로 정리한 주문이 늦게 승인됐다 | 결제사 콘솔에서 확인하고 환불한다 |
+| `승인 금액이 기록과 달라요` | 결제사의 승인 금액이 주문 기록과 다르다. Pro 를 열지 않고 주문을 붙잡아 둔다 | 결제사에서 그 주문번호의 금액을 확인한다. `pending_order_id` 를 손으로 비우지 않는다 |
 | `남은 환불을 반영하지 못했어요` | 기록된 전액 환불을 구독에 반영하지 못했다 | 다음 실행이 다시 한다. 급하면 `--sync --execute` |
 | `유예가 지나 구독을 만료했어요` | 4일 동안 결제되지 않아 끝났다 | 정상. 이용자는 다시 가입하면 된다 |
 | `유예가 지나 플랜만 내리고 청구는 계속 확인해요` | 결과를 모르는 채 4일이 지났다 | 토스에서 그 주문번호를 확인한다. 승인으로 확인되면 다시 Pro 가 된다 |
@@ -195,12 +200,12 @@ flowchart TD
 
 | 응답·로그 | 원인 | 조치 |
 | --- | --- | --- |
-| 200 `{"skipped":"not_configured"}` | `TOSS_SECRET_KEY` 가 없다 | 결제를 열지 않은 환경이면 정상 |
+| 200 `{"skipped":"not_configured"}` | `TOSS_SECRET_KEY` 와 포트원 키가 모두 없다 | 결제를 열지 않은 환경이면 정상 |
 | 503 `cron_not_configured` | `CRON_SECRET` 이 없다 | 넣고 재배포 |
 | 401 `unauthorized` | `CRON_SECRET` 이 다르다 | Vercel 값 확인 |
-| 503 `not_configured` | `SUPABASE_SERVICE_ROLE_KEY` 나 `NEXT_PUBLIC_SUPABASE_URL` 이 없다 | 넣고 재배포 |
+| 503 `not_configured` | `SUPABASE_SERVICE_ROLE_KEY` 나 `NEXT_PUBLIC_SUPABASE_URL` 이 없다. 포트원 키가 일부만 있어도 나온다 | 넣고 재배포 |
 | 500 `billing_failed` | 구독을 읽지 못했다. `0019`~`0023` 미적용일 수 있다 | 로그의 DB 오류 확인 |
-| 200, `halted: true` | 토스가 키·계약 문제로 거절했다. 로그 `토스 키·계약을 확인하세요` | 키와 계약을 고친 뒤 다시 실행. 구독 상태는 그대로다 |
+| 200, `halted: true` | 결제사가 키·계약 문제로 거절했다. 로그 `결제사 키·계약을 확인하세요` | 키와 계약을 고친 뒤 다시 실행. 구독 상태는 그대로다 |
 | 200, `skipped` 가 매일 0보다 크다 | 30초 안에 다 끝내지 못한다 | [청구 작업을 직접 실행](billing.md#청구-작업을-직접-실행)해 밀린 것을 처리 |
 
 ### 웹훅이 실패한다 (`/api/webhooks/toss`)
@@ -218,19 +223,42 @@ flowchart TD
 
 토스는 200 이 아니면 최대 7번 다시 보낸다. 모두 실패했으면 `pnpm billing:refund <주문번호> --env <파일> --sync --execute` 로 직접 반영한다.
 
+### 포트원 웹훅이 실패한다 (`/api/webhooks/portone`)
+
+`pending`·`unavailable`·`mismatch`·`unknown_order` 는 위의 토스 표와 뜻이 같다. 다른 것만 적는다.
+
+| 응답 | 원인 | 조치 |
+| --- | --- | --- |
+| 503 `not_configured` | 포트원 키 네 개가 다 있지 않거나 `PORTONE_WEBHOOK_SECRET` 형식이 틀리다 | 키를 확인하고 재배포 |
+| 401 `invalid_signature` | 시크릿이 다르다. API 시크릿을 넣었거나 테스트·실연동이 섞였다 | 콘솔의 웹훅 시크릿 확인 |
+| 401 `invalid_timestamp` | 보낸 시각이 5분 넘게 차이 난다. 로그 `발송 시각 거부` | 로그의 값 확인 |
+| 400 `invalid_event` | 로그가 `type 이 없는 웹훅` 이면 웹훅 버전이 옛것이다 | 콘솔에서 버전을 `2024-04-25` 로 바꾼다 |
+
+포트원은 최대 5번 다시 보낸다. 모두 실패했으면 토스와 같이 `--sync --execute` 로 직접 반영한다.
+
+### 카카오페이를 등록하지 못한다
+
+| 로그·증상 | 조치 |
+| --- | --- |
+| `카드 등록을 막았어요: 포트원 키가 모자라요` | 적힌 이름의 키를 넣고 재배포 |
+| `카드 등록을 막았어요:` 뒤에 `PORTONE_TEST` | 개발은 `1`, 운영은 비우고 재배포 |
+| `다른 상점이나 채널, 다른 모드(live·test)에서 발급한 빌링키를 거절했어요` | `PORTONE_CHANNEL_KEY` 가 그 환경의 채널인지, `PORTONE_TEST` 와 맞는지 확인 |
+| 로그 없이 "카카오페이를 등록하지 못했어요" | 결제창에서 실패했다. 까닭은 우리 쪽에 남지 않으므로 포트원 콘솔의 발급 기록을 확인 |
+
 ### 환불했는데 반영되지 않았다
 
 | 상태 | 조치 |
 | --- | --- |
 | 토스 화면에서 취소했는데 `refunded_amount` 가 0 | 웹훅을 확인하고, 급하면 `--sync --execute` |
 | 전액 환불인데 `refund_applied_at` 이 비었다 | 구독·플랜 처리가 끊겼다. `--sync --execute` 가 나머지를 마저 한다 |
+| 포트원 환불 명령이 `CANCEL_REQUESTED` 로 끝났다 | 취소가 대기 중이다. 아직 환불로 기록하지 않았다. 잠시 뒤 같은 명령을 다시 실행한다 |
 | 일부 환불 뒤 Pro 가 그대로다 | 정상. 끝내려면 `--sync --end-pro --execute` |
 
 ### 결제 화면이 "결제 준비 중"이거나 오류다 (`/api/billing/*`)
 
 | 응답 | 원인 |
 | --- | --- |
-| 501 `not_configured` | Supabase 값, `TOSS_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY` 중 하나가 없다. 카드 등록·변경은 `NEXT_PUBLIC_TOSS_CLIENT_KEY` 도 필요하다 |
+| 501 `not_configured` | Supabase 값, `TOSS_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY` 중 하나가 없다. 카드 등록·변경은 `NEXT_PUBLIC_TOSS_CLIENT_KEY` 도 필요하다. 포트원은 키 네 개 중 일부만 있을 때 나온다 |
 | 503 `plan_unavailable` / `billing_unavailable` | 플랜 조회 실패 / 결제 테이블 읽기·쓰기 실패(마이그레이션 미적용 포함) |
 | 401 | 로그인하지 않음 |
 | 409 `already_pro` · `already_subscribed` | 이미 Pro 이거나 구독 중 |
@@ -266,7 +294,7 @@ sequenceDiagram
   - 함수 응답: 401 `missing authorization`/`invalid token`, 401 `reauthentication required`(비밀번호 계정인데 5분 안에 다시 확인하지 않음), 500 `server not configured`(`SUPABASE_URL`·`SUPABASE_ANON_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 중 누락), 500 `delete failed`.
   - `delete failed` 의 원인은 응답에 없다. Supabase 의 함수 로그에서 `deleteUser failed` 를 찾는다.
   - 저장소 코드와 배포된 함수가 다를 수 있다. 서버의 비밀번호 재확인은 함수를 다시 배포해야 켜진다.
-- 탈퇴하면 구독 행도 지워져 더 청구하지 않는다. 결제·환불 기록은 `user_id` 만 비우고 남긴다. 토스의 빌링키는 지우지 않는다(함수는 `auth.admin.deleteUser` 만 부른다).
+- 탈퇴하면 구독 행도 지워져 더 청구하지 않는다. 결제·환불 기록은 `user_id` 만 비우고 남긴다. 결제사의 빌링키는 지우지 않는다(함수는 `auth.admin.deleteUser` 만 부른다).
 - 자세한 응답 표와 삭제 범위는 [supabase/functions/delete-account/README.md](../../supabase/functions/delete-account/README.md).
 
 ## 긴 글이 저장되지 않는다

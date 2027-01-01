@@ -27,12 +27,12 @@ flowchart LR
 | Supabase 프로젝트 | 개발 프로젝트 | 개발 프로젝트 | 운영 프로젝트 |
 | `NEXT_PUBLIC_APP_ENV` | 비움 → `next dev` 라서 `development` | `development` (Production·Preview 모두) | 비움 → `production` |
 | `VERCEL_ENV` | 없음 | `production` (Preview 는 `preview`) | `production` (Preview 는 `preview`) |
-| 토스 키 | 보통 비움(결제 501). 시험할 때만 테스트 키 | 테스트 키 | 라이브 키(자동결제 계약 뒤) |
+| 결제사 키(토스 또는 포트원) | 보통 비움(결제 501). 시험할 때만 테스트 키 | 테스트 키 | 라이브 키(자동결제 계약 뒤) |
 
 - 도메인 상수는 `src/lib/site-url.ts`, 개발 서버 배포 방식은 `src/lib/app-env.ts` 머리 주석에 있다.
 - Vercel·Supabase 대시보드에 넣는 값은 저장소에서 확인할 수 없다. 표의 Supabase 프로젝트·결제 키 칸은 런북([docs/dev-environment.md](../dev-environment.md) 1·2.6절)과 `.env.example` 기준이다.
 - 저장소는 GitHub `railit-biz/Dayflow` 이고 두 Vercel 프로젝트가 함께 연결돼 있다. 도메인 `dayflow.cloud` 의 DNS 는 가비아에서 관리한다.
-- 결제는 토스페이먼츠 자동결제만 쓴다. 키를 넣는 순서는 [결제](billing.md#배포-순서).
+- 결제는 토스페이먼츠 자동결제를 쓴다. 키를 넣는 순서는 [결제](billing.md#배포-순서). 포트원 키를 하나라도 넣으면 포트원으로 바뀐다([포트원으로 바꾸기](billing.md#포트원으로-바꾸기)).
 - 로컬 포트는 3000 고정이다. 다른 포트는 Supabase Redirect URLs 에 없어 로그인 후 Site URL 로 튕긴다(`LOCAL_SITE_URL` 주석).
 
 ## 앱이 환경을 정하는 방법
@@ -157,13 +157,13 @@ flowchart LR
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | 다른 사이트에 주소의 경로·쿼리가 새는 것 |
 | `Permissions-Policy` | 카메라·마이크·위치 끔 | 쓰지 않는 기기 기능 |
 
-스크립트와 연결을 제한하는 CSP 는 없다. 토스 SDK, Supabase, Sentry, 메모의 외부 이미지가 막힐 수 있어서다.
+스크립트와 연결을 제한하는 CSP 는 없다. 토스 SDK, 포트원 SDK(`cdn.portone.io`), Supabase, Sentry, 메모의 외부 이미지가 막힐 수 있어서다.
 
 ## 빌드 때 고정되는 값
 
 - `NEXT_PUBLIC_*` 는 Next 가 클라 번들의 `process.env.NEXT_PUBLIC_*` 를 **빌드 시 값으로 치환**한다(`src/lib/app-env.ts` 주석). Vercel 에서 값을 바꾸면 재배포해야 반영된다.
 - 브라우저 코드는 `NEXT_PUBLIC_` 가 붙은 값만 읽을 수 있다. Vercel 시스템 변수를 클라에서 쓰려면 `NEXT_PUBLIC_VERCEL_*` 로 노출돼야 한다(`instrumentation-client.ts` 주석).
-- 그래서 비밀 값(`SUPABASE_SERVICE_ROLE_KEY`, `TOSS_SECRET_KEY`, `*_SECRET`)에는 절대 `NEXT_PUBLIC_` 를 붙이지 않는다. service role 클라이언트는 `src/lib/supabase/admin.ts` 가 `import "server-only"` 로 클라 번들 유입을 빌드 오류로 막는다.
+- 그래서 비밀 값(`SUPABASE_SERVICE_ROLE_KEY`, `TOSS_SECRET_KEY`, `PORTONE_*`, `*_SECRET`)에는 절대 `NEXT_PUBLIC_` 를 붙이지 않는다. service role 클라이언트는 `src/lib/supabase/admin.ts` 가 `import "server-only"` 로 클라 번들 유입을 빌드 오류로 막는다.
 
 ## 환경 변수 참조
 
@@ -187,6 +187,8 @@ flowchart LR
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 클라·서버 | `src/lib/billing/client.ts`, `app/api/billing/prepare/route.ts`, `app/api/billing/card/prepare/route.ts` | 결제 쓸 때 | 카드 등록·변경 501 |
 | `TOSS_SECRET_KEY` | 서버 | `src/lib/billing/toss.ts`, `app/api/cron/billing/route.ts` | 결제 쓸 때 | 결제 API 501, 청구 작업은 아무것도 하지 않음 |
 | `TOSS_WEBHOOK_SECRET` | 서버 | `app/api/webhooks/toss/route.ts` | 결제 쓸 때 | 웹훅 503. `TOSS_SECRET_KEY` 와 다른 값이다 |
+| `PORTONE_STORE_ID`, `PORTONE_CHANNEL_KEY`, `PORTONE_API_SECRET`, `PORTONE_WEBHOOK_SECRET` | 서버 | `src/lib/billing/portone.ts`, `src/lib/billing/setup.ts` | 포트원을 쓸 때 | 모두 비우면 토스를 쓴다. 일부만 비우면 결제 API 501, 청구 작업·웹훅 503 |
+| `PORTONE_TEST` | 서버 | `src/lib/billing/portone.ts`, `src/lib/billing/setup.ts` | 포트원 테스트 채널이면 `1` | 실연동 채널로 본다. 개발에서 비우거나 운영에 넣으면 카드 등록·변경 501 |
 | `CRON_SECRET` | 서버 | `app/api/cron/billing/route.ts` | 결제 쓸 때 | 청구 작업 503. 운영은 카드 등록도 501, 개발은 가입만 되고 청구가 안 된다 |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | — | `src/lib/supabase/index.ts` 만 | 쓰지 않음 | 레거시 대체값. 새 환경에는 넣지 않는다 |
 
@@ -205,7 +207,7 @@ flowchart LR
 | --- | --- | --- |
 | Edge Function `delete-account` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (`Deno.env`) | Supabase 프로젝트 secrets. 배포는 [supabase/bootstrap/README.md](../../supabase/bootstrap/README.md) 7절 |
 | GitHub Actions `.github/workflows/supabase-health.yml` | secrets `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 주 2회 `categories` 읽기 점검. 등록한 프로젝트 하나만 본다 |
-| `pnpm billing:refund --env <파일>` | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TOSS_SECRET_KEY` | 적은 파일에서만 읽는다. [결제](billing.md#운영자-명령) |
+| `pnpm billing:refund --env <파일>` | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TOSS_SECRET_KEY` 또는 `PORTONE_*` | 적은 파일에서만 읽는다. [결제](billing.md#운영자-명령) |
 | 테스트 | `DAYFLOW_CAPTURE_UI`, `TZ` | `e2e/responsive.spec.ts`, `tests/month-boundaries.test.ts` 등 |
 
 ### 새 환경 변수를 추가할 때

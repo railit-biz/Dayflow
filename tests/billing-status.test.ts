@@ -24,6 +24,7 @@ async function buttons(patch: Partial<BillingSummary>) {
 
 test("확인 중에는 해지만, 예약한 뒤에는 상태만 보여 준다", async () => {
   assert.deepEqual((await buttons({})).labels, ["카드 변경", "구독 해지"]);
+  assert.deepEqual((await buttons({ cardLabel: "카카오페이" })).labels, ["결제 수단 변경", "구독 해지"]);
   for (const status of ["active", "expired"] as const) {
     assert.deepEqual((await buttons({ status, pending: true })).labels, ["구독 해지"]);
     const reserved = await buttons({ status, pending: true, cancelRequested: true });

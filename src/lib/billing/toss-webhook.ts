@@ -67,7 +67,7 @@ export function parseTransmissionTime(value: string): Date | null {
 }
 
 /** 본문을 바이트 그대로 읽는다. 상한을 넘으면 null. */
-async function readBody(req: Request): Promise<Uint8Array | null> {
+export async function readBody(req: Request): Promise<Uint8Array | null> {
   if (Number(req.headers.get("content-length")) > MAX_BODY_BYTES) return null;
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -89,7 +89,7 @@ function asObject(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
-function parseJson(body: Uint8Array): Record<string, unknown> | null {
+export function parseJson(body: Uint8Array): Record<string, unknown> | null {
   try {
     return asObject(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)));
   } catch {
@@ -99,35 +99,40 @@ function parseJson(body: Uint8Array): Record<string, unknown> | null {
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
+/** 주문을 다시 맞춘다. 시간을 넘기거나 실패하면 unavailable 로 답해 웹훅을 다시 받는다. */
+export async function reconcileWithin(
+  run: ReconcileTossOrder,
+  orderId: string,
+  provider: "toss" | "portone",
+  timeoutMs = RECONCILE_TIMEOUT_MS,
+): Promise<ReconcileOutcome> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ReconcileOutcome>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`[webhook:${provider}] 처리 시간 초과 (order=${JSON.stringify(orderId)})`);
+      resolve({ kind: "unavailable" });
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([run(orderId, { timeoutMs }), timeout]);
+  } catch (error) {
+    // 오류 문구에 결제 정보가 섞일 수 있어 종류만 남긴다.
+    const { code, name } = asObject(error) ?? {};
+    console.error(`[webhook:${provider}] 처리 실패 (order=${JSON.stringify(orderId)}, ${String(code ?? name ?? "unknown")})`);
+    return { kind: "unavailable" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createTossWebhookHandler(deps: TossWebhookDeps) {
   const now = deps.now ?? (() => new Date());
-  const timeoutMs = deps.timeoutMs ?? RECONCILE_TIMEOUT_MS;
-
-  async function reconcile(orderId: string): Promise<ReconcileOutcome> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<ReconcileOutcome>((resolve) => {
-      timer = setTimeout(() => {
-        console.warn(`[webhook:toss] 처리 시간 초과 (order=${JSON.stringify(orderId)})`);
-        resolve({ kind: "unavailable" });
-      }, timeoutMs);
-    });
-    try {
-      return await Promise.race([deps.reconcile(orderId, { timeoutMs }), timeout]);
-    } catch (error) {
-      // 오류 문구에 결제 정보가 섞일 수 있어 종류만 남긴다.
-      const { code, name } = asObject(error) ?? {};
-      console.error(`[webhook:toss] 처리 실패 (order=${JSON.stringify(orderId)}, ${String(code ?? name ?? "unknown")})`);
-      return { kind: "unavailable" };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
 
   async function paymentStatusChanged(event: Record<string, unknown>): Promise<Response> {
     const orderId = asObject(event.data)?.orderId;
     if (typeof orderId !== "string" || !orderId) return fail("invalid_event", 400);
 
-    const outcome = await reconcile(orderId);
+    const outcome = await reconcileWithin(deps.reconcile, orderId, "toss", deps.timeoutMs);
     switch (outcome.kind) {
       case "unknown_order":
       case "unchanged":

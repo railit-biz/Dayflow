@@ -1,4 +1,5 @@
 // 설정 화면용 구독 상태. 빌링키·고객 키는 보내지 않는다.
+import { usesPortone } from "@/lib/billing/portone";
 import { billingServiceFromEnv, loadBillingAccount, supabaseConfigured } from "@/lib/billing/server";
 import type { BillingAccount } from "@/lib/billing/service";
 
@@ -19,5 +20,5 @@ export async function GET() {
 
   const summary = await service.status(account).catch(() => null);
   if (!summary) return Response.json({ error: "billing_unavailable" }, { status: 503 });
-  return Response.json(summary, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ...summary, kakaopay: usesPortone() }, { headers: { "Cache-Control": "no-store" } });
 }

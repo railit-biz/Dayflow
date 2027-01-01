@@ -4,7 +4,7 @@ import { Badge, Button, Card } from "@/components/ui";
 import { STICKY_LIMIT } from "@/data/plan/sticky-limit";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
 import type { PlanCheckout } from "@/data/plan/useUserPlan";
-import { checkoutTerms } from "@/lib/billing/messages";
+import { checkoutTerms, openingLabel } from "@/lib/billing/messages";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import styles from "./PlanCard.module.css";
 
@@ -32,7 +32,7 @@ export const PlanCard = ({ plan, billing, onBilling }: PlanCardProps) => {
           {summary?.pending
             ? <BillingStatus {...plan} layout="plain" />
             : summary
-              ? <Upgrade plan={plan} billing={billing} onBilling={onBilling} trial={summary.trialAvailable} />
+              ? <Upgrade plan={plan} billing={billing} onBilling={onBilling} trial={summary.trialAvailable} kakaopay={summary.kakaopay} />
               : <BillingUnknown {...plan} />}
         </>
       ) : (
@@ -46,8 +46,8 @@ export const PlanCard = ({ plan, billing, onBilling }: PlanCardProps) => {
   );
 };
 
-const Upgrade = ({ plan: { busy, checkout }, billing, onBilling, trial }: PlanCardProps & { trial: boolean }) => {
-  const offer = checkoutTerms(billing, trial);
+const Upgrade = ({ plan: { busy, checkout }, billing, onBilling, trial, kakaopay }: PlanCardProps & { trial: boolean; kakaopay?: boolean }) => {
+  const offer = checkoutTerms(billing, trial, kakaopay);
   return (
     <div className={styles.section}>
       <h3 className={styles.title}>Pro로 업그레이드</h3>
@@ -55,7 +55,7 @@ const Upgrade = ({ plan: { busy, checkout }, billing, onBilling, trial }: PlanCa
       <div className={styles.checkout}>
         <p>{offer.terms}</p>
         <Button variant="primary" size="lg" onClick={() => checkout(billing)} disabled={busy}>
-          {busy ? "카드 등록 화면을 여는 중…" : offer.button}
+          {busy ? openingLabel(kakaopay) : offer.button}
         </Button>
       </div>
     </div>

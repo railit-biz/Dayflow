@@ -1,4 +1,4 @@
-// 환불 스크립트(scripts/refund.ts)의 본체. DB·토스·출력을 주입받아 테스트가 같은 코드를 쓴다.
+// 환불 스크립트(scripts/refund.ts)의 본체. DB·결제사·출력을 주입받아 테스트가 같은 코드를 쓴다.
 import { parseArgs } from "node:util";
 import { addPeriod } from "@/lib/billing/cycle";
 import {
@@ -10,6 +10,7 @@ import {
   type RefundDeps,
   type ReconcileResult,
 } from "@/lib/billing/reconcile";
+import { PORTONE_KEYS, usesPortone } from "@/lib/billing/portone";
 import { quoteRefund, refundIdempotencyKey, REFUND_WINDOW_DAYS } from "@/lib/billing/refund";
 import type { TossPayment } from "@/lib/billing/toss";
 import { formatPrice } from "@/lib/payments/pricing";
@@ -20,7 +21,7 @@ export const USAGE = `사용법
 
   기본은 조회와 계산만 해요. --execute 를 적어야 실제로 취소하고 DB 에 써요.
 
-  --env <파일>      Supabase·토스 키를 읽을 파일. 이 파일의 값만 써요.
+  --env <파일>      Supabase·결제사 키를 읽을 파일. 이 파일의 값만 써요.
   --live            라이브 키일 때 꼭 적어요.
   --unused          결제 뒤 Pro 를 쓰지 않았어요. 전액을 환불해요.
   --used            Pro 를 썼어요. 이용한 날만큼 빼고 환불해요.
@@ -28,8 +29,8 @@ export const USAGE = `사용법
   --end-pro         일부만 환불하고 Pro 도 바로 끝내요.
   --amount <원>     환불할 금액을 직접 정해요. 결제한 지 ${REFUND_WINDOW_DAYS}일이 지났으면 꼭 적어요. --reason 도 필요해요.
   --refunded <원>   --amount 와 함께, 지금까지 환불된 금액을 적어요(기본 0). 실제와 다르면 멈춰요.
-  --reason <사유>   토스에 남길 취소 사유(200자까지).
-  --sync            토스에서 이미 취소한 결제를 DB 에만 반영해요. 취소를 요청하지 않아요.`;
+  --reason <사유>   결제사에 남길 취소 사유(200자까지).
+  --sync            결제사에서 이미 취소한 결제를 DB 에만 반영해요. 취소를 요청하지 않아요.`;
 
 export interface RefundOptions {
   orderId: string;
@@ -102,8 +103,10 @@ export function parseRefundArgs(argv: string[]): Parsed {
   };
 }
 
-const KEYS = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "TOSS_SECRET_KEY"] as const;
-export type RefundEnv = Record<(typeof KEYS)[number], string>;
+const DB_KEYS = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
+/** 결제사를 정하는 변수. 파일에 없는 값은 비워 셸에 남은 다른 결제사 키를 쓰지 않게 한다. */
+const PROVIDER_KEYS = ["TOSS_SECRET_KEY", ...PORTONE_KEYS, "PORTONE_TEST"];
+export type RefundEnv = Record<string, string>;
 
 /** 프로젝트 주소 앞 네 글자만 남긴다. 어느 DB 인지 구분할 수 있으면 된다. */
 export function maskHost(host: string): string {
@@ -116,12 +119,14 @@ export function checkTarget(
   values: Record<string, string | undefined>,
   live: boolean,
 ): { ok: true; env: RefundEnv; summary: string } | { ok: false; message: string } {
-  const missing = KEYS.filter((key) => !values[key]);
+  const portone = usesPortone(values);
+  const keys = [...DB_KEYS, ...(portone ? PORTONE_KEYS : ["TOSS_SECRET_KEY"])];
+  const missing = keys.filter((key) => !values[key]);
   if (missing.length) return { ok: false, message: `환경 파일에 ${missing.join(", ")} 이(가) 없어요.` };
-  const env = Object.fromEntries(KEYS.map((key) => [key, values[key]])) as RefundEnv;
+  const env: RefundEnv = Object.fromEntries([...DB_KEYS, ...PROVIDER_KEYS].map((key) => [key, values[key] ?? ""]));
   if (!URL.canParse(env.NEXT_PUBLIC_SUPABASE_URL)) return { ok: false, message: "NEXT_PUBLIC_SUPABASE_URL 이 주소가 아니에요." };
-  const kind = /^(live|test)_/.exec(env.TOSS_SECRET_KEY)?.[1];
-  const summary = `대상: Supabase ${maskHost(new URL(env.NEXT_PUBLIC_SUPABASE_URL).host)} · 토스 ${kind ?? "알 수 없는"} 키`;
+  const kind = portone ? (env.PORTONE_TEST === "1" ? "test" : "live") : /^(live|test)_/.exec(env.TOSS_SECRET_KEY)?.[1];
+  const summary = `대상: Supabase ${maskHost(new URL(env.NEXT_PUBLIC_SUPABASE_URL).host)} · ${portone ? "포트원" : "토스"} ${kind ?? "알 수 없는"} 키`;
   if (!kind) return { ok: false, message: `${summary}\nTOSS_SECRET_KEY 가 test_ 나 live_ 로 시작하지 않아요.` };
   if (kind === "live" && !live) return { ok: false, message: `${summary}\n라이브 키예요. 실제 결제를 다루려면 --live 를 적어 주세요.` };
   if (kind === "test" && live) return { ok: false, message: `${summary}\n--live 를 적었지만 테스트 키예요. 환경 파일을 확인해 주세요.` };
@@ -129,19 +134,19 @@ export function checkTarget(
 }
 
 const MISMATCH = {
-  not_found: "토스에 없는 결제예요. 테스트·라이브 키를 바꿔 쓰지 않았는지 확인해 주세요",
-  order_id: "토스가 다른 주문을 돌려줬어요",
+  not_found: "결제사에 없는 결제예요. 테스트·라이브 키를 바꿔 쓰지 않았는지 확인해 주세요",
+  order_id: "결제사가 다른 주문을 돌려줬어요",
   payment_key: "결제 키가 우리 기록과 달라요",
   amount: "결제 금액이 우리 기록과 달라요",
   status: "승인된 결제로 기록돼 있지 않아요",
-  cancels: "토스의 취소 목록과 잔액이 맞지 않아요",
+  cancels: "결제사의 취소 목록과 잔액이 맞지 않아요",
 } as const;
 
 export function describeResult(result: ReconcileResult): string {
   switch (result.kind) {
     case "unknown_order": return "우리 DB 에 없는 주문이에요.";
     case "payment_pending": return "승인 결과를 아직 DB 에 반영하지 못한 결제예요. 다음 청구 작업이 끝난 뒤 다시 실행해 주세요.";
-    case "toss_unavailable": return `토스에서 결제를 조회하지 못했어요(${result.reason}). 다시 실행해 주세요.`;
+    case "toss_unavailable": return `결제사에서 결제를 조회하지 못했어요(${result.reason}). 다시 실행해 주세요.`;
     case "mismatch": return `${MISMATCH[result.reason]}. 반영하지 않았어요.`;
     case "charge_in_progress": return "환불은 기록했지만 다른 청구가 진행 중이라 구독은 아직 그대로예요. 청구 작업이 끝난 뒤 다시 반영해야 해요.";
     case "apply_failed": return `환불은 기록했지만 ${result.step === "plan" ? "플랜" : "구독"}을 바꾸지 못했어요.`;
@@ -160,7 +165,7 @@ export async function runRefund(deps: RefundDeps, options: RefundOptions, print:
     return 1;
   };
 
-  /** 토스의 취소를 DB 에 반영하고, 일부만 환불했으면 요청에 따라 Pro 를 끝낸다. */
+  /** 결제사의 취소를 DB 에 반영하고, 일부만 환불했으면 요청에 따라 Pro 를 끝낸다. */
   async function finish(endPro: boolean): Promise<0 | 1> {
     let result = await reconcileOrder(deps, orderId);
     print(describeResult(result));
@@ -175,13 +180,13 @@ export async function runRefund(deps: RefundDeps, options: RefundOptions, print:
   const seen = await inspectOrder(deps, orderId);
   if (isFailure(seen)) return refuse(describeResult(seen));
   const { payment, remote, canceled } = seen;
-  print(`주문 ${orderId} · 결제 ${formatPrice(payment.amount)} · 토스 상태 ${remote.status}`);
-  print(`환불된 금액: 토스 ${formatPrice(canceled)} / DB ${formatPrice(payment.refundedAmount)}`);
+  print(`주문 ${orderId} · 결제 ${formatPrice(payment.amount)} · 결제사 상태 ${remote.status}`);
+  print(`환불된 금액: 결제사 ${formatPrice(canceled)} / DB ${formatPrice(payment.refundedAmount)}`);
 
   if (options.sync) {
-    if (!canceled) return refuse("토스에 취소 기록이 없어요. 반영할 내용이 없어요.");
+    if (!canceled) return refuse("결제사에 취소 기록이 없어요. 반영할 내용이 없어요.");
     if (!options.execute) {
-      print("미리 보기예요. --execute 를 적으면 토스의 취소를 DB 에 반영해요.");
+      print("미리 보기예요. --execute 를 적으면 결제사의 취소를 DB 에 반영해요.");
       return 0;
     }
     return finish(options.pro === "end");
@@ -226,9 +231,9 @@ export async function runRefund(deps: RefundDeps, options: RefundOptions, print:
     const reason = options.reason ?? (options.used ? "고객 요청 환불(이용분 제외)" : "고객 요청 환불(미사용)");
     const problem = await cancelOnce(deps, remote, { amount, reason, remaining: quote.remaining });
     if (problem) return refuse(problem);
-    print(`토스에서 ${formatPrice(amount)}을 취소했어요.`);
+    print(`결제사에서 ${formatPrice(amount)}을 취소했어요.`);
   } else {
-    print("약관대로 돌려줄 금액은 이미 환불돼 있어요. 토스에 다시 요청하지 않고 DB 만 맞춰요.");
+    print("약관대로 돌려줄 금액은 이미 환불돼 있어요. 결제사에 다시 요청하지 않고 DB 만 맞춰요.");
   }
   return finish(options.pro === "end");
 }
@@ -243,6 +248,7 @@ async function cancelOnce(
     paymentKey: payment.paymentKey,
     reason,
     amount,
+    remaining,
     idempotencyKey: refundIdempotencyKey(payment.orderId, remaining, amount),
   });
   if (result.ok) return null;
@@ -253,6 +259,6 @@ async function cancelOnce(
   if (balance === remaining - amount) return null;
   if (balance !== remaining) return `그사이 다른 취소가 있었어요(남은 금액 ${balance}원). --sync 로 반영한 뒤 다시 계산해 주세요.`;
   return result.kind === "rejected"
-    ? `토스가 취소를 거절했어요: ${cause}. 계속 거절되면 토스 결제 어드민에서 취소한 뒤 --sync 로 반영해 주세요.`
+    ? `결제사가 취소를 거절했어요: ${cause}. 계속 거절되면 결제사 관리자 화면에서 취소한 뒤 --sync 로 반영해 주세요.`
     : `아직 취소되지 않았어요(${cause}). 처리 중일 수 있으니 잠시 뒤 같은 명령을 다시 실행해 주세요. 두 번 환불되지 않아요.`;
 }
