@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Icon } from "@/components/Icon";
-import { Button, EmptyState, Field, IconButton } from "@/components/ui";
+import { Button, EmptyState, IconButton } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import accessibility from "@/components/ui/visuallyHidden.module.css";
 import { usePinnedInfo, type PinnedInfo } from "@/data/pinned-info";
@@ -128,27 +128,6 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
         </Button>
       }
     >
-      {draft !== null && (
-        <form className={styles.pinForm} onSubmit={addPin}>
-          <Field label="자주 쓰는 정보" hideLabel>
-            <input
-              ref={addInput}
-              autoFocus
-              readOnly={saving}
-              value={draft}
-              placeholder="예: 배송 주소, 계좌번호"
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Escape" || event.nativeEvent.isComposing || saving) return;
-                cancel();
-                addButton.current?.focus({ preventScroll: true });
-              }}
-            />
-          </Field>
-          <Button type="submit" variant="primary" disabled={saving || !draft.trim()}>저장</Button>
-          {error && <p role="alert">{error}</p>}
-        </form>
-      )}
       {pins.length === 0 && draft === null && (
         <EmptyState
           compact
@@ -173,6 +152,30 @@ export function PinnedInfoView({ className, onBoard, pins, upsert, remove }: Pin
           ))}
         </ul>
       )}
+      {draft !== null && (
+        <form className={cx(styles.pin, size === "md" && styles.pinTouch)} onSubmit={addPin}>
+          <PinMark />
+          <input
+            ref={addInput}
+            className={styles.pinInput}
+            autoFocus
+            readOnly={saving}
+            value={draft}
+            aria-label="자주 쓰는 정보"
+            placeholder="예: 배송 주소, 계좌번호"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing || saving) return;
+              cancel();
+              addButton.current?.focus({ preventScroll: true });
+            }}
+          />
+          <Button type="submit" size={size} variant="ghost" className={styles.pinSave}
+            disabled={saving || !draft.trim()}>저장</Button>
+          {error && <div className={styles.pinError}><p role="alert">{error}</p></div>}
+        </form>
+      )}
+      {(pins.length > 0 || draft !== null) && <div className={styles.pinBlank} aria-hidden="true" />}
       <UndoLine pin={undo.removed[undo.removed.length - 1] ?? null} size={size} saving={undo.saving} error={undo.error}
         onUndo={(pin) => {
           void undo.undo(pin);
@@ -202,6 +205,9 @@ export function UndoLine({ pin, size, saving, error, onUndo }: UndoLineProps) {
     </div>
   );
 }
+
+/** 줄 앞의 핀. 장식이라 읽어 주지 않는다. */
+const PinMark = () => <span className={styles.pinMark} aria-hidden="true"><Icon name="pin" size={16} /></span>;
 
 interface PinRowProps {
   pin: Pin;
@@ -284,9 +290,10 @@ function PinRow({ pin, size, onRemove, onUpdate, addButton }: PinRowProps) {
 
   return (
     <li ref={rowRef} className={cx(styles.pin, size === "md" && styles.pinTouch)}>
+      <PinMark />
       {editing ? (
         <input
-          className={cx(styles.pinInput, styles.pinValue)}
+          className={styles.pinInput}
           value={draft}
           readOnly={saving}
           onChange={(e) => setDraft(e.target.value)}
@@ -300,9 +307,8 @@ function PinRow({ pin, size, onRemove, onUpdate, addButton }: PinRowProps) {
         <button
           type="button"
           ref={textButton}
-          className={cx(styles.pinText, styles.pinValue)}
+          className={styles.pinText}
           onClick={() => setDraft(line)}
-          title="눌러서 고치기"
         >
           {line}
         </button>

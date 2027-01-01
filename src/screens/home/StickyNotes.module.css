@@ -377,35 +377,7 @@
 }
 
 /* ---------- 자주 쓰는 정보 ---------- */
-.pinForm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.pinForm > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-.pinForm > [role="alert"],
-.pinError {
-  flex-basis: 100%;
-  min-width: 0;
-}
-.pinError {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-}
-.pinForm > [role="alert"],
-.pinError p {
-  margin: 0;
-  color: var(--alert);
-  font-size: var(--text-sm);
-}
-
-/* 추가 버튼의 끝을 아래 줄에 맞춘다. 모바일은 글자 끝을 카드 안쪽 끝에 맞춘다. */
+/* 추가 버튼의 글자 끝을 카드 안쪽 끝에 맞춘다 */
 .pins.paper > :first-child {
   margin-right: calc(var(--space-2) * -1);
 }
@@ -415,35 +387,121 @@
   margin-right: calc(var(--space-4) * -1);
 }
 
-/* 끝 버튼의 아이콘이 카드 안쪽 끝에 맞도록 줄을 오른쪽으로 당긴다 */
 .pinList {
   list-style: none;
-  margin: 0 calc(var(--space-2) * -1) 0 0;
+  margin: 0;
   padding: 0;
 }
-.pins:not(.paper) .pinList {
-  margin-right: calc(var(--space-3) * -1);
-}
+/* 오늘의 한 줄처럼 노트 줄 위에 한 줄씩 적는다. 줄은 배경이라 높이가 늘지 않는다. */
 .pin {
   --pin-height: 36px;
-  position: relative;
+  --rule: var(--line);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   min-width: 0;
   min-height: var(--pin-height);
+  background: linear-gradient(var(--rule), var(--rule)) bottom / 100% 1px no-repeat;
 }
 .pinTouch {
   --pin-height: 48px;
 }
-/* 줄은 카드 여백 쪽으로 당겨져 있어, 구분선은 그만큼 짧게 그어 카드 안쪽 끝에 맞춘다 */
-.pinTouch + .pinTouch::before {
-  position: absolute;
-  top: 0;
-  right: var(--space-3);
-  left: 0;
-  border-top: 1px solid var(--line);
-  content: "";
+.pin:hover,
+.pin:focus-within {
+  --rule: var(--ink-3);
+}
+.pinMark {
+  display: grid;
+  flex: none;
+  place-items: center start;
+  align-self: flex-start;
+  width: 24px;
+  height: var(--pin-height);
+  color: var(--ink-3);
+}
+
+/* 남는 자리에도 빈 노트 줄을 긋는다 */
+.pinBlank {
+  display: none;
+}
+.paper > .pinBlank {
+  display: block;
+  flex: 1;
+  min-height: 36px;
+  background: repeating-linear-gradient(transparent 0 35px, var(--line) 35px 36px);
+}
+
+.pinText,
+.pinInput {
+  display: block;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--pin-height);
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.pinText:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.pinInput::placeholder {
+  color: var(--ink-3);
+}
+/* 적는 중에는 상자 대신 줄이 진해진다. 투명한 테두리는 고대비 모드에서만 보인다. */
+.pinInput:focus-visible {
+  outline: 2px solid transparent;
+}
+.pin:has(.pinInput:focus-visible) {
+  --rule: var(--ink);
+}
+
+/* 끝 버튼의 아이콘과 글자를 줄 끝에 맞춘다 */
+.pinActions,
+.pinSave {
+  flex-shrink: 0;
+  display: flex;
+  margin-right: calc(var(--space-2) * -1);
+}
+.pinTouch > .pinActions {
+  margin-right: calc(var(--space-3) * -1);
+}
+.pinActions > button:not(:hover) {
+  color: var(--ink-3);
+}
+.pinActions > .pinDel:hover:not(:disabled) {
+  color: var(--alert);
+}
+/* 마우스로 쓸 때 지우기는 그 줄에 올리거나 키보드로 들어갔을 때만 보인다 */
+@media (hover: hover) and (pointer: fine) {
+  .pin:not(:hover, :focus-within) .pinDel {
+    opacity: 0;
+  }
+}
+
+.pinError {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-bottom: var(--space-1);
+}
+.pinError p {
+  margin: 0;
+  color: var(--alert);
+  font-size: var(--text-sm);
 }
 
 .pinUndo {
@@ -464,59 +522,6 @@
 }
 .pinUndo > button {
   flex-shrink: 0;
-}
-
-.pinText,
-.pinInput {
-  display: block;
-  box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
-  min-height: var(--pin-height);
-  margin: 0;
-  padding: 2px 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-  cursor: text;
-}
-.pinText:hover {
-  background: var(--sunken);
-}
-.pinText:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 0;
-}
-.pinInput {
-  padding-inline: var(--space-2);
-  border-color: var(--control-line);
-  background: var(--surface);
-}
-.pinInput:focus-visible {
-  border-color: var(--ink);
-  outline: 2px solid transparent;
-}
-
-.pinValue {
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-normal);
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.pinActions {
-  flex-shrink: 0;
-  display: flex;
-}
-/* 늘 보이되 평소에는 옅게 둔다 */
-.pinActions > button:not(:hover) {
-  color: var(--ink-3);
-}
-.pinActions > .pinDel:hover:not(:disabled) {
-  color: var(--alert);
 }
 
 /* iOS 는 16px 보다 작은 입력에 포커스하면 화면을 확대한다. */
