@@ -77,7 +77,7 @@ pnpm dev:demo          # http://localhost:3000/dashboard
 
 목록과 설명은 [`.env.example`](./.env.example), 운영·개발 프로젝트별 값은 [운영 · 개발 환경](./docs/dev-environment.md#26-환경-변수)에 있다.
 
-- 로컬 `.env` 에는 개발 Supabase 값과 토스 **테스트** 키만 넣는다. 운영 키는 두지 않는다.
+- 로컬 `.env` 에는 개발 Supabase 값과 포트원 **테스트** 채널 값만 넣는다. 운영 키는 두지 않는다.
 - Supabase 키가 비어 있으면 모의 로그인과 빈 임시 저장소로 동작한다.
 - 결제·Sentry 값은 비워도 앱이 뜬다. 결제 API 는 501, 웹훅은 503 으로 답한다.
 - `NEXT_PUBLIC_*` 는 빌드할 때 고정된다. 값을 바꾸면 다시 배포한다. 비밀 값에는 이 접두어를 붙이지 않는다.
@@ -121,6 +121,8 @@ sequenceDiagram
 - 결제 테이블(`billing_*`)과 `profiles.plan` 은 서버(service role)만 바꾼다.
 
 ### 결제 켜기
+
+카카오페이(포트원)로 켜는 순서는 [포트원으로 바꾸기](./docs/wiki/billing.md#포트원으로-바꾸기)에 있다. 아래는 토스로 켤 때의 순서다.
 
 1. DB 에 마이그레이션을 모두 적용하고 [release.sql](./supabase/checks/README.md) 로 확인한다. 코드보다 먼저 적용해야 한다.
 2. 토스 개발자센터에서 "API 개별 연동 키" 를 받아 `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` 에 넣는다. 개발은 테스트 키, 운영은 자동결제 계약 뒤 라이브 키다.
