@@ -15,8 +15,6 @@ export const LEDGER_SOON: readonly ComingSoonGroup[] = [
       { label: "월 예산 알림", sub: "예산의 85% 도달 시 알림", value: OFF },
       { label: "기본 통화", sub: "지금은 원(₩)만 지원해요", value: "원 (₩)" },
       { label: "천 단위 표기", sub: "₩1,000,000 vs 1백만", value: "콤마 (1,000,000)" },
-      { label: "자동 카테고리 인식", sub: "가맹점명으로 카테고리 자동 분류", value: OFF },
-      { label: "정기 결제 자동 등록", sub: "동일 금액 반복 시 구독으로 추정", value: OFF },
       { label: "카테고리 관리" },
     ],
   },

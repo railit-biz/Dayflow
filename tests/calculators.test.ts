@@ -22,16 +22,29 @@ const salary = (patch: Partial<SalaryInput> = {}) => calcSalary({
 });
 const loan = (type: LoanType, patch = {}) => calcLoan({ principal: 100_000_000, annualRate: 4.5, months: 120, graceMonths: 0, type, ...patch });
 
-test("연봉 기본값의 실지급액과 공제 내역은 전과 같다", () => {
+// 손으로 계산한 값: 과세 월급 3,966,666원 × 5% · 3.595% · 1%, 장기요양은 건강보험료의 13.9%.
+test("연봉 기본값은 2027년 요율로 계산한다", () => {
   const { net, monthlyGross, totalDeduct, np, hi, ltc, ei, baseIncomeTax, incomeTax, localTax } = salary();
   assert.deepEqual(
     { net, monthlyGross, totalDeduct, np, hi, ltc, ei, baseIncomeTax, incomeTax, localTax },
-    { net: 3_577_431, monthlyGross: 4_166_666, totalDeduct: 589_235, np: 178_499, hi: 140_618, ltc: 18_210, ei: 35_699, baseIncomeTax: 196_554, incomeTax: 196_554, localTax: 19_655 },
+    { net: 3_552_145, monthlyGross: 4_166_666, totalDeduct: 614_521, np: 198_333, hi: 142_601, ltc: 19_821, ei: 39_666, baseIncomeTax: 194_637, incomeTax: 194_637, localTax: 19_463 },
   );
 });
 
+test("국민연금은 월 659만 원까지만 매기고 나머지 보험은 과세 월급 전체에 매긴다", () => {
+  const { np, hi, ltc, ei } = salary({ grossYearly: 120_000_000 });
+  assert.deepEqual({ np, hi, ltc, ei }, { np: 329_500, hi: 352_310, ltc: 48_971, ei: 98_000 });
+  assert.equal(salary({ grossYearly: 240_000_000 }).np, 329_500);
+});
+
+test("자녀 공제는 간이세액표의 자녀 수별 금액을 뺀다", () => {
+  const tax = (kids8to20: number) => salary({ kids8to20 }).incomeTax;
+  assert.deepEqual([1, 2, 3, 4].map((kids) => tax(0) - tax(kids)), [20_830, 45_830, 79_160, 112_490]);
+  assert.equal(salary({ grossYearly: 24_000_000, kids8to20: 4 }).incomeTax, 0);
+});
+
 test("급여 비율은 합이 100 이고 월급이 없으면 나누지 않는다", () => {
-  assert.deepEqual(salaryShares(salary()), { net: 86, insurance: 9, tax: 5 });
+  assert.deepEqual(salaryShares(salary()), { net: 85, insurance: 10, tax: 5 });
   for (const grossYearly of [1_000_000, 24_000_000, 87_654_321, 300_000_000]) {
     const shares = salaryShares(salary({ grossYearly }));
     assert.ok(shares);
@@ -42,10 +55,11 @@ test("급여 비율은 합이 100 이고 월급이 없으면 나누지 않는다
 
 test("급여명세서는 막대를 문장으로도 알리고 금액에 ₩ 만 붙인다", () => {
   const view = render(h(Payslip, { result: salary() }));
-  assert.equal(view.get("img").name, "월 급여 중 실지급액 86%, 4대 보험 9%, 소득세 5%");
-  assert.match(view.get("region", "급여명세서").text, /실지급액 ₩3,577,431.*공제총액 −₩589,235/);
+  assert.equal(view.get("img").name, "월 급여 중 실지급액 85%, 4대 보험 10%, 소득세 5%");
+  assert.match(view.get("region", "급여명세서").text, /실지급액 ₩3,552,145.*공제총액 −₩614,521/);
   assert.deepEqual(view.all("heading").map((item) => item.name), ["급여명세서", "공제내역", "4대 보험", "소득세"]);
   assert.doesNotMatch(view.text, /\d원/);
+  for (const text of ["국민연금 (5%)", "건강보험 (3.595%)", "건강보험료의 13.9%", "고용보험 (1%)", "2027년 요율"]) assert.ok(view.text.includes(text), text);
 });
 
 test("월급이 0 이면 막대 없이 ₩0 을 보인다", () => {
