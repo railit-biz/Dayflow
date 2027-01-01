@@ -1,6 +1,6 @@
 # Supabase 구조
 
-Supabase 가 Dayflow 에서 맡는 일과 스키마의 큰 그림, 설계 결정, 남은 일을 적는다. 테이블·컬럼·마이그레이션 목록은 [개발 위키 DB](wiki/database.md), 도메인 타입과 컬럼의 대응은 [schema-alignment.md](schema-alignment.md) 에 있다. 기준은 `supabase/migrations/` 의 `0024` 까지다.
+Supabase 가 Dayflow 에서 맡는 일과 스키마의 큰 그림, 설계 결정, 남은 일을 적는다. 테이블·컬럼·마이그레이션 목록은 [개발 위키 DB](wiki/database.md), 도메인 타입과 컬럼의 대응은 [schema-alignment.md](schema-alignment.md) 에 있다. 기준은 `supabase/migrations/` 의 `0025` 까지다.
 
 ## 한눈에
 
@@ -16,7 +16,7 @@ flowchart LR
 | 항목 | 지금 |
 | --- | --- |
 | 프로젝트 | 운영과 개발이 따로다([환경](dev-environment.md)) |
-| public 테이블 | 18개: `profiles`, 기록 10, 규칙·목표 3, 결제 3, `webhook_events` |
+| public 테이블 | 19개: `profiles`, 기록 10, 메모 공유 1, 규칙·목표 3, 결제 3, `webhook_events` |
 | RPC | `post_due_ledger_rules()`(로그인 사용자), `billing_record_refunds()`(결제 서버) |
 | Edge Function | [delete-account](../supabase/functions/delete-account/README.md) 하나 |
 | 쓰지 않는 것 | Storage, Realtime, View, 추가 확장, DB 예약 작업 |

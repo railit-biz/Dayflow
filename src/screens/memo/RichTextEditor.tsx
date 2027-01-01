@@ -14,7 +14,7 @@ import { MemoTitle } from "./MemoTitle";
 import { saveStatusText } from "./memoStatus";
 import { useMemoBody } from "./useMemoBody";
 import { useMemoEditing } from "./useMemoEditing";
-import { useMemoLink } from "./useMemoLink";
+import { useMemoShare } from "./useMemoShare";
 import styles from "./MemoEditor.module.css";
 
 /** 편집기 조립. PC 는 도구 → 제목 → 본문 → 상태, 모바일(compact)은 제목 → 본문 → 상태 → 서식 순서다. */
@@ -24,7 +24,7 @@ export default function RichTextEditor({
   const editing = useMemoEditing(memo, { onDeleted, onSaved, flushBeforeLeave, onPendingChange });
   const { active, save } = editing;
   const { editor, tools, stats, imageError } = useMemoBody({ body: active.body, compact, onChange: editing.stageBody });
-  const link = useMemoLink(active.id);
+  const share = useMemoShare(active.id);
   const updatedLabel = memoUpdatedLabel(active);
 
   const actions = (
@@ -32,13 +32,12 @@ export default function RichTextEditor({
       memo={active}
       updatedLabel={updatedLabel}
       stats={stats}
-      copied={link.copied}
+      share={share}
       deletePending={editing.deletePending}
       deleteButton={editing.deleteButton}
       compact={compact}
       onPin={(pinned) => save({ pinned })}
       onStar={(starred) => save({ starred })}
-      onCopyLink={() => void link.copy()}
       onDelete={() => void editing.deleteMemo()}
     />
   );

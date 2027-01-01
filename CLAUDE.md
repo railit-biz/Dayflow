@@ -63,6 +63,7 @@ app/
 │  ├ cron/billing/     — 매일 청구·만료 (Vercel Cron, CRON_SECRET)
 │  └ webhooks/portone/ — 승인·취소 반영 (서명 검증 + 결제사 재조회)
 ├ tools/ crop/ pdf/     — 로그인 없이 쓰는 무료 도구 (로그인하면 공개 머리줄 대신 사이드바)
+├ m/[token]/            — 로그인 없이 읽는 공유 메모 (note_shares, 읽기 전용)
 ├ guide/[token]/        — 비밀 링크로 여는 서비스 문서 (docs/wiki/overview.md)
 ├ terms/ privacy/       — 약관·개인정보처리방침 (값은 src/lib/legal.ts)
 ├ dashboard/
@@ -172,9 +173,9 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## 도메인 ↔ DB 스키마
 
-- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0024). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
+- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0025). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
 - `supabase/bootstrap/` — 빈 Supabase 프로젝트(개발 환경 등)용. `0000_base.sql`(0003 이전 객체 재구성) → migrations 전부 순서대로. 운영에는 실행하지 않는다. 절차는 `supabase/bootstrap/README.md`.
-- 사용자가 쓰는 글자 열에는 `<표>_<열>_size` 상한을 둔다(0024). `src/data/source/db.types.ts` 는 0024 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
+- 사용자가 쓰는 글자 열에는 `<표>_<열>_size` 상한을 둔다(0024). `src/data/source/db.types.ts` 는 0025 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
 - `docs/wiki/database.md` — 테이블 지도·마이그레이션 목록·트리거·RPC·RLS 규칙. 권한 구조·결제 상태·설계 결정은 `docs/supabase-plan.md`.
 - `docs/supabase-e2e-checklist.md` — Supabase·결제 수동 점검표.

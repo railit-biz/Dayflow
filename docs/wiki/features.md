@@ -420,7 +420,7 @@ flowchart LR
 
 ## 메모
 
-폴더(업무·개인·공부 · 독서)와 즐겨찾기로 나눈 메모 목록, TipTap 서식 편집기(할 일 목록·이미지·글자 수), 태그, 자동 저장, 빠른 검색, `?id=` 바로가기 링크가 있다.
+폴더(업무·개인·공부 · 독서)와 즐겨찾기로 나눈 메모 목록, TipTap 서식 편집기(할 일 목록·이미지·글자 수), 태그, 자동 저장, 빠른 검색, `?id=` 바로가기 주소, 읽기 전용 공유 링크가 있다.
 
 ```mermaid
 flowchart TD
@@ -431,6 +431,19 @@ flowchart TD
   S --> V["화면 = 서버 값<br/>+ 제출한 변경 + 아직 안 보낸 입력"]
 ```
 
+**공유**: 메모 동작 줄의 "공유"에서 켜면 `/m/<주소>` 로 누구나 로그인 없이 읽는다. 무료이고 데모에서는 쓸 수 없다.
+
+```mermaid
+flowchart LR
+  O["메모 주인이 공유를 켬"] --> T[("note_shares<br/>DB 가 주소를 만듦")]
+  V["받은 사람<br/>/m/주소"] --> F["get_shared_note()"]
+  T --> F
+  F -- "맞는 주소" --> R["제목 · 본문 · 마지막 수정일"]
+  F -- "꺼짐 · 삭제 · 틀린 주소" --> N["404 열 수 없는 링크예요"]
+```
+
+- 메모를 고치면 받은 사람이 새로고침할 때 보인다. 끄면 바로 닫히고, 다시 켜면 새 주소가 생긴다.
+
 - 고칠 때 주의: 늦게 끝난 저장 응답이 편집 중인 한글을 덮지 않도록, `memoEdits` 는 "제출한 변경 + 아직 안 보낸 입력"을 서버 값 위에 겹쳐 보여 준다. 이 순서를 바꾸면 `tests/memo-edits.test.ts`·`tests/desktop-memo.test.ts` 가 잡는다.
 
 <details>
@@ -439,6 +452,7 @@ flowchart TD
 - 화면: `src/screens/memo/MemoPage.tsx`(선택·저장 `useMemoPage.ts`), `src/screens/memo/MemoFolders.tsx`, `src/screens/memo/MemoListPane.tsx`, `src/screens/memo/MemoQuickSearch.tsx`, `src/screens/memo/MemoEditor.tsx` (지연 로딩) → `src/screens/memo/RichTextEditor.tsx`(조립. 본문 `useMemoBody.ts`, 자동 저장 `useMemoEditing.ts`). 모바일은 `src/screens/mobile/tabs/Memo.tsx`(`MemoView.tsx`), `src/screens/mobile/screens/MemoDetail.tsx`.
 - 데이터: `useMemos()` (`src/data/memos.ts`) → `notes` 테이블, 매퍼 `src/data/source/mappers/memos.ts`.
 - 저장: `src/screens/memo/memoEdits.ts` 의 `createMemoEdits` + `src/lib/saveQueue.ts`. 본문은 입력이 멈추고 800ms 뒤, 제목은 blur·Enter 때 커밋한다. 화면을 떠나거나 탭이 숨겨지면 `flush` 로 남은 입력까지 저장한다.
+- 공유: 창 `src/screens/memo/MemoSharePanel.tsx`, 상태 `src/screens/memo/useMemoShare.ts`, 공개 화면 `app/m/[token]/page.tsx` → `src/screens/shared-memo/`, 조회 `src/lib/shared-memo.ts`(공개 키로만 묻는다). 본문은 HTML 을 그대로 넣지 않고 편집기와 같은 `memoExtensions()` 로 읽어 스크립트와 모르는 태그를 버린다. 주소는 오류 기록에서도 지운다(`src/lib/sentry-privacy.ts`). 테스트는 `tests/shared-memo.test.ts`, `e2e/live/share.spec.ts`, `tests/db/note-shares.test.sql`.
 - 검색: `src/screens/memo/memoSearch.ts`. 목록 필터에서 `#태그` 는 태그와 정확히 일치해야 한다. 빠른 검색 점수는 제목 앞부분 30 · 제목 중간 20 · 태그 10 · 본문 5 다.
 - 규칙: 본문은 HTML(`getHTML`)로 저장하지만 예전 메모는 markdown 일 수 있다. 본문 텍스트가 필요하면 늘 `memoPlainText` 를 쓴다. 새 메모는 실제 폴더에만 저장한다(`createMemoDraft`, 가상 폴더에서 만들면 `personal`). "휴지통"은 목록에서 숨긴 가상 폴더이고, 삭제는 영구 삭제다.
 

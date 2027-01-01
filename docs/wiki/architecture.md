@@ -95,6 +95,7 @@ app/
 │  └ DashboardTweaks.tsx   개발용 Tweaks 패널
 ├ terms/ privacy/          이용약관·개인정보처리방침. 운영자 정보는 src/lib/legal.ts
 ├ tools/                   로그인 없는 공개 도구. layout.tsx(틀 고르기) + PublicBar·MemberEffects + crop/ pdf/
+├ m/[token]/               로그인 없이 읽는 공유 메모
 ├ guide/[token]/           비밀 링크로 여는 서비스 문서. 원본은 docs/wiki/overview.md
 ├ manifest.ts robots.ts sitemap.ts
 └ icon.tsx apple-icon.tsx icons/*/route.tsx _brand-icon.tsx   아이콘 생성
@@ -109,6 +110,7 @@ app/
 | 폴더 | 내용 |
 | --- | --- |
 | `legal/` | 약관·처리방침 공용 틀(`LegalPage`) |
+| `shared-memo/` | 공유 메모 읽기 화면(`SharedMemoPage`) |
 | `guide/` | 비밀 링크 문서(`GuidePage`) |
 | `landing/` | 랜딩(`LandingPage` 는 서버 컴포넌트), `InteractiveDemo`, `LandingRedirect` |
 | `auth/` | `PcLogin`/`MobileLogin` 처럼 PC·모바일 틀 + 함께 쓰는 내용 `LoginForm`·`SignupForm`·`RecoveryRequest`·`RecoveryReset`, 훅 `useAuthForms`, `authRoute` |

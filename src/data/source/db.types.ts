@@ -19,6 +19,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      note_shares: {
+        Row: { note_id: string; user_id: string; token: string; created_at: string };
+        Insert: { note_id: string };
+        Update: Record<never, never>;
+        Relationships: [];
+      };
       savings_goals: {
         Row: SavingsGoal & { user_id: string; created_at: string };
         Insert: GoalInput;
@@ -616,6 +622,10 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       post_due_ledger_rules: { Args: Record<never, never>; Returns: Json };
+      get_shared_note: {
+        Args: { p_token: string };
+        Returns: { title: string | null; body: string | null; updated_at: string }[];
+      };
       billing_record_refunds: {
         Args: { p_order_id: string; p_refunds: Json };
         Returns: { refunded_amount: number; refunded_at: string | null; added: number }[];

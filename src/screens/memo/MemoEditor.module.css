@@ -174,6 +174,48 @@
   overflow-wrap: anywhere;
 }
 
+/* 공유 팝오버 */
+.shareRow,
+.shareLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.shareRow {
+  min-height: var(--hit);
+}
+.shareRow > label {
+  flex: 1;
+  cursor: pointer;
+}
+.shareText,
+.shareError {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: var(--leading-normal);
+  word-break: keep-all;
+}
+.shareError {
+  margin: var(--space-2) 0;
+  color: var(--alert);
+}
+.shareLink {
+  margin-top: var(--space-3);
+}
+.shareLink > input {
+  flex: 1;
+  min-width: 0;
+  height: var(--hit);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--input-size);
+}
+
 /* ---------- 실패 안내 ---------- */
 .notices {
   flex: none;

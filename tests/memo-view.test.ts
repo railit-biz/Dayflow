@@ -11,6 +11,7 @@ import { MemoListPane } from "@/screens/memo/MemoListPane";
 import { MemoMeta } from "@/screens/memo/MemoMeta";
 import { MemoNotices } from "@/screens/memo/MemoNotices";
 import { MemoQuickResults } from "@/screens/memo/MemoQuickSearch";
+import { MemoSharePanel } from "@/screens/memo/MemoSharePanel";
 import { MemoStatusLine } from "@/screens/memo/MemoStatusLine";
 import { MemoTitle } from "@/screens/memo/MemoTitle";
 import { memoStats, saveStatusText, singleLine } from "@/screens/memo/memoStatus";
@@ -65,19 +66,45 @@ test("서식 줄은 여덟 개이고 켜고 끄지 않는 이미지에는 눌림
   }
 });
 
+const share: ComponentProps<typeof MemoSharePanel> = {
+  available: true, url: null, busy: false, error: "", copied: false, load: async () => {}, toggle: async () => {}, copy: async () => {},
+};
 const actions = (patch: Partial<ComponentProps<typeof MemoActions>> = {}) => render(h(MemoActions, {
-  memo: memo(1), updatedLabel: "어제", stats: memoStats(0, 0), copied: false, deletePending: false, compact: false,
-  onPin: noop, onStar: noop, onCopyLink: noop, onDelete: noop, ...patch,
+  memo: memo(1), updatedLabel: "어제", stats: memoStats(0, 0), share, deletePending: false, compact: false,
+  onPin: noop, onStar: noop, onDelete: noop, ...patch,
 }));
 
-test("메모 동작은 켜짐·복사됨·삭제 중 상태를 이름과 속성으로 알린다", () => {
-  assert.deepEqual(actions().all("button").map(({ name }) => name), ["고정", "즐겨찾기", "메모 정보", "이 메모 링크 복사", "메모 삭제"]);
-  const on = actions({ memo: memo(1, { pinned: true, starred: true }), copied: true });
+test("메모 동작은 켜짐·삭제 중 상태를 이름과 속성으로 알린다", () => {
+  assert.deepEqual(actions().all("button").map(({ name }) => name), ["고정", "즐겨찾기", "메모 정보", "메모 공유", "메모 삭제"]);
+  const on = actions({ memo: memo(1, { pinned: true, starred: true }) });
   assert.equal(on.get("button", "고정 해제").attrs["aria-pressed"], "true");
   on.get("button", "즐겨찾기 해제");
-  on.get("button", "링크를 복사했어요");
   // 지우는 동안에는 편집기 밖(모바일 머리)에 그려도 누를 수 없다.
   assert.equal(actions({ deletePending: true }).all("button").length, 0);
+});
+
+test("공유 창은 확인 중·꺼짐·켜짐·실패·데모를 구분한다", () => {
+  const panel = (patch: Partial<typeof share>) => render(h(MemoSharePanel, { ...share, ...patch }));
+  const loading = panel({ url: undefined });
+  loading.get("status");
+  assert.equal(loading.all("switch").length, 0);
+
+  const off = panel({});
+  assert.equal(off.get("switch", "링크로 공유").attrs["aria-checked"], "false");
+  assert.equal(off.all("button", "복사").length, 0);
+
+  const on = panel({ url: "https://dayflow.invalid/m/abc" });
+  assert.equal(on.get("switch", "링크로 공유").attrs["aria-checked"], "true");
+  on.field("공유 링크");
+  on.get("button", "복사");
+  panel({ url: "https://dayflow.invalid/m/abc", copied: true }).get("button", "복사했어요");
+
+  // 상태를 모를 때는 켜짐이나 꺼짐으로 보이지 않게 한다.
+  const failed = panel({ url: undefined, error: "공유 상태를 확인하지 못했어요." });
+  failed.get("alert");
+  failed.get("button", "다시 확인");
+  assert.equal(failed.all("switch").length, 0);
+  assert.equal(panel({ available: false }).all("switch").length, 0);
 });
 
 test("폴더와 태그를 고친다", () => {

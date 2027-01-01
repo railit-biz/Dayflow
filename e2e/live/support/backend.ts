@@ -71,8 +71,11 @@ export class FakeBackend {
   }
 
   private rest(request: Request, url: URL, body: unknown) {
-    const caller = this.caller(request);
     const path = url.pathname.slice("/rest/v1/".length);
+    if (path === "rpc/get_shared_note") {
+      return { status: 200, body: this.db.sharedNote(asObject(body).p_token) as Json, contentRange: undefined };
+    }
+    const caller = this.caller(request);
     if (path.startsWith("rpc/")) {
       // 반복 거래가 없는 사용자만 다루므로 새로 만들 거래도 없다.
       if (path === "rpc/post_due_ledger_rules") return { status: 200, body: [] as Json, contentRange: undefined };
@@ -206,6 +209,11 @@ export class FakeBackend {
     }
     if (verb === "POST" && target === "pro") {
       Object.assign(mine("profiles")[0], { plan: "pro" });
+      return null;
+    }
+    if (verb === "POST" && target === "noteBody") {
+      // 편집기를 거치지 않고 API 로 직접 저장한 본문.
+      for (const row of mine("notes")) row.body = String(asObject(body).body);
       return null;
     }
     if (verb === "GET") return mine(target);

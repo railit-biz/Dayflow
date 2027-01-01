@@ -6,10 +6,10 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 
 ## 한눈에
 
-- 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0024` (현재 최신 `supabase/migrations/0024_text_size_limits.sql`).
-- 적용 상태: 개발 DB 에는 2026-12-29 에 `0024` 까지 적용했다. 운영은 [release.sql](../../supabase/checks/README.md) 로 확인한다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
+- 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0025` (현재 최신 `supabase/migrations/0025_note_shares.sql`).
+- 적용 상태: 개발 DB 에는 2026-12-29 에 `0024` 까지 적용했다. `0025` 는 2027-01-01 에 개발 DB 에만 적용했다. 운영은 [release.sql](../../supabase/checks/README.md) 로 확인한다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
 - `0003` 이전 기본 객체(`profiles`, `set_updated_at()`, 첫 `handle_new_user()`, 가입 트리거)는 **저장소 밖에서 만들어졌다**(`0001`·`0002` 라는 파일은 git 이력에도 없다). `supabase/bootstrap/0000_base.sql` 이 이를 재구성한 판이다(운영에는 실행하지 않는다). 근거와 추정 항목은 [supabase/bootstrap/README.md](../../supabase/bootstrap/README.md) 3·10절.
-- public 테이블 18개. 14개는 사용자 소유 행이고 RLS 로 본인 행만 보인다. 결제 3개(`billing_*`)와 `webhook_events` 는 서버(service_role)만 접근한다.
+- public 테이블 19개. 15개는 사용자 소유 행이고 RLS 로 본인 행만 보인다. 결제 3개(`billing_*`)와 `webhook_events` 는 서버(service_role)만 접근한다.
 - 원격 적용은 수동이다(SQL Editor 또는 `psql`). 개발 프로젝트 → 운영 프로젝트 순서([environments.md](environments.md#스키마-변경-반영-순서)).
 - 타입 스냅샷은 `src/data/source/db.types.ts`. 마이그레이션과 같은 커밋에서 손으로 맞춘다.
 
@@ -34,6 +34,7 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 | `ledger_rules` | `0016` | 반복 거래(`in`·`out`)와 분류별 예산(`budget`) 규칙 | `kind`, `label`, `category`(분류 이름 text, FK 아님), `amount` bigint, `billing_day` 1~31, `next_month`(매월 1일) | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant + `ledger_owner` 1정책 + 수량 트리거 |
 | `category_rules` | `0017` | 상대방·거래명별 자동 분류 규칙 | `kind` (`in`\|`out`), `party`(소문자·공백 정리, 마스킹 문자 금지, 1~80자), `category`(분류 이름 text). `unique (user_id, kind, party)` | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert(kind, party, category)`, `update(category)`) + `category_rules_owner` 1정책 + 수량 트리거 |
 | `savings_goals` | `0018` | 저축 목표 | `name` 1~60자, `target`·`saved` bigint, `deadline` date | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert`·`update` 는 `name, target, saved, deadline`) + `savings_goals_owner` 1정책 + 수량 트리거 |
+| `note_shares` | `0025` | 메모 읽기 전용 공유. 행이 있으면 공유 중 | PK `note_id` → `notes`, `token`(DB 가 만드는 32자), `created_at` | `user_id` (기본값 `auth.uid()`) | revoke + select·delete·`insert(note_id)` grant + `note_shares_owner` 1정책(내 메모만) |
 | `billing_subscriptions` | `0019` (`0022` plan_off_at, `0023` cancel_requested_at) | Pro 구독 상태. 사람마다 한 행 | `status`, `billing` (`month`\|`year`), `customer_key`, `billing_key`, `card_label`, `trial_used`, `current_period_end`, `next_charge_at`, `failed_count`, `pending_order_id`, `plan_off_at`, `cancel_requested_at` | `user_id` (PK) | RLS 켜고 정책 없음 + revoke → service_role 전용 |
 | `billing_payments` | `0019` (`0020` 환불·영수증) | 청구 시도 기록 | PK `order_id`, `billing`, `amount`, `status` (`pending`\|`done`\|`failed`), `payment_key`, `period_end`, `refunded_amount`, `refund_applied_at`, `receipt_url` | `user_id` (탈퇴하면 `null`) | 위와 같음 |
 | `billing_refunds` | `0020` | 결제 취소 기록 | PK `transaction_key`, `order_id` → `billing_payments`, `amount`, `reason`, `canceled_at` | 없음 | 위와 같음. `billing_record_refunds()` 로만 쓴다 |
@@ -94,6 +95,7 @@ flowchart LR
 | `0022_billing_plan_off.sql` | `billing_subscriptions.plan_off_at`. 아직 내리지 못한 플랜 표시 | 가능 |
 | `0023_billing_cancel_request.sql` | `billing_subscriptions.cancel_requested_at`. 결제 결과를 기다리는 동안의 해지 예약과 그 제약 | 가능 |
 | `0024_text_size_limits.sql` | 사용자가 쓰는 글자 열과 `profiles.preferences` 의 크기 상한(제약 35개) | 가능 |
+| `0025_note_shares.sql` | `note_shares` 생성·권한·정책, `get_shared_note()` | 불가 |
 
 "불가" 파일은 `if not exists` 없이 객체를 만들어 두 번 실행하면 실패한다(bootstrap README 5절).
 
@@ -127,6 +129,7 @@ flowchart LR
 | `check_savings_limit()` | `0018` | invoker, `search_path = ''` | 무료 사용자는 저축 목표 1개까지. 넘으면 `23514` |
 | `post_due_ledger_rules()` | `0016` → `0021` | invoker, `search_path = ''` | **RPC.** 아래 참고 |
 | `billing_record_refunds(text, jsonb)` | `0020` | invoker, `search_path = ''` | **RPC, service_role 전용.** 취소를 `transaction_key` 로 한 번만 기록하고 `billing_payments` 의 환불 합계를 다시 계산한다 |
+| `get_shared_note(text)` | `0025` | **definer**, `search_path = ''` | **RPC, `anon` 도 실행.** 공유 주소가 맞는 메모 하나의 제목·본문·수정일만 돌려준다. 돌려주는 열을 늘리면 누구에게나 보인다 |
 
 | 트리거 | 테이블 | 시점 | 함수 |
 | --- | --- | --- | --- |
@@ -190,9 +193,9 @@ flowchart LR
 규칙:
 
 - 정책 식은 항상 `(select auth.uid())` 로 감싼다. 그냥 `auth.uid()` 는 행마다 다시 평가돼 Supabase advisor `auth_rls_initplan` 경고가 난다(`0006` 이 전부 고친 이유).
-- 새 함수는 `set search_path = ''` 와 security invoker 를 기본으로 하고, 테이블 이름은 `public.` 으로 적는다(`0013`·`0015`~`0018`, `0020`, `0021`). definer 는 `handle_new_user()` 처럼 꼭 필요할 때만 쓴다.
+- 새 함수는 `set search_path = ''` 와 security invoker 를 기본으로 하고, 테이블 이름은 `public.` 으로 적는다(`0013`·`0015`~`0018`, `0020`, `0021`). definer 는 `handle_new_user()`·`get_shared_note()` 처럼 꼭 필요할 때만 쓴다.
 - service_role 전용 테이블은 RLS 를 켜고 정책을 만들지 않는다. 서버 코드는 `src/lib/supabase/admin.ts` 의 `getAdminClient()` 로만 접근한다.
-- 사용자 테이블 중 `0016`~`0018` 만 grant 를 직접 적는다. 나머지와 결제 테이블의 service_role 권한은 public 스키마의 Supabase 기본 권한에 기댄다(bootstrap README 8절).
+- 사용자 테이블 중 `0016`~`0018`, `0025` 만 grant 를 직접 적는다. 나머지와 결제 테이블의 service_role 권한은 public 스키마의 Supabase 기본 권한에 기댄다(bootstrap README 8절).
 - 클라가 소유자나 서버 관리 컬럼을 바꾸지 못하게 해야 하면 `ledger_rules` 방식(`user_id default auth.uid()` + 컬럼 단위 grant)을 참고한다(`category_rules`·`savings_goals` 도 같은 방식). 이 경우 클라는 `user_id` 를 보내지 않는다.
 
 ## 앱이 행을 다루는 방법

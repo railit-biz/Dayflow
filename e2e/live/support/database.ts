@@ -14,6 +14,8 @@ interface Table {
   unique?: string[];
   /** 결제 표처럼 service_role 만 읽고 쓴다. */
   serverOnly?: boolean;
+  /** 주인 열의 기본값이 auth.uid() 이고 앱은 보내지 않는다. */
+  ownerDefault?: boolean;
   /** 고칠 때 updated_at 을 바꾸는 트리거가 있다. */
   touch?: boolean;
   /** 기본값. REQUIRED 는 NOT NULL 이면서 기본값이 없는 열이다. */
@@ -64,6 +66,10 @@ const TABLES: Record<string, Table> = {
       ...owned, title: null, body: null, tags: () => [], pinned: false, created_at: now, updated_at: now,
       folder: null, starred: false,
     },
+  },
+  note_shares: {
+    key: "note_id", owner: "user_id", ownerDefault: true,
+    columns: { note_id: REQUIRED, user_id: REQUIRED, token: () => uuid().replaceAll("-", ""), created_at: now },
   },
   pinned_info: {
     key: "id", owner: "user_id",
@@ -258,6 +264,11 @@ export class Database {
     if (method === "DELETE") {
       const rows = matched();
       this.tables.set(request.table, this.rows(request.table).filter((row) => !rows.includes(row)));
+      // 0025: 메모를 지우면 공유도 지워진다.
+      if (request.table === "notes") {
+        const gone = new Set(rows.map((row) => row.id));
+        this.tables.set("note_shares", this.rows("note_shares").filter((row) => !gone.has(row.note_id)));
+      }
       return this.reply(rows, request);
     }
     if (method === "PATCH") {
@@ -272,6 +283,7 @@ export class Database {
       const conflict = params.get("on_conflict")?.split(",") ?? [table.key];
       const saved = inputs.flatMap((input) => {
         Object.keys(input).forEach(assertColumn);
+        if (table.ownerDefault && caller.role === "user") input = { ...input, [table.owner]: caller.userId };
         if (caller.role === "user" && input[table.owner] !== caller.userId) {
           throw new ApiError(403, "42501", `new row violates row-level security policy for table "${request.table}"`);
         }
@@ -289,6 +301,13 @@ export class Database {
       return this.reply(saved, request);
     }
     throw new Unsupported(`${method} ${request.table}`);
+  }
+
+  /** 0025 get_shared_note. 로그인 없이 부른다. */
+  sharedNote(token: unknown): Row[] {
+    const share = this.rows("note_shares").find((row) => row.token === token);
+    return this.rows("notes").filter((row) => row.id === share?.note_id)
+      .map(({ title, body, updated_at }) => ({ title, body, updated_at }));
   }
 
   private update(name: string, row: Row, patch: Row, caller: Caller) {
