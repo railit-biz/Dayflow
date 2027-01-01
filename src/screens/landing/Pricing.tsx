@@ -16,7 +16,7 @@ const PLANS = [
     name: "무료",
     price: "₩0",
     unit: "",
-    sub: "카드 등록 없이 시작해요",
+    sub: "결제 수단 등록 없이 시작해요",
     list: [
       "가계부 · 일정 · 메모 · 구독 관리",
       `스티커 ${STICKY_LIMIT.free}장`,
@@ -54,7 +54,7 @@ export function Pricing() {
       </ul>
       <div className={s.foot}>
         <p className={s.note}>
-          {TRIAL_DAYS > 0 && `Pro는 카드를 등록하면 처음 ${TRIAL_DAYS}일은 무료이고, 그 뒤 고른 주기마다 자동으로 결제돼요. `}
+          {TRIAL_DAYS > 0 && `Pro는 카카오페이를 등록하면 처음 ${TRIAL_DAYS}일은 무료이고, 그 뒤 고른 주기마다 자동으로 결제돼요. `}
           해지는 앱 설정에서 언제든 할 수 있어요. 결제한 날부터 7일 안에는 환불을 요청할 수 있어요.{" "}
           <Link href={TERMS_PATH}>결제와 환불 안내</Link>
         </p>
