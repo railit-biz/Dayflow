@@ -1,9 +1,10 @@
-// 가짜 Supabase(auth·rest)와 토스를 한 주소에서 답하는 처리기. 앱 서버와 브라우저가 같은 상태를 본다.
+// 가짜 Supabase(auth·rest)와 토스·포트원을 한 주소에서 답하는 처리기. 앱 서버와 브라우저가 같은 상태를 본다.
 // 상태는 사용자별로 나뉘므로 테스트마다 새 사용자를 만들면 서로 섞이지 않는다.
 import { randomUUID } from "node:crypto";
 import { Database, stamp, type Caller, type Json, type Row } from "./database";
 import { KEYS } from "./env";
 import { ApiError, Unsupported } from "./errors";
+import { FakePortone } from "./portone";
 import { FakeToss } from "./toss";
 
 interface User {
@@ -20,6 +21,7 @@ const SESSION_SECONDS = 3600;
 export class FakeBackend {
   private readonly db = new Database();
   private readonly toss = new FakeToss();
+  private readonly portone = new FakePortone();
   private readonly users = new Map<string, User>();
   /** 토큰 → 사용자 id. */
   private readonly accessTokens = new Map<string, string>();
@@ -50,6 +52,9 @@ export class FakeBackend {
       if (url.pathname.startsWith("/toss/")) {
         return reply(200, this.toss.handle(request.method, url.pathname.slice("/toss".length), request.headers, asObject(body)));
       }
+      if (url.pathname.startsWith("/portone/")) {
+        return reply(200, this.portone.handle(request.method, url, request.headers, asObject(body)));
+      }
       if (url.pathname.startsWith("/rest/v1/")) {
         const result = this.rest(request, url, body);
         return reply(result.status, result.body, result.contentRange ? { "Content-Range": result.contentRange } : {});
@@ -61,6 +66,7 @@ export class FakeBackend {
           this.unexpected.push(`${where} → ${error.code} ${error.message}`);
         }
         const { code, message } = error;
+        if (url.pathname.startsWith("/portone/")) return reply(error.status, { type: code, message });
         return reply(error.status, { code, error_code: code, message, msg: message, details: null, hint: null });
       }
       const message = error instanceof Error ? error.message : String(error);
@@ -181,6 +187,8 @@ export class FakeBackend {
       return { id: user.id };
     }
 
+    if (route === "POST /portone/billing-keys") return this.portone.issue(String(asObject(body).customerKey));
+
     const match = /^(GET|POST) \/users\/([\w-]+)\/(\w+)$/.exec(route);
     if (!match || !this.users.has(match[2])) throw new Unsupported("테스트 주소");
     const [, verb, userId, target] = match;
@@ -191,8 +199,8 @@ export class FakeBackend {
       return {
         plan: mine("profiles")[0].plan,
         subscription,
-        cards: this.toss.cards.filter((card) => card.customerKey === customerKey),
-        charges: this.toss.charges.filter((charge) => charge.customerKey === customerKey),
+        cards: [...this.toss.cards, ...this.portone.cards].filter((card) => card.customerKey === customerKey),
+        charges: [...this.toss.charges, ...this.portone.charges].filter((charge) => charge.customerKey === customerKey),
       };
     }
     if (verb === "POST" && target === "due") {

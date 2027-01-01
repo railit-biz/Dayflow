@@ -5,7 +5,7 @@ import { Button } from "@/components/ui";
 import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
 import { usePlanCheckout } from "@/data/plan/useUserPlan";
-import { checkoutTerms } from "@/lib/billing/messages";
+import { checkoutTerms, openingLabel } from "@/lib/billing/messages";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import { MobileScreenState } from "@/screens/mobile/shared/MobileScreenState";
 import { Sheet } from "@/screens/mobile/sheets/Sheet";
@@ -47,7 +47,7 @@ export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
     );
   }
 
-  const { button, terms } = checkoutTerms(plan, summary.trialAvailable);
+  const { button, terms } = checkoutTerms(plan, summary.trialAvailable, summary.kakaopay);
   return (
     <Sheet
       open={open}
@@ -56,7 +56,7 @@ export function UpgradeSheet({ open, onClose }: UpgradeSheetProps) {
       error={notice}
       footer={
         <Button variant="primary" size="lg" className={f.grow} disabled={busy} onClick={() => checkout(plan)}>
-          {busy ? "카드 등록 화면을 여는 중…" : button}
+          {busy ? openingLabel(summary.kakaopay) : button}
         </Button>
       }
     >

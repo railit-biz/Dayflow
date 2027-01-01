@@ -98,3 +98,20 @@ test("탈퇴 안내는 자동결제 구독 중이거나 결제를 확인하는 �
   // 조회에 실패했거나 아직 모르면 안내 없이 탈퇴할 수 있다.
   assert.equal(deletionNotice(null), null);
 });
+
+test("카카오페이를 쓰면 결제 전에 알리고 카드라고 하지 않는다", () => {
+  for (const trial of [true, false]) {
+    const { terms } = checkoutTerms("month", trial, true);
+    assert.match(terms, /^카카오페이로 결제해요/);
+    assert.doesNotMatch(terms, /카드/);
+    assert.match(checkoutTerms("month", trial).terms, /^카드를 등록/);
+  }
+  for (const code of ["USER_CANCEL", "CUSTOMER_MISMATCH", "REGISTRATION_CLOSED", "CARD_WINDOW_FAILED"]) {
+    assert.match(failureMessage(code, true), /카카오페이/);
+    assert.doesNotMatch(`${failureMessage(code, true)}${cardChangeFailure(code, true) ?? ""}`, /카드/);
+  }
+  const kakaopay = { ...base, cardLabel: "카카오페이" };
+  for (const summary of [{ ...kakaopay, status: "past_due" as const }, { ...kakaopay, pending: true }]) {
+    assert.doesNotMatch(describeBilling(summary)!.lines.join(), /카드/);
+  }
+});

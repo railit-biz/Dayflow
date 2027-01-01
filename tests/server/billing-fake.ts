@@ -257,7 +257,7 @@ export type Env = ReturnType<typeof setup>;
 let authKeys = 0;
 export const newAuthKey = () => `auth-key-${++authKeys}`;
 
-export async function subscribe(env: Env, billing: "month" | "year" = "month") {
+export async function subscribe(env: Pick<Env, "service" | "profile">, billing: "month" | "year" = "month") {
   const prepared = await env.service.prepare({ ...account, tier: env.profile.tier }, billing);
   if (!prepared.ok) throw new Error(prepared.reason);
   return env.service.confirm({ ...account, tier: env.profile.tier }, { authKey: newAuthKey(), customerKey: prepared.customerKey, billing, ticket: prepared.ticket });

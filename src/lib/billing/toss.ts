@@ -27,6 +27,8 @@ export interface TossBillingAuth {
   billingKey: string;
   customerKey: string;
   card?: { number?: string | null; issuerCode?: string | null; cardType?: string | null } | null;
+  /** 화면 문구를 결제사 쪽에서 정할 때(카카오페이). 있으면 card 대신 그대로 쓴다. */
+  label?: string;
 }
 
 /** 취소 한 건. transactionKey 로 구분한다. */
@@ -62,6 +64,8 @@ export interface TossCancelRequest {
   reason: string;
   /** 없으면 남은 금액을 모두 취소한다. */
   amount?: number;
+  /** 취소하기 전에 남아 있다고 본 금액. 포트원은 실제 잔액과 다르면 취소하지 않는다. 토스는 쓰지 않는다. */
+  remaining?: number;
   idempotencyKey: string;
 }
 
@@ -87,7 +91,13 @@ export interface TossIssueOptions extends TossCallOptions {
   once?: boolean;
 }
 
+export type PaymentProvider = "toss" | "portone";
+
 export interface TossClient {
+  /** 비어 있으면 토스. 다른 결제사에서 만든 구독과 주문을 가려내는 데 쓴다. */
+  provider?: PaymentProvider;
+  /** false 면 결과를 모르는 청구를 다시 보내지 않고 조회로만 확인한다. 같은 주문을 늦게 다시 보내면 두 번 결제될 수 있다. */
+  idempotentCharge?: boolean;
   /** authKey 해시를 멱등키로 쓴다. 응답을 못 받았어도 같은 authKey 로 다시 부르면 발급된 빌링키를 돌려받는다. */
   issueBillingKey(authKey: string, customerKey: string, options?: TossIssueOptions): Promise<TossResult<TossBillingAuth>>;
   /** 주문번호를 멱등키로 쓴다. 같은 주문을 다시 요청하면 토스가 첫 응답을 돌려준다(15일). */
@@ -193,9 +203,32 @@ export function tossClientFromEnv(options: TossCallOptions = {}): TossClient | n
   return secretKey ? createTossClient({ secretKey, ...options }) : null;
 }
 
-/** 우리 쪽에서 더 쓰지 않는 빌링키를 토스에서도 지운다. */
-export async function discardBillingKey(toss: TossClient, billingKey: string | null) {
+/** 저장된 결제 수단. 결제사는 따로 저장하지 않고, 포트원이 늘 "카카오페이"로 시작하는 이름을 주는 것으로 구분한다. */
+export interface StoredCard {
+  billingKey: string | null;
+  cardLabel: string | null;
+}
+
+/** 지금 결제사가 아닌 곳에서 등록한 결제 수단인지. 그 빌링키로 청구할 수 없고, 그 구독의 주문도 조회할 수 없다. */
+export function isForeignCard(toss: TossClient, { cardLabel }: StoredCard): boolean {
+  const provider: PaymentProvider = cardLabel?.startsWith("카카오페이") ? "portone" : "toss";
+  return provider !== (toss.provider ?? "toss");
+}
+
+/** 지금 결제사가 아닌 곳에서 승인된 결제인지. 포트원만 결제 키가 주문번호와 같다. */
+export function isForeignPayment(toss: TossClient, { orderId, paymentKey }: { orderId: string; paymentKey: string | null }): boolean {
+  const provider: PaymentProvider = paymentKey === orderId ? "portone" : "toss";
+  return paymentKey !== null && provider !== (toss.provider ?? "toss");
+}
+
+/** 우리 쪽에서 더 쓰지 않는 빌링키를 결제사에서도 지운다. */
+export async function discardBillingKey(toss: TossClient, card: StoredCard) {
+  const { billingKey } = card;
   if (!billingKey) return;
+  if (isForeignCard(toss, card)) {
+    console.warn("[billing] 다른 결제사에서 등록한 빌링키라 지우지 못했어요. 그 결제사에서 정리하세요");
+    return;
+  }
   const result = await toss.deleteBillingKey(billingKey, { timeoutMs: DELETE_TIMEOUT_MS });
   // 키를 못 지워도 우리 쪽에서 지웠으므로 다시 청구하지 않는다. 토스 대시보드에서 정리할 수 있게 남긴다.
   if (!result.ok) console.warn(`[billing] 빌링키 삭제 실패: ${result.kind === "rejected" ? result.code : result.reason}`);
@@ -218,6 +251,7 @@ const CARD_ISSUERS: Record<string, string> = {
 
 /** 등록한 카드를 화면에 보여 줄 문구. 예: "현대 신용카드 (끝번호 123*)" */
 export function cardLabelOf(auth: TossBillingAuth): string | null {
+  if (auth.label) return auth.label;
   if (!auth.card) return null;
   const { issuerCode, cardType, number } = auth.card;
   const issuer = issuerCode ? CARD_ISSUERS[issuerCode] : undefined;
@@ -249,6 +283,11 @@ const MERCHANT_CODES = new Set([
   "FORBIDDEN_REQUEST",
   "NOT_FOUND_MERCHANT",
   "NOT_FOUND_MERCHANT_INTEGRATION",
+  // 포트원(portone.ts 가 붙인 이름)
+  "PORTONE_UNAUTHORIZED",
+  "PORTONE_FORBIDDEN",
+  "PORTONE_INVALID_REQUEST",
+  "PORTONE_CHANNEL_NOT_FOUND",
 ]);
 const TEMPORARY_CODES = new Set(["FORBIDDEN_CONSECUTIVE_REQUEST", "PROVIDER_ERROR"]);
 const LOOKUP_CODES = new Set(["DUPLICATED_ORDER_ID", "ALREADY_PROCESSED_PAYMENT", "ALREADY_COMPLETED_PAYMENT"]);

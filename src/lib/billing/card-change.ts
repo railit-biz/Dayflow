@@ -1,6 +1,8 @@
 import "server-only";
 // 결제 카드 변경 라우트. 가입용 prepare·confirm 과 주소를 나눠 카드 변경이 체험·청구를 시작하는 일이 없게 한다.
 import { NextResponse } from "next/server";
+import { isKakaopayReturn, kakaopayReturnUrl, readCardReturn } from "./card-return";
+import { portoneWindow } from "./portone";
 import { rejectCrossOrigin } from "./server";
 import type { BillingAccount, BillingService, CardChangeResult } from "./service";
 
@@ -38,27 +40,33 @@ export function createCardPrepareHandler({ getService, loadAccount }: CardChange
 
     // 세션 쿠키가 있는 같은 주소로 돌아와야 하므로 요청 주소를 기준으로 만든다.
     const { origin } = new URL(req.url);
+    const { customerKey } = result;
+    const customerEmail = account.email ?? null;
+    const successUrl = `${origin}/api/billing/card/confirm?ticket=${result.ticket}`;
     return Response.json({
-      customerKey: result.customerKey,
-      customerEmail: account.email ?? null,
-      successUrl: `${origin}/api/billing/card/confirm?ticket=${result.ticket}`,
+      customerKey,
+      customerEmail,
+      successUrl,
       // 토스가 code·message 를 덧붙인다.
       failUrl: `${origin}${RETURN_PATH}&card=failed`,
+      portone: portoneWindow({ customerKey, customerEmail, returnUrl: kakaopayReturnUrl(successUrl, customerKey) }),
     }, { headers: { "Cache-Control": "no-store" } });
   };
 }
 
-/** GET /api/billing/card/confirm. 토스 카드 등록창의 successUrl. */
+/** GET /api/billing/card/confirm. 카드 등록창에서 돌아오는 주소. */
 export function createCardConfirmHandler({ getService, loadAccount }: CardChangeDeps) {
   return async function confirm(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const to = (path: string) => NextResponse.redirect(new URL(path, url.origin), 303);
-    const failed = (code: string) => to(`${RETURN_PATH}&card=failed&code=${encodeURIComponent(code)}`);
+    const via = isKakaopayReturn(url.searchParams) ? "&via=kakaopay" : "";
+    const failed = (code: string) => to(`${RETURN_PATH}&card=failed&code=${encodeURIComponent(code)}${via}`);
 
     const ticket = url.searchParams.get("ticket") ?? "";
-    const authKey = url.searchParams.get("authKey") ?? "";
-    const customerKey = url.searchParams.get("customerKey") ?? "";
-    if (!ticket || !authKey || authKey.length > 300 || !customerKey || customerKey.length > 255) return failed("INVALID_REQUEST");
+    const card = readCardReturn(url.searchParams);
+    if (!card.ok) return failed(card.code);
+    if (!ticket) return failed("INVALID_REQUEST");
+    const { authKey, customerKey } = card;
 
     const service = getService();
     if (!service) return failed("NOT_CONFIGURED");
@@ -74,7 +82,7 @@ export function createCardConfirmHandler({ getService, loadAccount }: CardChange
     const result = await service
       .changeCard(account.userId, { authKey, customerKey, ticket })
       .catch((): CardChangeResult => ({ ok: false, reason: "store_error" }));
-    if (result.ok || result.reason === "already_changed") return to(`${RETURN_PATH}&card=changed`);
+    if (result.ok || result.reason === "already_changed") return to(`${RETURN_PATH}&card=changed${via}`);
     return failed("code" in result ? result.code : result.reason.toUpperCase());
   };
 }

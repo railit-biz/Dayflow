@@ -35,12 +35,12 @@ export interface PaymentRow {
   receipt_url: string | null;
 }
 
-/** 토스가 발급한 https 주소만 통과시킨다. 다른 주소면 링크를 만들지 않는다. */
+/** 토스와 카카오페이(포트원이 전달)가 발급한 https 주소만 통과시킨다. 다른 주소면 링크를 만들지 않는다. */
 export function safeReceiptUrl(value: string | null): string | null {
   if (!value || !URL.canParse(value)) return null;
   const url = new URL(value);
-  const toss = url.hostname === "tosspayments.com" || url.hostname.endsWith(".tosspayments.com");
-  return url.protocol === "https:" && toss && !url.port && !url.username && !url.password ? url.href : null;
+  const known = ["tosspayments.com", "kakaopay.com", "kakao.com"].some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`));
+  return url.protocol === "https:" && known && !url.port && !url.username && !url.password ? url.href : null;
 }
 
 export function toPaymentItem(row: PaymentRow): PaymentItem {

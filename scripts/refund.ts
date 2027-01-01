@@ -1,6 +1,6 @@
 // 운영자가 Pro 결제를 환불하는 스크립트. 사용법은 `pnpm billing:refund --help`.
 //
-// - 기본은 조회와 계산만 한다. --execute 를 적어야 토스에 취소를 요청하고 DB 에 쓴다.
+// - 기본은 조회와 계산만 한다. --execute 를 적어야 결제사에 취소를 요청하고 DB 에 쓴다.
 // - 환경 변수는 --env 로 적은 파일에서만 읽는다. 셸에 남아 있던 값이나 .env 로 엉뚱한 DB 에 붙지 않게 한다.
 // - 계산·취소·반영은 scripts/lib/refund-command.ts 에 있다.
 import { readFileSync } from "node:fs";

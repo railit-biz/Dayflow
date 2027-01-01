@@ -1,4 +1,4 @@
-// 카드 변경의 successUrl. authKey 를 새 빌링키로 바꿔 저장하고 기존 빌링키를 지운다. 청구하지 않는다.
+// 카드 변경에서 돌아오는 주소. 새 빌링키를 저장하고 기존 빌링키를 지운다. 청구하지 않는다.
 import { createCardConfirmHandler } from "@/lib/billing/card-change";
 import { billingServiceFromEnv, loadBillingAccount, supabaseConfigured } from "@/lib/billing/server";
 

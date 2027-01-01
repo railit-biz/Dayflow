@@ -12,7 +12,7 @@ Dayflow 의 테스트 여섯 묶음(단위·서버·DB·데모 e2e·로그인과
 | 서버 | `tests/server/*.test.ts` | `node:test` + `tsx`, `--conditions react-server` | `pnpm test` (뒤 절반) | 없음. 라우트 핸들러를 직접 부른다 |
 | DB | `tests/db/*.test.sql` | `psql`, 임시 Postgres | `pnpm test:db` | 임시 Postgres. 끝나면 지운다 |
 | 데모 e2e | `e2e/*.spec.ts` | Playwright (`playwright/test`), Chromium | `pnpm test:e2e` | `next dev`, `127.0.0.1:3210`, 데모 모드 |
-| 로그인·저장·결제 e2e | `e2e/live/*.spec.ts` | Playwright, Chromium (PC·모바일) | [아래](#4-로그인저장결제-e2e-e2elive) | 운영 빌드 `localhost:3212` + 가짜 Supabase·토스 `127.0.0.1:3213` |
+| 로그인·저장·결제 e2e | `e2e/live/*.spec.ts` | Playwright, Chromium (PC·모바일) | [아래](#4-로그인저장결제-e2e-e2elive) | 운영 빌드 `localhost:3212` + 가짜 Supabase·토스·포트원 `127.0.0.1:3213` |
 | 운영 빌드 스모크 | `tests/production/*.spec.ts` | Playwright, Chromium | `pnpm test:production` | `next start`, `localhost:3211`, 직전 빌드 |
 
 - 실제 Supabase 계정·결제로 하는 검증은 자동화돼 있지 않다. [docs/supabase-e2e-checklist.md](../supabase-e2e-checklist.md) 로 사람이 확인한다.
@@ -36,7 +36,7 @@ node --import tsx --test tests/*.test.ts \
 | 서버 | `import "server-only"` 가 있는 모듈은 기본 조건에서 `node_modules/server-only/index.js` 를 불러 바로 예외를 던진다("This module cannot be imported from a Client Component module…") | `node_modules/server-only/package.json` 의 `exports` 가 `react-server` 조건이면 빈 `empty.js` 를 준다. 그래서 `--conditions react-server` 로 돌린다 |
 | 단위 | `react-server` 조건에서는 `react`·`react-dom` 도 서버 컴포넌트용 빌드로 바뀐다. `tests/form-action.test.ts` 처럼 `react-dom/server` 로 훅을 렌더하는 테스트가 "react-dom/server is not supported in React Server Components." 로 실패한다 | 기본 조건으로 돌린다 |
 
-`server-only` 를 쓰는 모듈: `src/lib/supabase/admin.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/auth/recovery-session.ts`, 그리고 `src/lib/billing/` 의 `service.ts`·`server.ts`·`store.ts`·`toss.ts`·`reconcile.ts`·`toss-webhook.ts`·`card-change.ts`·`history-store.ts`. (같은 폴더의 `cycle.ts`·`messages.ts`·`history.ts`·`refund.ts`·`client.ts` 는 아니다.)
+`server-only` 를 쓰는 모듈: `src/lib/supabase/admin.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/auth/recovery-session.ts`, 그리고 `src/lib/billing/` 의 `service.ts`·`server.ts`·`store.ts`·`toss.ts`·`reconcile.ts`·`toss-webhook.ts`·`card-change.ts`·`history-store.ts`·`portone.ts`·`portone-webhook.ts`(`setup.ts` 도 `portone.ts` 를 불러와 같다). (같은 폴더의 `cycle.ts`·`messages.ts`·`history.ts`·`refund.ts`·`client.ts` 는 아니다.)
 
 ```mermaid
 flowchart TD
@@ -86,6 +86,7 @@ import test from "node:test";
 | 데이터 소스 초기화·전환 | `tests/source.test.ts`, `tests/account-switch.test.ts` | `createDataSourceController(factory, timeoutMs)` 에 가짜 live 팩토리를 넣고, `deferred()` 로 응답 순서를 조절한다 |
 | 결제 흐름 | `tests/server/billing-refund.test.ts`, `tests/server/billing-overlap.test.ts` | `tests/server/billing-fake.ts` 의 `setup()` 이 메모리 저장소와 가짜 토스로 `createBillingService()` 를 만든다. 시각도 주입해 며칠 뒤의 청구를 바로 확인한다 |
 | 토스 웹훅 | `tests/server/toss-webhook.test.ts` | `createTossWebhookHandler({ secret, reconcile, now })` 에 가짜 함수를 넣고, 직접 만든 서명으로 요청을 보낸다 |
+| 포트원 | `tests/server/portone.test.ts`, `tests/server/portone-webhook.test.ts` | `createPortoneClient({ …, fetch })` 에 가짜 `fetch` 를 넣는다. 웹훅은 직접 만든 서명으로 요청을 보낸다 |
 | Supabase 를 부르는 서버 함수 | `tests/server/plan-sync.test.ts` | `t.mock.method(globalThis, "fetch", …)` 로 PostgREST 응답을 흉내 낸다 |
 | CSS·디자인 토큰 | `tests/ui-styles.test.ts`, `tests/ui-contrast.test.ts` | 파일을 읽어 `postcss`·`typescript` 로 정적 검사한다 |
 
@@ -125,9 +126,12 @@ import test from "node:test";
 | `tests/server/billing-refund.test.ts`, `tests/server/billing-refund-command.test.ts` | 취소 반영, 운영자 환불 명령 |
 | `tests/server/billing-history.test.ts`, `tests/server/billing-prepare.test.ts` | 결제 내역 API, 결제 준비 요청 검사 |
 | `tests/server/toss-webhook.test.ts`, `tests/webhook-event-time.test.ts` | 웹훅 서명·발송 시각·응답 |
+| `tests/server/portone.test.ts` | 포트원 청구·조회·취소의 응답 분류, 빌링키 확인, 결과를 모를 때, 키가 모자랄 때 |
+| `tests/server/portone-webhook.test.ts` | 포트원 웹훅 서명·발송 시각·응답 |
+| `tests/portone-window.test.ts`, `tests/server/portone-return.test.ts` | 카카오페이 등록창과 돌아온 주소 처리 |
 | `tests/server/plan-sync.test.ts`, `tests/checkout-return.test.ts` | 늦은 플랜 변경 무시, 결제 뒤 플랜 다시 읽기 |
 
-실제 토스와 Supabase 에는 붙지 않는다.
+실제 토스·포트원·Supabase 에는 붙지 않는다. `e2e/live/` 도 가짜 포트원을 쓰므로, 테스트 채널로 직접 확인해야 한다([바꾸는 순서](billing.md#바꾸는-순서)).
 
 ## 2. DB 테스트: `pnpm test:db`
 
@@ -213,6 +217,7 @@ flowchart LR
 | `e2e/live/auth.spec.ts` | 틀린 비밀번호 안내, 새로고침 뒤 로그인 유지, 로그아웃 |
 | `e2e/live/records.pc.spec.ts`, `e2e/live/records.mobile.spec.ts` | 거래·일정·메모·구독의 추가·수정·삭제가 새로고침 뒤에도 남는지 |
 | `e2e/live/billing.spec.ts` | 체험 시작, 카드 변경, 첫 결제 내역, 해지 |
+| `e2e/live/billing-portone.spec.ts` | 같은 흐름을 포트원 키로 띄운 서버(`localhost:3214`, 같은 빌드)와 가짜 결제창으로. 결제 전·해지 뒤 카카오페이 안내 |
 
 - 가짜 서버는 `e2e/live/support/` 에 있다. 앱이 새 표·열·API 를 쓰면 "흉내 내지 않은 요청"으로 실패하므로 여기도 고친다.
 - 내 행만 보이는 것까지만 흉내 낸다. 실제 RLS 정책과 한도 트리거는 돌지 않는다. `pnpm test:db` 와 수동 점검표가 맡는다.
@@ -269,7 +274,7 @@ flowchart LR
 | 고친 곳 | 돌릴 것 |
 | --- | --- |
 | `src/lib/*`, `src/data/*` 의 로직 | `pnpm test` |
-| `src/lib/billing/*`, `src/lib/payments/*`, `src/lib/webhooks/*`, `app/api/*` | `pnpm test` ([결제 테스트](#결제-테스트)) + `e2e/live/billing.spec.ts` |
+| `src/lib/billing/*`, `src/lib/payments/*`, `src/lib/webhooks/*`, `app/api/*` | `pnpm test` ([결제 테스트](#결제-테스트)) + `e2e/live/billing*.spec.ts` |
 | 저장·수정·삭제 흐름, 로그인 화면 | `e2e/live/` |
 | `src/screens/mobile/overlayHistory.ts`, 시트·뒤로가기 | `tests/mobile-overlay-history.test.ts`, `e2e/mobile-flows.spec.ts` |
 | `src/lib/event-parse.ts` | `tests/event-parse.test.ts`, `tests/events.test.ts` |

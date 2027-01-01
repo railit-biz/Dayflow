@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import type { PlanCheckout } from "@/data/plan/useUserPlan";
-import { cancelNotice, describeBilling } from "@/lib/billing/messages";
+import { cancelNotice, describeBilling, isKakaopay, openingLabel } from "@/lib/billing/messages";
 import styles from "./BillingStatus.module.css";
 
 type BillingStatusProps = Pick<
@@ -27,6 +27,7 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
   }
 
   const view = describeBilling(summary);
+  const kakaopay = isKakaopay(summary);
   if (!view) return null;
 
   const confirmCancel = async () => {
@@ -61,7 +62,7 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
         <div className={styles.actions}>
           {!reserving && (
             <Button size="sm" disabled={busy} onClick={() => { setError(null); void changeCard(); }}>
-              {busy ? "카드 등록 화면을 여는 중…" : "카드 변경"}
+              {busy ? openingLabel(kakaopay) : kakaopay ? "결제 수단 변경" : "카드 변경"}
             </Button>
           )}
           <Button size="sm" disabled={busy} onClick={() => { setError(null); setConfirming(true); }}>구독 해지</Button>
@@ -70,9 +71,9 @@ export function BillingStatus({ summary, billingError, retryBilling, busy, notic
 
       {view.action === "resume" && (
         <>
-          <p className={styles.line}>다시 구독하면 카드를 새로 등록하고, 남은 기간이 끝나는 날부터 결제돼요.</p>
+          <p className={styles.line}>다시 구독하면 {kakaopay ? "카카오페이를" : "카드를"} 새로 등록하고, 남은 기간이 끝나는 날부터 결제돼요.</p>
           <div className={styles.actions}>
-            <Button size="sm" disabled={busy} onClick={resume}>{busy ? "카드 등록 화면을 여는 중…" : "다시 구독하기"}</Button>
+            <Button size="sm" disabled={busy} onClick={resume}>{busy ? openingLabel(kakaopay) : "다시 구독하기"}</Button>
           </div>
         </>
       )}

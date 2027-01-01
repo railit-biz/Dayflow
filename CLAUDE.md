@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack snapshot (2026-12-29)
 
-**Next.js 16 (App Router, Turbopack 기본) + React 19 + TypeScript + Supabase (`@supabase/ssr`) + TanStack Query + Zustand + CSS Modules.** 메모 에디터는 TipTap(+tiptap-markdown), tools 페이지는 react-easy-crop / pdf-lib. 결제는 토스페이먼츠 자동결제 하나만 쓴다. 배포는 같은 저장소에 연결한 Vercel 프로젝트 두 개 (`vercel.json`, region icn1) — `main` 푸시가 운영 배포(`https://www.dayflow.cloud`), `develop` 푸시가 개발 서버 배포(`https://dev.dayflow.cloud`), 그 외 브랜치는 Preview. Supabase 도 운영·개발 프로젝트가 따로다. 설정·흐름은 **`docs/dev-environment.md`**.
+**Next.js 16 (App Router, Turbopack 기본) + React 19 + TypeScript + Supabase (`@supabase/ssr`) + TanStack Query + Zustand + CSS Modules.** 메모 에디터는 TipTap(+tiptap-markdown), tools 페이지는 react-easy-crop / pdf-lib. 결제는 토스페이먼츠 자동결제이고, 포트원 키를 넣으면 포트원 V2 + 카카오페이 정기결제로 바뀐다(전환 준비 중, 둘을 함께 쓰지 않는다). 배포는 같은 저장소에 연결한 Vercel 프로젝트 두 개 (`vercel.json`, region icn1) — `main` 푸시가 운영 배포(`https://www.dayflow.cloud`), `develop` 푸시가 개발 서버 배포(`https://dev.dayflow.cloud`), 그 외 브랜치는 Preview. Supabase 도 운영·개발 프로젝트가 따로다. 설정·흐름은 **`docs/dev-environment.md`**.
 
 UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌트·화면별 규칙은 **`docs/redesign-2026-12.md` 가 단일 스펙**이다.
 
@@ -24,7 +24,7 @@ UI 는 2026-12 "Paper 2.0" 리디자인 기준이다. 토큰·공용 컴포넌�
 - `pnpm billing:refund` — Pro 환불. 기본은 미리 보기, `--execute` 를 적어야 실제로 취소한다. 사용자가 시킬 때만 실행한다.
 
 - `pnpm test` — Node 내장 테스트 러너와 tsx로 회귀 테스트를 실행한다.
-- 로그인·저장·결제 화면 테스트는 `pnpm exec playwright test --config e2e/live/playwright.config.ts` (가짜 Supabase·토스, `.next` 를 다시 빌드). CI 는 푸시마다 verify·e2e·live 를 돌린다.
+- 로그인·저장·결제 화면 테스트는 `pnpm exec playwright test --config e2e/live/playwright.config.ts` (가짜 Supabase·토스·포트원, `.next` 를 다시 빌드). CI 는 푸시마다 verify·e2e·live 를 돌린다.
 - `pnpm dev:demo` — 로컬 설정 파일을 유지하면서 Supabase 연결 없이 데모 데이터로 개발 서버를 띄운다.
 
 Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
@@ -34,12 +34,12 @@ Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
 `.env` (`.env.example` 참고):
 
 - 필수: `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`. (`VITE_SUPABASE_*` 는 `src/lib/supabase/index.ts` 만 읽는 레거시 fallback. 새 코드에서 쓰지 않는다.)
-- 결제: `NEXT_PUBLIC_TOSS_CLIENT_KEY` / `TOSS_SECRET_KEY` / `TOSS_WEBHOOK_SECRET` / `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (클라 노출 금지). 비우면 `/api/billing/*` 은 501, 웹훅은 503.
+- 결제: `NEXT_PUBLIC_TOSS_CLIENT_KEY` / `TOSS_SECRET_KEY` / `TOSS_WEBHOOK_SECRET` / `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (클라 노출 금지). 비우면 `/api/billing/*` 은 501, 웹훅은 503. 포트원은 `PORTONE_STORE_ID` / `PORTONE_CHANNEL_KEY` / `PORTONE_API_SECRET` / `PORTONE_WEBHOOK_SECRET`(모두 서버 전용, 일부만 있으면 결제를 닫음)과 테스트 채널용 `PORTONE_TEST=1`.
 - 선택: `NEXT_PUBLIC_SITE_URL` (비우면 운영 Production 배포는 `https://www.dayflow.cloud`, 개발 환경은 Vercel 배포 URL → `http://localhost:3000`. `src/lib/site-url.ts`), `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `NEXT_PUBLIC_APP_VERSION`.
 - `NEXT_PUBLIC_APP_ENV` — `production | development`. 개발 Vercel 프로젝트(Production·Preview)에만 `development`, 운영 프로젝트와 로컬은 비운다(로컬 `next dev` 는 자동 `development`). 개발 서버도 `develop` 이 그 프로젝트의 Production 브랜치라 **`VERCEL_ENV` 가 `production` 이다 — 운영·개발 분기에 `VERCEL_ENV` 를 쓰지 말고 `src/lib/app-env.ts` 의 `isProductionAppEnv()` 를 쓴다.** development 면 robots·sitemap 차단 + noindex, 탭 제목 `[개발] `, Sentry environment `development`. 빌드 시 고정되므로 바꾸면 재배포.
 - `NEXT_PUBLIC_SHOW_TWEAKS=1` — production 빌드에서도 Tweaks 패널(데모 데이터 전환)을 띄운다. QA·미리보기 빌드용.
 
-로컬에서는 **개발** Supabase 프로젝트 값과 토스 테스트 키만 쓴다. `.env` 에 운영 값이 남아 있을 수 있으니, 스크립트를 돌리기 전에 `.env.local`(우선 적용)이 개발 값인지 확인한다. dev 서버는 3000 포트로만 — 다른 포트는 Redirect URLs 에 없어 로그인 후 Site URL 로 튕긴다.
+로컬에서는 **개발** Supabase 프로젝트 값과 결제사 테스트 키만 쓴다. `.env` 에 운영 값이 남아 있을 수 있으니, 스크립트를 돌리기 전에 `.env.local`(우선 적용)이 개발 값인지 확인한다. dev 서버는 3000 포트로만 — 다른 포트는 Redirect URLs 에 없어 로그인 후 Site URL 로 튕긴다.
 
 브랜치 흐름: `feature/…` → `develop`(dev.dayflow.cloud 확인) → `main`(운영). 핫픽스는 `main` 에서 `hotfix/sangheon/<이름>` → `main` → `main` 을 `develop` 에 병합.
 
@@ -61,7 +61,7 @@ app/
 ├ api/
 │  ├ billing/          — 구독 상태·가입(prepare→confirm)·카드 변경(card/)·해지(cancel)·결제 내역(payments)
 │  ├ cron/billing/     — 매일 청구·만료 (Vercel Cron, CRON_SECRET)
-│  └ webhooks/toss/    — 취소 반영 (서명 검증 + 토스 재조회)
+│  └ webhooks/         — toss/ · portone/ 취소 반영 (서명 검증 + 결제사 재조회)
 ├ tools/ crop/ pdf/     — 로그인 없이 쓰는 무료 도구
 ├ terms/ privacy/       — 약관·개인정보처리방침 (값은 src/lib/legal.ts)
 ├ dashboard/

@@ -5,7 +5,7 @@ import styles from "@/screens/settings/SettingsPage.module.css";
 import { useAuth } from "@/data/auth";
 import { PLAN_ACCESS_MESSAGE } from "@/data/plan/types";
 import { usePlanCheckout } from "@/data/plan/useUserPlan";
-import { checkoutTerms } from "@/lib/billing/messages";
+import { checkoutTerms, openingLabel } from "@/lib/billing/messages";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal";
 import type { CheckoutBilling } from "@/lib/payments/types";
 import { BillingStatus } from "@/components/billing/BillingStatus";
@@ -18,7 +18,7 @@ export const AccountSection = () => {
   const [billing, setBilling] = useState<CheckoutBilling>("year");
   const plan = usePlanCheckout(auth);
   const { access, retry, busy, notice, checkout, summary, closed, billingError, retryBilling } = plan;
-  const offer = checkoutTerms(billing, summary?.trialAvailable ?? false);
+  const offer = checkoutTerms(billing, summary?.trialAvailable ?? false, summary?.kakaopay);
 
   return (
     <div className={styles.group}>
@@ -50,7 +50,7 @@ export const AccountSection = () => {
               <PlanPicker value={billing} onChange={setBilling} disabled={busy} />
               <p className={styles.planDesc}>{offer.terms}</p>
               <Button variant="primary" onClick={() => checkout(billing)} disabled={busy}>
-                {busy ? "카드 등록 화면을 여는 중…" : offer.button}
+                {busy ? openingLabel(summary?.kakaopay) : offer.button}
               </Button>
             </div>
           ) : (

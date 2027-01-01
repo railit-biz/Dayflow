@@ -81,7 +81,7 @@ app/
 │  │  ├ cancel/            해지(POST)
 │  │  └ payments/          결제 내역(GET)
 │  ├ cron/billing/route.ts   매일 청구 작업(GET, CRON_SECRET)
-│  └ webhooks/toss/route.ts  토스 웹훅(POST, 서명 검증)
+│  └ webhooks/toss/ webhooks/portone/   결제사 웹훅(POST, 서명 검증)
 ├ dashboard/
 │  ├ layout.tsx            인증 게이트 + 저장소 초기화 + PC/모바일 분기
 │  ├ error.tsx             화면 오류 경계 (Sentry 보고)
@@ -252,10 +252,10 @@ sequenceDiagram
 
 | 종류 | 파일 |
 | --- | --- |
-| Route Handler | `app/auth/callback/route.ts`(GET), `app/api/billing/` 아래 7개, `app/api/cron/billing/route.ts`(GET), `app/api/webhooks/toss/route.ts`(POST). `app/api/` 는 모두 `runtime = "nodejs"` |
+| Route Handler | `app/auth/callback/route.ts`(GET), `app/api/billing/` 아래 7개, `app/api/cron/billing/route.ts`(GET), `app/api/webhooks/toss/route.ts`·`app/api/webhooks/portone/route.ts`(POST). `app/api/` 는 모두 `runtime = "nodejs"` |
 | 서버 컴포넌트 | `app/(auth)/reset-password/page.tsx`, `app/tools/crop/page.tsx`·`app/tools/pdf/page.tsx`(metadata·JSON-LD), `src/screens/landing/LandingPage.tsx` |
 | Server Action | `src/lib/auth/recovery-actions.ts`(`"use server"`) |
-| `server-only` 모듈 | `src/lib/supabase/admin.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/auth/recovery-session.ts`, `src/lib/billing/` 의 `service`·`server`·`store`·`toss`·`reconcile`·`toss-webhook`·`card-change`·`history-store` |
+| `server-only` 모듈 | `src/lib/supabase/admin.ts`, `src/lib/payments/plan-sync.ts`, `src/lib/auth/recovery-session.ts`, `src/lib/billing/` 의 `service`·`server`·`store`·`toss`·`portone`·`reconcile`·`toss-webhook`·`portone-webhook`·`card-change`·`history-store` |
 | `src/server/` | `src/server/keys.ts`(TanStack Query 키 `queryKeys` 의 `userPlan`·`billing`·`payments`) 하나뿐이다. 클라이언트도 import 한다 |
 
 Supabase 클라이언트는 넷이다. 용도를 섞지 않는다.

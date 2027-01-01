@@ -3,6 +3,7 @@ import { expect, test as base, type Page } from "playwright/test";
 import { TOSS_SDK_HOST, TOSS_SDK_SCRIPT } from "./card-window";
 import type { Row } from "./database";
 import { BACKEND_URL } from "./env";
+import { routePortoneWindow } from "./portone-window";
 import type { Charge } from "./toss";
 
 interface BillingState {
@@ -59,6 +60,8 @@ export const test = base.extend<{ account: Account; isolated: void }>({
       external.push(`브라우저의 바깥 요청 ${url.origin}${url.pathname}`);
       await route.abort();
     });
+    // 나중에 건 규칙이 먼저 적용된다.
+    await routePortoneWindow(context);
     await provide();
     expect([...external, ...await takeUnexpected()], "가짜 서버가 모르는 요청").toEqual([]);
   }, { auto: true }],

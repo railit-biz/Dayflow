@@ -115,6 +115,9 @@ SMTP, Email Templates, 비밀번호 규칙은 프로젝트마다 따로다. 운�
 | `SUPABASE_SERVICE_ROLE_KEY` | 운영 프로젝트 | 개발 프로젝트 |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` | `live_ck_…`, `live_sk_…` | `test_ck_…`, `test_sk_…` |
 | `TOSS_WEBHOOK_SECRET` | 운영 웹훅의 보안 키 | 개발 웹훅의 보안 키 |
+| `PORTONE_STORE_ID`, `PORTONE_CHANNEL_KEY`, `PORTONE_API_SECRET` (포트원을 쓸 때만) | 실연동 채널 | 테스트 채널 |
+| `PORTONE_WEBHOOK_SECRET` (포트원을 쓸 때만) | 실연동 웹훅의 시크릿 | 테스트 웹훅의 시크릿 |
+| `PORTONE_TEST` (포트원을 쓸 때만) | **비움** | `1` |
 | `CRON_SECRET` | 운영 전용 값 | 개발 전용 값 |
 | `DAYFLOW_PASSWORD_RECOVERY_SECRET` | 운영 전용 값 | 개발 전용 값 |
 | `NEXT_PUBLIC_APP_ENV` | **비움** | `development` |
@@ -127,6 +130,8 @@ SMTP, Email Templates, 비밀번호 규칙은 프로젝트마다 따로다. 운�
 - `NEXT_PUBLIC_APP_VERSION` 은 빌드가 넣고, `VITE_SUPABASE_*` 는 옛 이름이다. 둘 다 설정하지 않는다.
 
 **토스 웹훅**: 개발자센터 웹훅 메뉴에 환경마다 `https://<도메인>/api/webhooks/toss` 를 등록하고 `PAYMENT_STATUS_CHANGED`, `BILLING_DELETED` 를 고른다. 결제 흐름은 [README](../README.md#결제-토스페이먼츠-자동결제)에 있다.
+
+**포트원**: 토스 대신 쓸 때만 넣는다. 네 키를 한꺼번에 넣어야 하고, 일부만 넣으면 결제가 닫힌다. 웹훅 주소는 `https://<도메인>/api/webhooks/portone` 이다. 콘솔에서 할 일과 바꾸는 순서는 [포트원으로 바꾸기](wiki/billing.md#포트원으로-바꾸기).
 
 ### 2.7 Cron
 
@@ -157,10 +162,10 @@ SMTP, Email Templates, 비밀번호 규칙은 프로젝트마다 따로다. 운�
 
 ## 3. 로컬 개발
 
-- `.env` 에는 **개발** Supabase 값과 토스 테스트 키를 넣는다. 운영 키는 두지 않는다.
+- `.env` 에는 **개발** Supabase 값과 결제사 테스트 키를 넣는다(포트원이면 `PORTONE_TEST=1` 도). 운영 키는 두지 않는다.
 - `NEXT_PUBLIC_APP_ENV` 와 `NEXT_PUBLIC_SITE_URL` 은 비운다. `next dev` 는 자동으로 개발 환경이고 주소는 `http://localhost:3000` 이다.
 - 3000 포트가 사용 중이면 그 프로세스를 먼저 끈다.
-- 로컬에서는 Cron 이 돌지 않고 토스 웹훅도 오지 않는다. 청구 작업은 `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/billing` 으로 부른다. **개발 서버와 같은 DB** 라 그쪽 구독도 함께 청구된다.
+- 로컬에서는 Cron 이 돌지 않고 결제사 웹훅도 오지 않는다. 청구 작업은 `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/billing` 으로 부른다. **개발 서버와 같은 DB** 라 그쪽 구독도 함께 청구된다.
 - `pnpm dev:demo` 는 `.env` 와 상관없이 시드 데이터로 뜬다.
 
 처음 띄우는 순서는 [시작하기](wiki/getting-started.md).

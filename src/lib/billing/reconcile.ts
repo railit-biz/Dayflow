@@ -50,12 +50,13 @@ export type ReconcileFailure =
   | { kind: "apply_failed"; step: "subscription" | "plan" }
   | { kind: "store_error" };
 
+/** canceling: 받아들여졌지만 끝나지 않은 취소가 있다. 아직 환불로 기록하지 않는다. */
 export type ReconcileResult =
   | ReconcileFailure
   /** 이미 모두 반영돼 있다. 취소가 없는 결제도 여기에 든다. */
-  | { kind: "unchanged"; refundedAmount: number; full: boolean }
+  | { kind: "unchanged"; refundedAmount: number; full: boolean; canceling?: boolean }
   /** pro: ended 면 이 환불로 Pro 를 끝냈다. kept 면 구독과 플랜을 건드리지 않았다. */
-  | { kind: "applied"; refundedAmount: number; full: boolean; pro: "ended" | "kept" };
+  | { kind: "applied"; refundedAmount: number; full: boolean; pro: "ended" | "kept"; canceling?: boolean };
 
 /** 나중에 다시 부르면 달라질 수 있는 결과인지. 웹훅은 true 면 5xx 로 답해 재전송을 받는다. */
 export function shouldRetry(result: ReconcileResult): boolean {
@@ -112,7 +113,7 @@ export async function inspectOrder(deps: RefundDeps, orderId: string, options?: 
   }
   const remote = lookup.data;
   const mismatch = (reason: MismatchReason): ReconcileFailure => {
-    console.error(`[billing] 토스 결제와 기록이 달라요: ${reason} (order=${orderId})`);
+    console.error(`[billing] 결제사 결제와 기록이 달라요: ${reason} (order=${orderId})`);
     return { kind: "mismatch", reason };
   };
   if (!remote || remote.orderId !== orderId) return mismatch("order_id");
@@ -123,6 +124,9 @@ export async function inspectOrder(deps: RefundDeps, orderId: string, options?: 
   const cancels = readCancels(remote);
   if (!cancels) return mismatch("cancels");
   if (payment.status === "failed" && cancels.canceled > 0) return mismatch("status");
+  if (payment.status === "failed" && APPROVED.includes(remote.status)) {
+    console.error(`[billing] 실패로 기록한 주문이 결제사에는 승인돼 있어요. 확인하고 환불하세요 (order=${orderId})`);
+  }
   return { payment, remote, ...cancels };
 }
 
@@ -169,7 +173,7 @@ async function endSubscription(deps: RefundDeps, payment: StoredPayment, refunde
     const planOffAt = ended ? sub.planOffAt : patch.planOffAt;
     const off = !planOffAt || await turnOffPro(deps, sub.userId, planOffAt);
     // 카드 삭제는 늦어질 수 있어 플랜을 내린 뒤에 한다.
-    if (!ended) await discardBillingKey(deps.toss, sub.billingKey);
+    if (!ended) await discardBillingKey(deps.toss, sub);
     return off ? finish("ended") : { kind: "apply_failed", step: "plan" };
   }
   return { kind: "apply_failed", step: "subscription" };
@@ -182,7 +186,8 @@ export async function reconcileOrder(deps: RefundDeps, orderId: string, options?
     const seen = await inspectOrder(deps, orderId, options);
     if (isFailure(seen)) return seen;
     const { payment, remote, refunds } = seen;
-    if (!refunds.length) return { kind: "unchanged", refundedAmount: payment.refundedAmount, full: false };
+    const waiting = remote.cancels?.some((cancel) => cancel.cancelStatus === "REQUESTED") ? { canceling: true } : {};
+    if (!refunds.length) return { kind: "unchanged", refundedAmount: payment.refundedAmount, full: false, ...waiting };
 
     if (payment.status === "pending") {
       await store.finishPayment(orderId, {
@@ -196,7 +201,7 @@ export async function reconcileOrder(deps: RefundDeps, orderId: string, options?
     const { refundedAmount, refundedAt, added } = await store.recordRefunds(orderId, refunds);
     const full = refundedAmount === payment.amount;
     if (!full || payment.refundAppliedAt || !refundedAt) {
-      return added > 0 ? { kind: "applied", refundedAmount, full, pro: "kept" } : { kind: "unchanged", refundedAmount, full };
+      return added > 0 ? { kind: "applied", refundedAmount, full, pro: "kept", ...waiting } : { kind: "unchanged", refundedAmount, full, ...waiting };
     }
     const pro = await endSubscription(deps, payment, new Date(refundedAt));
     return typeof pro === "string" ? { kind: "applied", refundedAmount, full, pro } : pro;
