@@ -207,8 +207,9 @@ flowchart LR
 
 - **Auth → URL Configuration**: Site URL 은 `https://www.dayflow.cloud`, Redirect URLs 에 `https://www.dayflow.cloud/**`. 목록에 없는 주소로는 돌아오지 못하고 Site URL 로 떨어진다. 이때 붙어 온 인증 코드는 `proxy.ts` 가 `/auth/callback` 으로 넘긴다.
 - **Auth → SMTP**: 기본 메일러는 시간당 몇 통만 보낸다. 가입 확인·비밀번호 재설정을 쓰려면 SMTP 를 연결한다.
-- **Auth → Email Templates** (권장): 링크를 `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`(재설정), `…&type=signup`(가입 확인)으로 바꾸면 메일을 다른 브라우저에서 열어도 동작한다.
+- **Auth → Email Templates** (권장): 링크를 `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`(재설정), `…&type=signup`(가입 확인)으로 바꾸면 메일을 다른 브라우저에서 열어도 동작한다. 이 형식의 링크는 `/auth/confirm` 에서 "계속하기"를 눌러야 로그인된다.
 - **비밀번호 최소 길이**: 앱은 8자다(`MIN_PASSWORD_LENGTH`). Supabase 설정도 8자로 맞춘다.
+- **현재 비밀번호 확인**: 비밀번호를 바꿀 때 현재 비밀번호를 요구하는 설정(`security_update_password_require_current_password`)을 켠다. 꺼져 있으면 화면에서만 확인해, 훔친 세션으로 비밀번호를 바꿀 수 있다. 개발 프로젝트에서 켜고 비밀번호 변경과 메일 재설정이 모두 되는지 본 뒤 운영에서 켠다.
 - **비밀번호 재설정 서명 키**: Vercel 에 `DAYFLOW_PASSWORD_RECOVERY_SECRET` 을 넣는다. 재설정 화면은 링크를 연 뒤 10분 동안만 쓸 수 있다.
 - **Edge Function**: 탈퇴용 [delete-account](./supabase/functions/delete-account/README.md) 를 배포한다.
 - **마이그레이션**: 결제를 열기 전에 모두 적용한다. `0013` 이 없으면 사용자가 자기 플랜을 직접 바꿀 수 있다.

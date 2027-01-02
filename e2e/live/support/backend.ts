@@ -137,6 +137,12 @@ export class FakeBackend {
       return [200, publicUser(user)];
     }
 
+    // 메일 링크의 token_hash. 테스트는 계정 id 를 그대로 쓴다.
+    if (route === "POST /verify") {
+      const user = this.users.get(String(body.token_hash));
+      if (!user) throw new ApiError(403, "otp_expired", "Email link is invalid or has expired");
+      return [200, this.openSession(user)];
+    }
     if (route !== "GET /user" && route !== "POST /logout") throw new Unsupported("인증 요청");
     const user = this.users.get(this.accessTokens.get(this.bearer(request)) ?? "");
     if (!user) throw new ApiError(403, "session_not_found", "Session from session_id claim in JWT does not exist");

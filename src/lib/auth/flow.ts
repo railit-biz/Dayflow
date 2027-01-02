@@ -9,6 +9,8 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 
 /** Supabase 이메일 링크·OAuth 가 돌아오는 곳. code / token_hash 를 세션 쿠키로 바꾼다. */
 export const AUTH_CALLBACK_PATH = "/auth/callback";
+/** token_hash 메일 링크로 로그인하기 전에 사용자에게 묻는 화면. */
+export const AUTH_CONFIRM_PATH = "/auth/confirm";
 /** 재설정 메일 링크로 들어온 사용자가 새 비밀번호를 정하는 화면. */
 export const RESET_PASSWORD_PATH = "/reset-password";
 export const MIN_PASSWORD_LENGTH = 8;
@@ -27,8 +29,11 @@ export function safeNextPath(
   if (raw.startsWith("//") || raw.startsWith("/\\")) return fallback;
   // URL 파서가 제거하는 문자가 슬래시나 역슬래시를 가리지 못하게 한다.
   if (raw.includes("\t") || raw.includes("\n") || raw.includes("\r")) return fallback;
+  const { pathname } = new URL(raw, "https://dayflow.invalid");
+  // `/.//evil.com` 은 점 구간을 정리하고 나면 `//evil.com` 이 된다.
+  if (pathname.startsWith("//")) return fallback;
   // 로그인 후 랜딩은 다시 대시보드로 이동하므로 처음부터 건너뛴다.
-  if (new URL(raw, "https://dayflow.invalid").pathname === "/") return fallback;
+  if (pathname === "/") return fallback;
   return raw;
 }
 
@@ -109,6 +114,26 @@ const EMAIL_OTP_TYPES: ReadonlySet<string> = new Set<EmailOtpType>([
 
 function isEmailOtpType(value: string | null): value is EmailOtpType {
   return value !== null && EMAIL_OTP_TYPES.has(value);
+}
+
+/** Supabase 세션 쿠키 sb-<project-ref>-auth-token (크면 .0/.1 로 쪼개짐). OAuth 진행 중의 -code-verifier 는 세션이 아니다. */
+export const SESSION_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
+
+/**
+ * token_hash 링크는 요청한 브라우저인지 알 수 없다. 여는 것만으로 로그인시키면 남이 보낸 링크로
+ * 그 사람 계정에 로그인하게 되므로, 확인 화면으로 보낼 주소를 돌려준다. 해당하지 않는 링크면 null.
+ */
+export function authConfirmUrl(requestUrl: URL): URL | null {
+  const params = requestUrl.searchParams;
+  const tokenHash = params.get("token_hash");
+  const type = params.get("type");
+  if (!tokenHash || params.get("code") || !isEmailOtpType(type)) return null;
+  const url = new URL(AUTH_CONFIRM_PATH, requestUrl.origin);
+  url.searchParams.set("token_hash", tokenHash);
+  url.searchParams.set("type", type);
+  const next = params.get("next");
+  if (next) url.searchParams.set("next", next);
+  return url;
 }
 
 type AuthCallbackResult = {

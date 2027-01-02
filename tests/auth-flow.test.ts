@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { config, proxy } from "../proxy";
 import {
   authCallbackUrl,
+  authConfirmUrl,
   authLoginUrl,
   authNextFromSearch,
   authPathWithNext,
@@ -12,6 +13,7 @@ import {
   RESET_PASSWORD_PATH,
   safeNextPath,
 } from "@/lib/auth/flow";
+import { endSession } from "@/lib/auth/sign-out";
 import { mobileLocation } from "@/screens/mobile/navigation";
 
 const ORIGIN = "https://dayflow.test";
@@ -203,7 +205,11 @@ test("a recovery callback requires a verified session and an established recover
 
 test("auth keeps return paths on the current site", async () => {
   assert.equal(safeNextPath("https://other.test/"), DEFAULT_AFTER_AUTH);
-  assert.equal(safeNextPath("//other.test/"), DEFAULT_AFTER_AUTH);
+  // 점 구간을 정리하면 //other.test 가 되는 주소도 막는다.
+  for (const path of ["//other.test/", "/.//other.test", "/x/..//other.test", "/%2e//other.test"]) {
+    assert.equal(safeNextPath(path), DEFAULT_AFTER_AUTH, path);
+  }
+  assert.equal(safeNextPath("/dashboard/memo?url=//other.test"), "/dashboard/memo?url=//other.test");
   const callback = new URL("/auth/callback?code=test-oauth-code", ORIGIN);
   callback.searchParams.set("next", "//other.test/");
   const destination = await completeAuthCallback(callback, async () => ({
@@ -230,4 +236,24 @@ test("가입과 비밀번호 찾기로 전환해도 원래 화면을 기억한�
 test("대시보드 첫 진입만 서버에서 로그인을 확인하고 앱 안의 이동은 기다리게 하지 않는다", () => {
   const rule = config.matcher.find((item) => typeof item === "object");
   assert.deepEqual(rule, { source: "/dashboard/:path*", missing: [{ type: "header", key: "rsc" }] });
+});
+
+test("token_hash 링크는 확인 화면으로 보내고 code 링크는 바로 교환한다", () => {
+  const link = (query: string) => authConfirmUrl(new URL("/auth/callback?" + query, ORIGIN))?.href ?? null;
+  assert.equal(
+    link("token_hash=hash&type=recovery&next=%2Freset-password&utm=1"),
+    ORIGIN + "/auth/confirm?token_hash=hash&type=recovery&next=%2Freset-password",
+  );
+  for (const query of ["code=oauth", "code=oauth&token_hash=hash&type=signup", "token_hash=hash", "token_hash=hash&type=other"]) {
+    assert.equal(link(query), null, query);
+  }
+});
+
+test("로그아웃 요청이 실패하면 이 브라우저의 세션을 직접 지운다", async (t) => {
+  const forget = t.mock.fn();
+  await endSession({ signOut: async () => ({ error: null }) }, forget);
+  assert.equal(forget.mock.callCount(), 0);
+  await endSession({ signOut: async () => ({ error: new Error("offline") }) }, forget);
+  await endSession({ signOut: async () => { throw new Error("offline"); } }, forget);
+  assert.equal(forget.mock.callCount(), 2);
 });

@@ -52,13 +52,13 @@ function auth(): AuthView {
 test("가입과 변경은 최소 길이보다 짧은 비밀번호를 거절한다", async () => {
   assert.equal(MIN_PASSWORD_LENGTH, 8);
   const { signUp, updatePassword } = auth();
-  for (const result of [await updatePassword(short), await signUp("new@example.invalid", short)]) {
+  for (const result of [await updatePassword(short, "current"), await signUp("new@example.invalid", short)]) {
     assert.equal(result.ok, false);
     assert.match(result.message ?? "", limit);
   }
   assert.equal((await signUp("new@example.invalid", enough)).ok, true);
   // 길이는 통과하고, 로그인하지 않은 상태라서 멈춘다.
-  assert.doesNotMatch((await updatePassword(enough)).message ?? "", limit);
+  assert.doesNotMatch((await updatePassword(enough, "current")).message ?? "", limit);
 });
 
 test("예전에 만든 6자 비밀번호로도 로그인하고 재인증할 수 있다", async () => {

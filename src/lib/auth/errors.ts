@@ -45,6 +45,7 @@ function byMessage(raw: string): string | null {
   if (m.includes("invalid login credentials")) return BY_CODE.invalid_credentials;
   if (m.includes("email not confirmed")) return BY_CODE.email_not_confirmed;
   if (m.includes("already registered")) return BY_CODE.user_already_exists;
+  if (m.includes("current password")) return "현재 비밀번호를 확인해 주세요.";
   if (m.includes("should be different")) return BY_CODE.same_password;
   if (m.includes("password should") || m.includes("password is known"))
     return `비밀번호가 너무 짧거나 쉬워요. ${MIN_PASSWORD_LENGTH}자 이상으로 정해 주세요.`;
