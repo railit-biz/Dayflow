@@ -4,6 +4,7 @@ import type { SetPreference } from "@/data/preferences";
 import type { Tweaks } from "@/types";
 import { AccountSection } from "./sections/Account";
 import { AppearanceSection } from "./sections/Appearance";
+import { ConnectionsSection } from "./sections/Connections";
 import { DataSection } from "./sections/Data";
 import { LedgerSettingsSection } from "./sections/Ledger";
 import { NotificationsSection } from "./sections/Notifications";
@@ -34,6 +35,7 @@ export function SettingsPage({ tweaks, setTweak }: SettingsPageProps) {
           {section === "appearance" && <AppearanceSection tweaks={tweaks} setTweak={setTweak} />}
           {section === "ledger" && <LedgerSettingsSection tweaks={tweaks} setTweak={setTweak} />}
           {section === "notifications" && <NotificationsSection tweaks={tweaks} setTweak={setTweak} />}
+          {section === "connections" && <ConnectionsSection />}
           {section === "tools" && <ToolsSection />}
           {section === "security" && <SecuritySection />}
           {section === "data" && <DataSection />}

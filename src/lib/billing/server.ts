@@ -9,6 +9,7 @@ import { newCustomerKey, newOrderId } from "./cycle";
 import type { CallOptions } from "./gateway";
 import { createBillingService, type BillingAccount, type BillingDeps, type BillingService } from "./service";
 import { createSupabaseBillingStore } from "./store";
+export { rejectCrossOrigin } from "@/lib/same-origin";
 import { createPortoneClient, portoneConfigFromEnv } from "./portone";
 
 /** 포트원 키·서비스 역할 키·Supabase 주소가 모두 있어야 결제를 연다. 환불 반영(reconcile.ts)도 같은 값을 쓴다. */
@@ -48,15 +49,6 @@ export async function loadBillingAccount(): Promise<BillingAccount | null> {
   const { data, error } = await supabase.from("profiles").select("plan").eq("id", user.id).maybeSingle();
   if (error) throw error;
   return { userId: user.id, email: user.email, tier: requirePlanRow(data).tier };
-}
-
-/** 다른 사이트에서 보낸 요청을 막는다. */
-export function rejectCrossOrigin(req: Request): Response | null {
-  const origin = req.headers.get("origin");
-  if (origin !== null && origin !== new URL(req.url).origin) {
-    return Response.json({ error: "invalid_origin" }, { status: 403 });
-  }
-  return null;
 }
 
 /** JSON 본문의 billing(month|year)을 읽는다. 잘못된 요청이면 응답을 돌려준다. */

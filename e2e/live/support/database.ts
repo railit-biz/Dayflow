@@ -67,6 +67,10 @@ const TABLES: Record<string, Table> = {
       folder: null, starred: false,
     },
   },
+  google_calendar_connections: {
+    key: "user_id", owner: "user_id", serverOnly: true,
+    columns: { user_id: REQUIRED, refresh_token: REQUIRED, broken: false, connected_at: now },
+  },
   note_shares: {
     key: "note_id", owner: "user_id", ownerDefault: true,
     columns: { note_id: REQUIRED, user_id: REQUIRED, token: () => uuid().replaceAll("-", ""), created_at: now },

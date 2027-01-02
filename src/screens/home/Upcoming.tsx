@@ -2,6 +2,7 @@ import { useId } from "react";
 import { Amount, Badge, Button, Card, EmptyState, TextLink } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import accessibility from "@/components/ui/visuallyHidden.module.css";
+import { GOOGLE_LABEL } from "@/lib/google-calendar/calendar-events";
 import type { EventDraft } from "@/types";
 import type { UpcomingItem } from "./upcomingItems";
 import styles from "./Upcoming.module.css";
@@ -64,7 +65,20 @@ function UpcomingRow({ item, today, onEditEvent }: {
           {item.dayLabel}
         </time>
       </span>
-      {item.kind === "event" ? (
+      {item.kind === "event" && item.event.googleUrl ? (
+        <a
+          className={cx(styles.body, styles.button)}
+          href={item.event.googleUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${item.event.title} 구글 캘린더에서 열기`}
+          aria-describedby={`${id}-day ${id}-time`}
+        >
+          <Badge>{GOOGLE_LABEL}</Badge>
+          <span className={styles.title}>{item.event.title}</span>
+          <span id={`${id}-time`} className={styles.meta}>{item.event.allDay ? "종일" : item.event.startTime}</span>
+        </a>
+      ) : item.kind === "event" ? (
         <button
           type="button"
           className={cx(styles.body, styles.button)}

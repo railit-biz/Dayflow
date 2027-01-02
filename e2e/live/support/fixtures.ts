@@ -3,6 +3,7 @@ import { expect, test as base, type Page } from "playwright/test";
 import type { Row } from "./database";
 import { BACKEND_URL } from "./env";
 import type { Charge } from "./portone";
+import { routeGoogleConsent } from "./google";
 import { routePortoneWindow } from "./portone-window";
 
 interface BillingState {
@@ -36,6 +37,8 @@ export class Account {
   makePro = () => control<null>("POST", `/users/${this.id}/pro`);
   /** 편집기를 거치지 않고 메모 본문을 바꾼다. */
   setNoteBody = (body: string) => control<null>("POST", `/users/${this.id}/noteBody`, { body });
+  /** 가짜 구글의 상태. revoked 면 그동안 받은 권한을 모두 지운다. */
+  google = (state: "up" | "down" | "revoked") => control<null>("POST", `/google/${state}`);
   /** 다음 결제일이 지난 것으로 만든다. */
   makeDue = () => control<null>("POST", `/users/${this.id}/due`);
 }
@@ -61,6 +64,7 @@ export const test = base.extend<{ account: Account; isolated: void }>({
     });
     // 나중에 건 규칙이 먼저 적용된다.
     await routePortoneWindow(context);
+    await routeGoogleConsent(context);
     await provide();
     expect([...external, ...await takeUnexpected()], "가짜 서버가 모르는 요청").toEqual([]);
   }, { auto: true }],

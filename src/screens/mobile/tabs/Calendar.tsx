@@ -1,5 +1,7 @@
 import { useMemo } from "react";
+import { GoogleCalendarNotice } from "@/components/GoogleCalendarNotice";
 import { useEvents } from "@/data/events";
+import { useGoogleMonth } from "@/data/useGoogleCalendar";
 import { useToday } from "@/hooks/useToday";
 import { toLocalYmd } from "@/lib/date";
 import type { CalendarEvent } from "@/types";
@@ -21,10 +23,12 @@ export const MobileCalendar = ({ date, onDateChange, onAddEvent, onEditEvent }: 
   const { data, status } = useEvents();
   const today = toLocalYmd(useToday());
   const month = date.slice(0, 7);
-  const events = useMemo(() => monthEvents(data, `${month}-01`), [data, month]);
+  const google = useGoogleMonth(`${month}-01`);
+  const events = useMemo(() => monthEvents([...data, ...google.events], `${month}-01`), [data, google.events, month]);
 
   return (
     <div className={styles.wrap}>
+      <GoogleCalendarNotice problem={google.problem} onRetry={google.retry} />
       <MonthCard date={date} today={today} events={events} onDateChange={onDateChange} />
       <DayEvents
         date={date}

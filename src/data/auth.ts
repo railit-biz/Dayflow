@@ -6,6 +6,7 @@
 // - 비어있으면 dev mock (localStorage) — 디자인/스타일 QA 용도.
 // 두 모드 모두 동일한 AuthView 인터페이스를 노출하므로 호출부 변경 불필요.
 
+import { revokeGoogleCalendar } from "@/lib/google-calendar/revoke";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { authErrorMessage, type AuthErrorLike } from "@/lib/auth/errors";
@@ -275,6 +276,8 @@ export function useAuth(onSessionUser?: (userId: string | null) => void): AuthVi
   // ── deleteAccount ──
   const deleteAccount = useCallback(async (): Promise<AuthResult> => {
     if (supabase) {
+      // 계정을 지우면 연결 정보도 사라져 구글 권한을 취소할 수 없다.
+      await revokeGoogleCalendar();
       const { data, error } = await supabase.functions.invoke<{
         ok?: boolean;
         error?: string;

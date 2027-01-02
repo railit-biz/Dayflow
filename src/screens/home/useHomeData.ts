@@ -5,6 +5,7 @@ import { useOfferSummary } from "@/data/plan/useUserPlan";
 import { usePreferences } from "@/data/preferences";
 import { useSubscriptions } from "@/data/subscriptions";
 import { useTransactions } from "@/data/transactions";
+import { useGoogleUpcoming } from "./useGoogleUpcoming";
 import { useToday } from "@/hooks/useToday";
 import { proOffer } from "@/lib/billing/messages";
 import { toLocalYmd } from "@/lib/date";
@@ -25,15 +26,16 @@ export function useHomeData() {
   const today = useToday();
   const todayKey = toLocalYmd(today);
   const payday = preferredPayday(prefs);
+  const google = useGoogleUpcoming(today);
 
   const budget = useMemo(() => computeHomeBudget(txns, subs, today, payday), [txns, subs, today, payday]);
   const upcoming = useMemo(() => upcomingItems({
-    events,
+    events: [...events, ...google],
     subs,
     nextPayday: budget.paydayKnown ? budget.nextPayday : null,
     payAmount: budget.lastPayAmount,
     today,
-  }), [events, subs, budget, today]);
+  }), [events, google, subs, budget, today]);
   const recent = useMemo(() => recentRows(txns, todayKey), [txns, todayKey]);
   const month = useMemo(() => miniMonth(events, today), [events, today]);
 

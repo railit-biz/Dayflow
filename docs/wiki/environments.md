@@ -187,6 +187,7 @@ flowchart LR
 | `PORTONE_STORE_ID`, `PORTONE_CHANNEL_KEY`, `PORTONE_API_SECRET`, `PORTONE_WEBHOOK_SECRET` | 서버 | `src/lib/billing/portone.ts`, `src/lib/billing/setup.ts` | 결제 쓸 때 | 모두 비우면 결제 API 501, 청구 작업은 아무것도 하지 않음, 웹훅 503. 일부만 비우면 결제 API 501, 청구 작업·웹훅 503 |
 | `PORTONE_TEST` | 서버 | `src/lib/billing/portone.ts`, `src/lib/billing/setup.ts` | 포트원 테스트 채널이면 `1` | 실연동 채널로 본다. 개발에서 비우거나 운영에 넣으면 결제 수단 등록·변경 501 |
 | `CRON_SECRET` | 서버 | `app/api/cron/billing/route.ts` | 결제 쓸 때 | 청구 작업 503. 운영은 결제 수단 등록도 501, 개발은 가입만 되고 청구가 안 된다 |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_TOKEN_KEY` | 서버 | `src/lib/google-calendar/config.ts` | 구글 캘린더를 열 때 | 연동 API 501, 화면은 "준비중" ([설정](google-calendar.md#구글-콘솔-설정)) |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | — | `src/lib/supabase/index.ts` 만 | 쓰지 않음 | 레거시 대체값. 새 환경에는 넣지 않는다 |
 
 ### 플랫폼이 넣는 값 (직접 설정하지 않음)

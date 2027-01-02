@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Amount, Badge, Card, Row, RowList, TextLink } from "@/components/ui";
+import { GOOGLE_LABEL } from "@/lib/google-calendar/calendar-events";
 import type { UpcomingItem } from "@/screens/home/upcomingItems";
 import type { CalendarEvent, Subscription } from "@/types";
 import styles from "../Home.module.css";
@@ -37,10 +38,10 @@ export function UpcomingCard({ items, onOpenCalendar, onOpenEvent, onOpenSub }: 
 }
 
 function UpcomingRow({ item, onOpenEvent, onOpenSub }: { item: UpcomingItem } & Pick<UpcomingCardProps, "onOpenEvent" | "onOpenSub">) {
-  const row = (badge: ReactNode, title: string, trailing: ReactNode, onClick?: () => void) => (
+  const row = (badge: ReactNode, title: string, trailing: ReactNode, action?: { onClick: () => void } | { href: string; target: string; rel: string }) => (
     <Row
       height={48}
-      onClick={onClick}
+      {...action}
       leading={<><span className={styles.when}><span className={item.firstOfDay ? undefined : styles.srOnly}>{item.dayLabel}</span></span>{badge}</>}
       title={<span className={styles.clamp}>{title}</span>}
       trailing={trailing}
@@ -48,11 +49,12 @@ function UpcomingRow({ item, onOpenEvent, onOpenSub }: { item: UpcomingItem } & 
   );
   if (item.kind === "event") {
     const { event } = item;
-    return row(<Badge>일정</Badge>, event.title, (!event.allDay && event.startTime) || "종일", () => onOpenEvent(event));
+    return row(<Badge>{event.googleUrl ? GOOGLE_LABEL : "일정"}</Badge>, event.title, (!event.allDay && event.startTime) || "종일",
+      event.googleUrl ? { href: event.googleUrl, target: "_blank", rel: "noopener noreferrer" } : { onClick: () => onOpenEvent(event) });
   }
   if (item.kind === "sub") {
     const { sub } = item;
-    return row(<Badge>결제</Badge>, sub.name, <Amount value={sub.price} className={styles.rowAmount} />, () => onOpenSub(sub));
+    return row(<Badge>결제</Badge>, sub.name, <Amount value={sub.price} className={styles.rowAmount} />, { onClick: () => onOpenSub(sub) });
   }
   return row(<Badge tone="income">입금</Badge>, "월급 (예상)",
     item.amount > 0 && <Amount value={item.amount} type="in" className={styles.rowIncome} />);

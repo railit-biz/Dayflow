@@ -12,6 +12,8 @@ export const KEYS = {
   portoneChannel: "e2e-portone-channel",
   portoneSecret: "e2e-portone-secret",
   cron: "e2e-cron",
+  googleClient: "e2e-google-client",
+  googleSecret: "e2e-google-secret",
 };
 
 /**
@@ -29,6 +31,9 @@ export const APP_ENV: Record<string, string> = {
   // 운영 빌드라 켜면 등록이 닫힌다. 그래서 LIVE 채널로 흉내 낸다.
   PORTONE_TEST: "",
   CRON_SECRET: KEYS.cron,
+  GOOGLE_CALENDAR_CLIENT_ID: KEYS.googleClient,
+  GOOGLE_CALENDAR_CLIENT_SECRET: KEYS.googleSecret,
+  GOOGLE_CALENDAR_TOKEN_KEY: "e2".repeat(32),
   DAYFLOW_PASSWORD_RECOVERY_SECRET: "e2e-recovery",
   NEXT_PUBLIC_SITE_URL: APP_URL,
   NEXT_PUBLIC_APP_ENV: "",

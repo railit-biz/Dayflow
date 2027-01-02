@@ -35,6 +35,7 @@ Path alias `@/*` → `src/*`. `app/`, `proxy.ts` 는 레포 루트에 위치.
 
 - 필수: `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`. (`VITE_SUPABASE_*` 는 `src/lib/supabase/index.ts` 만 읽는 레거시 fallback. 새 코드에서 쓰지 않는다.)
 - 결제: `PORTONE_STORE_ID` / `PORTONE_CHANNEL_KEY` / `PORTONE_API_SECRET` / `PORTONE_WEBHOOK_SECRET` (모두 서버 전용, 일부만 있으면 결제를 닫음), 테스트 채널용 `PORTONE_TEST=1`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (클라 노출 금지). 비우면 `/api/billing/*` 은 501, 웹훅은 503.
+- 구글 캘린더: `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` / `GOOGLE_CALENDAR_TOKEN_KEY` (서버 전용). 하나라도 비면 API 501, 화면은 "준비중".
 - 선택: `NEXT_PUBLIC_SITE_URL` (비우면 운영 Production 배포는 `https://www.dayflow.cloud`, 개발 환경은 Vercel 배포 URL → `http://localhost:3000`. `src/lib/site-url.ts`), `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `NEXT_PUBLIC_APP_VERSION`.
 - `NEXT_PUBLIC_APP_ENV` — `production | development`. 개발 Vercel 프로젝트(Production·Preview)에만 `development`, 운영 프로젝트와 로컬은 비운다(로컬 `next dev` 는 자동 `development`). 개발 서버도 `develop` 이 그 프로젝트의 Production 브랜치라 **`VERCEL_ENV` 가 `production` 이다 — 운영·개발 분기에 `VERCEL_ENV` 를 쓰지 말고 `src/lib/app-env.ts` 의 `isProductionAppEnv()` 를 쓴다.** development 면 robots·sitemap 차단 + noindex, 탭 제목 `[개발] `, Sentry environment `development`. 빌드 시 고정되므로 바꾸면 재배포.
 - `NEXT_PUBLIC_SHOW_TWEAKS=1` — production 빌드에서도 Tweaks 패널(데모 데이터 전환)을 띄운다. QA·미리보기 빌드용.
@@ -60,6 +61,7 @@ app/
 │                          실패하면 사유 코드를 붙여 /forgot 또는 /login 으로.
 ├ api/
 │  ├ billing/          — 구독 상태·가입(prepare→confirm)·결제 수단 변경(card/)·해지(cancel)·결제 내역(payments)
+│  ├ google-calendar/  — 구글 캘린더 읽기 연동: 상태·연결·일정·끊기 (docs/wiki/google-calendar.md)
 │  ├ cron/billing/     — 매일 청구·만료 (Vercel Cron, CRON_SECRET)
 │  └ webhooks/portone/ — 승인·취소 반영 (서명 검증 + 결제사 재조회)
 ├ tools/ crop/ pdf/     — 로그인 없이 쓰는 무료 도구 (로그인하면 공개 머리줄 대신 사이드바)
@@ -72,7 +74,7 @@ app/
 │  ├ txns/ calendar/ memo/ subs/ : page.tsx 에서 *Client.tsx 를 내보낸다
 │  │                     거래는 PC·모바일 모두 ?tab= 으로 나뉜다 (analysis·budget·goals·auto, 없으면 내역)
 │  ├ ledger/           — /dashboard/txns 로 redirect (가계부·거래내역 통합)
-│  ├ settings/         — 단일 라우트, 8개 섹션을 탭으로 전환
+│  ├ settings/         — 단일 라우트, 9개 섹션을 탭으로 전환
 │  └ salary/ loan/ — 계산기 (클라 전용). cash/ 는 loan 과 같은 화면(옛 경로)
 ├ manifest.ts robots.ts sitemap.ts icon.tsx apple-icon.tsx icons/*
 └ (레포 루트) proxy.ts — `/` 와 `/dashboard/*` 만 대상
@@ -115,6 +117,7 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 - 수정은 `upsert({ ...기존, ...변경 })`.
 - DB 에 없는 상태·필드를 UI 에 두지 않는다. 예: 구독 상태는 `active | paused` 뿐(해지 = 삭제), 구독 색은 카테고리를 따라감, 거래의 결제수단은 저장되지 않아 화면에도 없음. 구독 합계는 어디서나 `monthlyTotal()`(연 결제 ÷ 12) 하나를 쓴다.
 - 구독 결제일: `day` 는 일(1~31). 연 결제의 결제 월은 `next`("MM.DD")에 담는다. 표기는 `formatBillingRule(sub)`, 카테고리는 `SUB_CATEGORY_OPTIONS` (`src/data/subscriptions.ts`).
+- `googleUrl` 이 있는 일정은 구글에서 읽은 것이다. 저장하거나 수정창에 넘기지 않고 그 주소를 연다.
 - 반복 일정은 `src/lib/event-occurrences.ts` 로 펼쳐서 그린다. 월급일은 `src/lib/payday.ts` + `inferPayday`.
 
 ### 인증 / 보호
@@ -173,9 +176,9 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## 도메인 ↔ DB 스키마
 
-- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0025). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
+- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0026). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
 - `supabase/bootstrap/` — 빈 Supabase 프로젝트(개발 환경 등)용. `0000_base.sql`(0003 이전 객체 재구성) → migrations 전부 순서대로. 운영에는 실행하지 않는다. 절차는 `supabase/bootstrap/README.md`.
-- 사용자가 쓰는 글자 열에는 `<표>_<열>_size` 상한을 둔다(0024). `src/data/source/db.types.ts` 는 0025 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
+- 사용자가 쓰는 글자 열에는 `<표>_<열>_size` 상한을 둔다(0024). `src/data/source/db.types.ts` 는 0026 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
 - `docs/wiki/database.md` — 테이블 지도·마이그레이션 목록·트리거·RPC·RLS 규칙. 권한 구조·결제 상태·설계 결정은 `docs/supabase-plan.md`.
 - `docs/supabase-e2e-checklist.md` — Supabase·결제 수동 점검표.

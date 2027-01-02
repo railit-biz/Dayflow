@@ -12,6 +12,9 @@
 .body {
   container-type: inline-size;
 }
+.notice {
+  margin-bottom: var(--space-4);
+}
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;

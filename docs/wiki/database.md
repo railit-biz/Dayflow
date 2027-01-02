@@ -6,10 +6,10 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 
 ## 한눈에
 
-- 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0025` (현재 최신 `supabase/migrations/0025_note_shares.sql`).
-- 적용 상태: 개발 DB 에는 2026-12-29 에 `0024` 까지 적용했다. `0025` 는 2027-01-01 에 개발 DB 에만 적용했다. 운영은 [release.sql](../../supabase/checks/README.md) 로 확인한다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
+- 스키마 원본: `supabase/migrations/` 의 `0003` ~ `0026` (현재 최신 `supabase/migrations/0026_google_calendar.sql`).
+- 적용 상태: 개발 DB 에는 2026-12-29 에 `0024` 까지 적용했다. `0025` 는 2027-01-01 에 개발 DB 에만 적용했다. `0026` 은 아직 적용하지 않았다. 운영은 [release.sql](../../supabase/checks/README.md) 로 확인한다. 결제를 여는 순서는 [결제](billing.md#배포-순서).
 - `0003` 이전 기본 객체(`profiles`, `set_updated_at()`, 첫 `handle_new_user()`, 가입 트리거)는 **저장소 밖에서 만들어졌다**(`0001`·`0002` 라는 파일은 git 이력에도 없다). `supabase/bootstrap/0000_base.sql` 이 이를 재구성한 판이다(운영에는 실행하지 않는다). 근거와 추정 항목은 [supabase/bootstrap/README.md](../../supabase/bootstrap/README.md) 3·10절.
-- public 테이블 19개. 15개는 사용자 소유 행이고 RLS 로 본인 행만 보인다. 결제 3개(`billing_*`)와 `webhook_events` 는 서버(service_role)만 접근한다.
+- public 테이블 20개. 15개는 사용자 소유 행이고 RLS 로 본인 행만 보인다. 결제 3개(`billing_*`), `google_calendar_connections`, `webhook_events` 는 서버(service_role)만 접근한다.
 - 원격 적용은 수동이다(SQL Editor 또는 `psql`). 개발 프로젝트 → 운영 프로젝트 순서([environments.md](environments.md#스키마-변경-반영-순서)).
 - 타입 스냅샷은 `src/data/source/db.types.ts`. 마이그레이션과 같은 커밋에서 손으로 맞춘다.
 
@@ -35,6 +35,7 @@ Supabase(PostgreSQL) 스키마의 테이블·마이그레이션·트리거·RPC�
 | `category_rules` | `0017` | 상대방·거래명별 자동 분류 규칙 | `kind` (`in`\|`out`), `party`(소문자·공백 정리, 마스킹 문자 금지, 1~80자), `category`(분류 이름 text). `unique (user_id, kind, party)` | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert(kind, party, category)`, `update(category)`) + `category_rules_owner` 1정책 + 수량 트리거 |
 | `savings_goals` | `0018` | 저축 목표 | `name` 1~60자, `target`·`saved` bigint, `deadline` date | `user_id` (기본값 `auth.uid()`) | revoke + 컬럼 단위 grant(`insert`·`update` 는 `name, target, saved, deadline`) + `savings_goals_owner` 1정책 + 수량 트리거 |
 | `note_shares` | `0025` | 메모 읽기 전용 공유. 행이 있으면 공유 중 | PK `note_id` → `notes`, `token`(DB 가 만드는 32자), `created_at` | `user_id` (기본값 `auth.uid()`) | revoke + select·delete·`insert(note_id)` grant + `note_shares_owner` 1정책(내 메모만) |
+| `google_calendar_connections` | `0026` | 구글 캘린더 연결. 일정은 저장하지 않는다 | `refresh_token`(암호화), `broken`, `connected_at` | `user_id` (PK) | RLS 켜고 정책 없음 + revoke → service_role 전용 |
 | `billing_subscriptions` | `0019` (`0022` plan_off_at, `0023` cancel_requested_at) | Pro 구독 상태. 사람마다 한 행 | `status`, `billing` (`month`\|`year`), `customer_key`, `billing_key`, `card_label`, `trial_used`, `current_period_end`, `next_charge_at`, `failed_count`, `pending_order_id`, `plan_off_at`, `cancel_requested_at` | `user_id` (PK) | RLS 켜고 정책 없음 + revoke → service_role 전용 |
 | `billing_payments` | `0019` (`0020` 환불·영수증) | 청구 시도 기록 | PK `order_id`, `billing`, `amount`, `status` (`pending`\|`done`\|`failed`), `payment_key`, `period_end`, `refunded_amount`, `refund_applied_at`, `receipt_url` | `user_id` (탈퇴하면 `null`) | 위와 같음 |
 | `billing_refunds` | `0020` | 결제 취소 기록 | PK `transaction_key`, `order_id` → `billing_payments`, `amount`, `reason`, `canceled_at` | 없음 | 위와 같음. `billing_record_refunds()` 로만 쓴다 |
@@ -96,6 +97,7 @@ flowchart LR
 | `0023_billing_cancel_request.sql` | `billing_subscriptions.cancel_requested_at`. 결제 결과를 기다리는 동안의 해지 예약과 그 제약 | 가능 |
 | `0024_text_size_limits.sql` | 사용자가 쓰는 글자 열과 `profiles.preferences` 의 크기 상한(제약 35개) | 가능 |
 | `0025_note_shares.sql` | `note_shares` 생성·권한·정책, `get_shared_note()` | 불가 |
+| `0026_google_calendar.sql` | `google_calendar_connections` 생성·권한 | 불가 |
 
 "불가" 파일은 `if not exists` 없이 객체를 만들어 두 번 실행하면 실패한다(bootstrap README 5절).
 
@@ -187,7 +189,7 @@ flowchart LR
 | --- | --- | --- |
 | 기본 4정책 | `0003`·`0004` 의 10개 | `"select own"`·`"insert own"`·`"update own"`·`"delete own"`, 식은 `(select auth.uid()) = user_id`. `to` 절 없음 |
 | profiles 4정책 | `profiles` | `profiles_select_own` 등, 식은 `(select auth.uid()) = id` |
-| 정책 없음 | `billing_subscriptions`, `billing_payments`, `billing_refunds`, `webhook_events` | RLS 만 켠다. 일반 사용자는 전부 막히고 RLS 를 우회하는 service_role 만 접근한다. 결제 테이블은 `revoke all from anon, authenticated` 도 한다 |
+| 정책 없음 | `google_calendar_connections`, `billing_subscriptions`, `billing_payments`, `billing_refunds`, `webhook_events` | RLS 만 켠다. 일반 사용자는 전부 막히고 RLS 를 우회하는 service_role 만 접근한다. 결제 테이블은 `revoke all from anon, authenticated` 도 한다 |
 | revoke + grant | `ledger_rules` | `revoke all from anon, authenticated` 후 `authenticated` 에 select·delete, `insert(kind, label, category, amount, billing_day, next_month)`, `update(amount, next_month)` 만 준다. 정책 `ledger_owner` 하나(`for all to authenticated`) |
 
 규칙:

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { googleConfigFromEnv } from "@/lib/google-calendar/config";
 import { isLegalReady, legalValue } from "@/lib/legal";
 import { LegalItems, LegalPage, LegalSection } from "@/screens/legal/LegalPage";
 
@@ -10,6 +11,8 @@ export const metadata: Metadata = {
 
 // 오류 수집은 DSN 을 넣은 배포에서만 켜진다. 켜진 배포의 문서에만 나오게 해 실제와 맞춘다.
 const usesSentry = Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN);
+// 구글 캘린더 연동도 키를 넣은 배포에서만 열린다.
+const usesGoogleCalendar = googleConfigFromEnv() !== null;
 
 export default function PrivacyPage() {
   return (
@@ -26,11 +29,17 @@ export default function PrivacyPage() {
           { name: "가입할 때", body: "이름, 이메일, 비밀번호(알아볼 수 없게 바꿔 저장). 구글로 가입하면 구글 계정의 이름, 이메일, 프로필 사진. 회원을 확인하고 로그인과 안내 메일에 써요." },
           { name: "직접 적은 기록", body: "거래와 예산, 정기구독, 일정, 메모, 체크리스트, 하루 기록, 고정 정보, 저축 목표, 화면 설정. 기록을 저장하고 보여 주는 데 써요." },
           { name: "Pro를 구독할 때", body: "결제 수단 이름(카카오페이와 연결한 카드 이름), 자동결제용 키, 결제 금액·일시·결과. 결제와 해지, 환불에 써요. 카카오페이로 바꾸기 전에 카드를 등록했다면 카드사와 카드 종류, 카드 끝번호가 남아 있을 수 있어요. 전체 카드번호는 받지 않아요." },
+          ...(usesGoogleCalendar ? [{ name: "구글 캘린더를 연결할 때", body: "일정을 읽는 데 필요한 연결 키(암호화해 저장)와 구글 일정의 제목, 시간, 장소, 참석 여부. 일정은 캘린더와 홈에 보여 주는 데만 쓰고 저장하지 않아요. 연결을 끊거나 탈퇴하면 연결 키를 지워요." }] : []),
           { name: "자동으로 남는 정보", body: "IP 주소, 브라우저 종류, 접속 시각. 로그인 보안과 장애 확인에 써요." },
           ...(usesSentry ? [{ name: "오류와 속도 확인", body: "오류 내용, 회원 번호, 화면 주소, 브라우저 종류, 오류 직전의 화면 이동과 클릭. 일부 접속은 화면을 여는 데 걸린 시간도 모아요. 원인을 찾고 문의에 답하는 데 써요." }] : []),
         ]} />
         <p>이 정보는 회원과 맺은 이용 계약을 지키고 서비스를 안전하게 운영하는 데 필요해서 처리해요. 메모에는 주민등록번호, 카드번호, 비밀번호처럼 민감한 정보를 적지 않는 편이 안전해요. 메모 공유를 켜면 링크를 아는 사람은 누구나 그 메모의 제목과 본문, 마지막 수정일을 볼 수 있어요. 공유는 언제든 끌 수 있어요.</p>
       </LegalSection>
+      {usesGoogleCalendar && (
+        <LegalSection title="구글 캘린더 정보">
+          <p>구글에서 받은 정보는 회원에게 일정을 보여 주는 데만 써요. 광고에 쓰거나 팔지 않고, 다른 곳에 넘기거나 인공지능 학습에 쓰지 않아요. 회원이 요청했거나 보안·법 때문에 필요한 때가 아니면 사람이 읽지 않아요. Dayflow가 구글 API에서 받은 정보를 쓰고 전달하는 방식은 <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API 서비스 사용자 데이터 정책</a>과 그 제한적 사용 요건을 따라요.</p>
+        </LegalSection>
+      )}
       <LegalSection title="2. 보관 기간">
         <p>회원으로 있는 동안 보관하고, 탈퇴하면 바로 지워요. 장애에 대비한 백업에 남은 사본은 백업 보관 기간이 끝나면 지워져요. 아래 기록은 법에 따라 따로 보관해요.</p>
         <LegalItems items={[

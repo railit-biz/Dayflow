@@ -47,7 +47,7 @@ flowchart LR
 
 | 대상 | 결과 | 근거 |
 | --- | --- | --- |
-| 기록 테이블 10개, `ledger_rules`, `category_rules`, `savings_goals`, `note_shares` | 삭제 | `on delete cascade` (`0003`, `0004`, `0016`~`0018`, `0025`) |
+| 기록 테이블 10개, `ledger_rules`, `category_rules`, `savings_goals`, `note_shares`, `google_calendar_connections` | 삭제 | `on delete cascade` (`0003`, `0004`, `0016`~`0018`, `0025`, `0026`). 구글 권한은 화면이 함수를 부르기 전에 취소한다(`src/lib/google-calendar/revoke.ts`) |
 | `profiles` | 삭제. 단 운영의 외래 키는 저장소로 확인할 수 없다. [verify-base.sql](../../bootstrap/verify-base.sql) 결과의 `profiles_id_fkey` 에 `ON DELETE CASCADE` 가 있는지 본다. 없으면 삭제가 실패(500)하거나 행이 남는다 | `0000_base.sql` 은 재구성본 |
 | `billing_subscriptions` | 삭제. 빌링키도 사라져 더 청구되지 않는다 | `0019` 의 `on delete cascade` |
 | `billing_payments`, `billing_refunds` | 거래 기록이라 남긴다. `user_id` 만 비운다 | `0019` 의 `on delete set null`, `0020` |

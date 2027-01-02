@@ -185,6 +185,7 @@ flowchart LR
 | `tests/db/billing-refunds.test.sql` | `0020`: 환불 기록의 권한·제약·중복 반영 |
 | `tests/db/billing-plan-off.test.sql` | `0022`: 더 늦은 플랜 변경을 덮지 않는지 |
 | `tests/db/billing-cancel-request.test.sql` | `0023`: 예약을 빠뜨린 결과 반영을 제약이 막는지 |
+| `tests/db/google-calendar.test.sql` | `0026`: 갱신 토큰을 서버만 읽고 쓰는지, 탈퇴하면 지워지는지 |
 | `tests/db/note-shares.test.sql` | `0025`: 공유한 메모만 주소로 읽히는지, 남의 메모를 공유하지 못하는지, 끄거나 지우면 닫히는지 |
 | `tests/db/text-size-limits.test.sql` | `0024`: 한도까지는 저장되고 넘으면 막히는지, 사용자가 쓰는 글자 열에 빠진 제한이 없는지 |
 
@@ -250,6 +251,7 @@ flowchart LR
 | `e2e/live/widgets.pc.spec.ts` | Pro 계정의 홈 위젯 편집: 끌기·화살표·숨기기·좌우 바꾸기가 홈과 새로고침 뒤에 반영되는지 |
 | `e2e/live/records.pc.spec.ts`, `e2e/live/records.mobile.spec.ts` | 거래·일정·메모·구독의 추가·수정·삭제가 새로고침 뒤에도 남는지 |
 | `e2e/live/share.spec.ts` | 메모 공유를 켜고 끄기, 로그인하지 않은 사람의 읽기 전용 화면, 본문의 스크립트를 버리는지 |
+| `e2e/live/google-calendar.spec.ts` | 가짜 구글로 연결·취소·일부 허용, 일정 표시, 장애, 권한 해제 뒤 다시 연결, 끊기 |
 | `e2e/live/billing.spec.ts` | 가짜 카카오페이 결제창으로 등록 취소, 체험 시작, 결제 수단 변경, 첫 결제 내역, 해지 |
 
 - 가짜 서버는 `e2e/live/support/` 에 있다. 앱이 새 표·열·API 를 쓰면 "흉내 내지 않은 요청"으로 실패하므로 여기도 고친다.

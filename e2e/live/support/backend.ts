@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Database, stamp, type Caller, type Json, type Row } from "./database";
 import { KEYS } from "./env";
 import { ApiError, Unsupported } from "./errors";
+import { FakeGoogle } from "./google";
 import { FakePortone } from "./portone";
 
 interface User {
@@ -20,6 +21,7 @@ const SESSION_SECONDS = 3600;
 export class FakeBackend {
   private readonly db = new Database();
   private readonly portone = new FakePortone();
+  private readonly google = new FakeGoogle();
   private readonly users = new Map<string, User>();
   /** 토큰 → 사용자 id. */
   private readonly accessTokens = new Map<string, string>();
@@ -44,6 +46,9 @@ export class FakeBackend {
     const where = `${request.method} ${url.pathname}${url.search}`;
     try {
       const text = await request.text();
+      if (url.pathname.startsWith("/google/")) {
+        return reply(200, this.google.handle(request.method, url, request.headers, new URLSearchParams(text)));
+      }
       const body: unknown = text ? JSON.parse(text) : null;
       if (url.pathname.startsWith("/__test/")) return reply(200, this.control(request.method, url, body) ?? null);
       if (url.pathname.startsWith("/auth/v1/")) return reply(...this.auth(request, url, asObject(body)));
@@ -61,6 +66,7 @@ export class FakeBackend {
           this.unexpected.push(`${where} → ${error.code} ${error.message}`);
         }
         const { code, message } = error;
+        if (url.pathname.startsWith("/google/")) return reply(error.status, { error: code });
         if (url.pathname.startsWith("/portone/")) return reply(error.status, { type: code, message });
         return reply(error.status, { code, error_code: code, message, msg: message, details: null, hint: null });
       }
@@ -185,6 +191,12 @@ export class FakeBackend {
       return { id: user.id };
     }
 
+    const google = /^POST \/google\/(up|down|revoked)$/.exec(route);
+    if (google) {
+      this.google.down = google[1] === "down";
+      if (google[1] === "revoked") this.google.revokeAll();
+      return null;
+    }
     if (route === "POST /portone/billing-keys") return this.portone.issue(String(asObject(body).customerKey));
 
     const match = /^(GET|POST) \/users\/([\w-]+)\/(\w+)$/.exec(route);

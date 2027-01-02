@@ -29,7 +29,7 @@ flowchart LR
 | 화면 표시 | 없음 | 탭 제목 `[개발]`, 화면의 "개발" 표시 |
 | Sentry environment | `production` | `development` |
 
-**DB 적용 상태 (2026-12-30)**: 개발 DB 와 운영 DB 모두 마이그레이션 `0024` 까지 적용했다. `0025`(메모 공유)는 2027-01-01 에 개발 DB 에만 적용했고, 운영은 배포하기 전에 적용한다. 새 마이그레이션은 개발에 먼저, 운영은 배포하기 전에 적용하고 [release.sql](../supabase/checks/README.md) 로 확인한다.
+**DB 적용 상태 (2026-12-30)**: 개발 DB 와 운영 DB 모두 마이그레이션 `0024` 까지 적용했다. `0025`(메모 공유)는 2027-01-01 에 개발 DB 에만 적용했고, 운영은 배포하기 전에 적용한다. `0026`(구글 캘린더)은 아직 적용하지 않았다. 새 마이그레이션은 개발에 먼저, 운영은 배포하기 전에 적용하고 [release.sql](../supabase/checks/README.md) 로 확인한다.
 
 ### 운영과 개발을 가르는 값
 
@@ -118,6 +118,7 @@ SMTP, Email Templates, 비밀번호 규칙은 프로젝트마다 따로다. 운�
 | `PORTONE_TEST` | **비움** | `1` |
 | `CRON_SECRET` | 운영 전용 값 | 개발 전용 값 |
 | `DAYFLOW_PASSWORD_RECOVERY_SECRET` | 운영 전용 값 | 개발 전용 값 |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_TOKEN_KEY` | 운영 구글 프로젝트 | 개발 구글 프로젝트 |
 | `NEXT_PUBLIC_APP_ENV` | **비움** | `development` |
 | `NEXT_PUBLIC_SITE_URL` | 비워도 된다 (`https://www.dayflow.cloud`) | Production 만 `https://dev.dayflow.cloud`. Preview 는 비움 |
 | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | 선택 | 선택. 같은 Sentry 프로젝트여도 environment 로 갈린다 |
