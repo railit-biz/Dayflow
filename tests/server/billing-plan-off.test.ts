@@ -175,3 +175,37 @@ test("이미 더 늦은 변경이 있으면 플랜 반영을 끝난 것으로, D
   down = true;
   assert.equal(await deps.setPlan("user-1", "free", new Date()), false);
 });
+
+for (const down of [false, true]) {
+  test(`상태를 조회하는 사이에 해지가 끝나면 Pro 를 남기지 않는다 (플랜 저장 ${down ? "실패" : "성공"})`, async () => {
+    const env = setup();
+    await subscribe(env);
+    env.advance(TRIAL_DAYS);
+    env.next.charge = "PAYMENT_FAILED";
+    await env.service.runDue();
+    env.profile.tier = "free";
+
+    // 조회가 구독을 읽고 Pro 를 켜기 직전에 해지가 끝까지 진행된다. 플랜 시각이 지워져 옛 변경을 막지 못한다.
+    const { setPlan } = env.deps;
+    let raced = false;
+    env.deps.setPlan = async (userId, tier, at) => {
+      if (tier === "pro" && !raced) {
+        raced = true;
+        assert.ok((await env.service.cancel("user-1")).ok);
+        env.profile.at = 0;
+        const saved = await setPlan(userId, tier, at);
+        env.profile.down = down;
+        return saved;
+      }
+      return setPlan(userId, tier, at);
+    };
+    assert.equal((await env.service.status({ userId: "user-1", email: "local@example.invalid", tier: "free" })).status, "expired");
+    if (down) {
+      assert.equal(env.profile.tier, "pro");
+      env.profile.down = false;
+      assert.equal((await env.service.runDue()).ended, 1, "청구 작업이 이어서 내린다");
+    }
+    assert.equal(env.profile.tier, "free");
+    assert.equal(env.row().planOffAt, null);
+  });
+}

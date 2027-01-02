@@ -593,6 +593,23 @@ export function createBillingService(deps: BillingDeps) {
     return expire;
   }
 
+  /**
+   * 구독을 읽고 Pro 를 켜는 사이에 해지·만료가 끝났으면 다시 내린다. 그대로 두면 청구 작업이 다시 읽지 않아
+   * 결제 없이 Pro 가 남는다. 내릴 일을 planOffAt 에 먼저 남겨, 플랜 저장이 실패해도 청구 작업이 이어서 한다.
+   */
+  async function undoLatePro(userId: string): Promise<BillingSubscription | null> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const sub = await store.get(userId);
+      const now = deps.now();
+      if (!sub || isEntitled(sub, now)) return sub;
+      const planOffAt = now.toISOString();
+      if (!(await store.update(userId, { planOffAt }, { updatedAt: sub.updatedAt }))) continue;
+      await turnOffPro(deps, userId, planOffAt);
+      return sub;
+    }
+    throw new Error("billing subscription kept changing");
+  }
+
   return {
     /** 카드 등록창을 열기 전. 고객 키를 만들고 체험 여부와 첫 청구 시각을 알려 준다. */
     async prepare(account: BillingAccount, billing: CheckoutBilling): Promise<PrepareResult> {
@@ -768,8 +785,9 @@ export function createBillingService(deps: BillingDeps) {
     async status(account: BillingAccount): Promise<BillingSummary> {
       const at = deps.now();
       const sub = await store.get(account.userId);
-      if (sub && account.tier !== "pro" && isEntitled(sub, at)) await setPlan(account.userId, "pro", at);
-      return summarize(sub);
+      if (!sub || account.tier === "pro" || !isEntitled(sub, at)) return summarize(sub);
+      await setPlan(account.userId, "pro", at);
+      return summarize(await undoLatePro(account.userId));
     },
 
     /**
