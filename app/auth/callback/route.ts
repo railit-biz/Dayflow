@@ -2,6 +2,7 @@
 //
 // - ?code=        PKCE. 요청한 브라우저의 code-verifier 쿠키로 세션을 만든다 (기본 메일 템플릿·OAuth).
 // - ?token_hash=&type=  메일 템플릿을 token_hash 형식으로 바꾼 경우. 브라우저와 무관하게 동작한다.
+//                 여는 것(GET)만으로는 로그인하지 않는다. /auth/confirm 에서 누른 버튼이 POST 로 보낸다.
 // - ?error=&error_code= Supabase 가 링크를 거절한 경우 (만료·이미 사용).
 //
 // 성공하면 세션을 저장한 뒤 이동한다. 실패하면 재설정 흐름은 /forgot,
@@ -9,7 +10,8 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { completeAuthCallback, RESET_PASSWORD_PATH } from "@/lib/auth/flow";
+import { authConfirmUrl, completeAuthCallback, RESET_PASSWORD_PATH } from "@/lib/auth/flow";
+import { rejectCrossOrigin } from "@/lib/same-origin";
 import {
   createRecoveryTicket,
   readRecoveryRequestTicket,
@@ -23,6 +25,25 @@ import {
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
+  const confirm = authConfirmUrl(url);
+  if (confirm) return NextResponse.redirect(confirm, { headers: { "Cache-Control": "no-store" } });
+  return complete(request, url);
+}
+
+/** 확인 화면의 "계속하기". 다른 사이트가 대신 보내지 못하게 출처를 확인한다. */
+export async function POST(request: NextRequest) {
+  const rejected = rejectCrossOrigin(request);
+  if (rejected) return rejected;
+  const url = new URL(request.nextUrl.pathname, request.url);
+  const form = await request.formData().catch(() => null);
+  for (const name of ["token_hash", "type", "next"]) {
+    const value = form?.get(name);
+    if (typeof value === "string" && value) url.searchParams.set(name, value);
+  }
+  return complete(request, url);
+}
+
+async function complete(request: NextRequest, url: URL) {
   const secure = url.protocol === "https:";
   const secret = recoverySecret();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -47,7 +68,7 @@ export async function GET(request: NextRequest) {
   if (recoveryRequest?.next && (destination.pathname === RESET_PASSWORD_PATH || destination.pathname === "/forgot")) {
     destination.searchParams.set("next", recoveryRequest.next);
   }
-  const response = NextResponse.redirect(destination);
+  const response = NextResponse.redirect(destination, 303);
   if (recoveryTicket) {
     response.cookies.set(RECOVERY_COOKIE, recoveryTicket, recoveryCookieOptions(secure));
     if (signedRequest) {

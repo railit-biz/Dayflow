@@ -58,6 +58,7 @@ app/
 │  ├ login/ signup/ forgot/ reset-password/ page.tsx   (+ _actions.ts)
 │  └ onboarding/page.tsx — /dashboard 로 redirect (온보딩 화면은 없앰)
 ├ auth/callback/route.ts — Supabase 콜백. code(PKCE)·token_hash 교환 → 내부 경로 next 로 redirect.
+│                          token_hash 링크는 (auth)/auth/confirm 에서 버튼을 눌러야 교환한다.
 │                          실패하면 사유 코드를 붙여 /forgot 또는 /login 으로.
 ├ api/
 │  ├ billing/          — 구독 상태·가입(prepare→confirm)·결제 수단 변경(card/)·해지(cancel)·결제 내역(payments)
@@ -176,9 +177,9 @@ DataSource (mock | supabase) → Repository.store → useSyncExternalStore → u
 
 ## 도메인 ↔ DB 스키마
 
-- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0026). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
+- **`supabase/migrations/*.sql`** — 스키마 변경은 새 파일로 추가(현재 0003~0027). 원격 적용은 수동(Supabase CLI 또는 SQL Editor. 개발 프로젝트는 CLI 이력이 없어 `db push` 대신 SQL Editor·psql) — 개발 프로젝트에 먼저, 운영은 `main` 배포 전에. 적용 후 `supabase/checks/release.sql` 로 확인.
 - `supabase/bootstrap/` — 빈 Supabase 프로젝트(개발 환경 등)용. `0000_base.sql`(0003 이전 객체 재구성) → migrations 전부 순서대로. 운영에는 실행하지 않는다. 절차는 `supabase/bootstrap/README.md`.
-- 사용자가 쓰는 글자 열에는 `<표>_<열>_size` 상한을 둔다(0024). `src/data/source/db.types.ts` 는 0026 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
+- 사용자가 쓰는 글자 열에는 `<표>_<열>_size` 상한을 둔다(0024). `src/data/source/db.types.ts` 는 0027 까지 손으로 맞춰 둔 것이다. 스키마를 바꾸면 같은 커밋에서 함께 고친다. `ledger_rules` 처럼 앱 타입으로 좁혀 손으로 쓴 항목이 있어 `supabase gen types` 로 통째로 바꾸면 그 부분을 되살려야 한다.
 - `docs/schema-alignment.md` — 도메인 타입 vs 컬럼 매핑.
 - `docs/wiki/database.md` — 테이블 지도·마이그레이션 목록·트리거·RPC·RLS 규칙. 권한 구조·결제 상태·설계 결정은 `docs/supabase-plan.md`.
 - `docs/supabase-e2e-checklist.md` — Supabase·결제 수동 점검표.

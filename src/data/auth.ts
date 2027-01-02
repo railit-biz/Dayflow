@@ -13,6 +13,7 @@ import { authErrorMessage, type AuthErrorLike } from "@/lib/auth/errors";
 import { authCallbackUrl, authNextFromSearch, MIN_PASSWORD_LENGTH } from "@/lib/auth/flow";
 import { createMockAuthSession, MOCK_AUTH_KEY } from "@/lib/auth/mock-session";
 import { sendPasswordRecoveryEmail } from "@/lib/auth/recovery-actions";
+import { endSession } from "@/lib/auth/sign-out";
 
 export interface AuthUser {
   id: string;
@@ -40,8 +41,8 @@ export interface AuthView {
   sendPasswordReset: (email: string) => Promise<AuthResult>;
   /** 가입 인증 메일 재발송 (메일을 못 받았거나 링크가 만료된 경우). */
   resendSignupConfirmation: (email: string) => Promise<AuthResult>;
-  /** 로그인 세션에서 비밀번호 변경. */
-  updatePassword: (newPassword: string) => Promise<AuthResult>;
+  /** 로그인 세션에서 비밀번호 변경. 현재 비밀번호는 서버도 확인한다(Supabase 설정을 켠 경우). */
+  updatePassword: (newPassword: string, currentPassword: string) => Promise<AuthResult>;
   /** 현재 비밀번호로 본인 재인증(비번 변경·탈퇴 등 민감 작업 전 게이트). */
   reauthenticate: (password: string) => Promise<AuthResult>;
   /** 회원 탈퇴 — Edge Function 으로 auth.users 삭제(FK cascade). 성공 시 로그아웃. */
@@ -231,13 +232,14 @@ export function useAuth(onSessionUser?: (userId: string | null) => void): AuthVi
 
   // ── updatePassword ──
   const updatePassword = useCallback(
-    async (newPassword: string): Promise<AuthResult> => {
+    async (newPassword: string, currentPassword: string): Promise<AuthResult> => {
       // 앞뒤 공백도 비밀번호의 일부 — 가입·로그인과 같게 자르지 않는다.
       const tooShort = tooShortPassword(newPassword);
       if (tooShort) return tooShort;
       if (supabase) {
         const { error } = await supabase.auth.updateUser({
           password: newPassword,
+          current_password: currentPassword,
         });
         if (error) return fail(error);
         return { ok: true };
@@ -289,7 +291,7 @@ export function useAuth(onSessionUser?: (userId: string | null) => void): AuthVi
         };
       if (data?.error)
         return { ok: false, message: "탈퇴 처리 중 오류가 발생했어요." };
-      await supabase.auth.signOut();
+      await endSession(supabase.auth);
       return { ok: true };
     }
     // mock: 즉시 로그아웃 처리
@@ -354,7 +356,7 @@ export function useAuth(onSessionUser?: (userId: string | null) => void): AuthVi
   // ── signOut ──
   const signOut = useCallback(async () => {
     if (supabase) {
-      await supabase.auth.signOut();
+      await endSession(supabase.auth);
       // onAuthStateChange 가 나머지 처리
       return;
     }

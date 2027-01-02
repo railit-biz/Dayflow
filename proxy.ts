@@ -4,12 +4,9 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_CALLBACK_PATH, authLoginUrl, DEFAULT_AFTER_AUTH } from "@/lib/auth/flow";
+import { AUTH_CALLBACK_PATH, authLoginUrl, DEFAULT_AFTER_AUTH, SESSION_COOKIE } from "@/lib/auth/flow";
 
 const PROTECTED_PREFIX = "/dashboard";
-// Supabase 세션 쿠키: sb-<project-ref>-auth-token (크면 .0/.1 로 쪼개짐).
-// OAuth 진행 중에만 있는 -code-verifier 쿠키는 세션이 아니므로 제외.
-const SESSION_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

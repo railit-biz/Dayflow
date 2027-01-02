@@ -245,7 +245,7 @@ sequenceDiagram
 | `src/data/auth.ts` | `useAuth()`. `status`: `"unknown"`(세션 확인 전) · `"authed"` · `"guest"`. 로그인·가입·Google OAuth·재설정 메일·탈퇴(Edge Function `delete-account`)·이름 변경 |
 | `src/lib/auth/flow.ts` | 경로 상수와 `safeNextPath()`(내부 경로만 허용, open redirect 방지), `authLoginUrl()`, `authCallbackUrl()`, `completeAuthCallback()` |
 | `src/lib/auth/errors.ts` | Supabase 오류 → 한국어 문구(`authErrorMessage`) |
-| `app/auth/callback/route.ts` | `code`(PKCE)·`token_hash` 교환 후 `next` 로 이동. 실패하면 `/login` 또는 `/forgot` 에 `?error=` 사유 코드 |
+| `app/auth/callback/route.ts` | `code`(PKCE)·`token_hash` 교환 후 `next` 로 이동. `token_hash` 링크는 `/auth/confirm` 에서 "계속하기"를 눌러야(POST) 교환한다. 실패하면 `/login` 또는 `/forgot` 에 `?error=` 사유 코드 |
 | `src/lib/auth/recovery.ts`, `src/lib/auth/recovery-actions.ts`, `src/lib/auth/recovery-session.ts` | 비밀번호 재설정. 요청한 브라우저를 서명 쿠키로 확인하고, `/reset-password` 전용 10분짜리 쿠키를 발급한다. 서명 키는 `DAYFLOW_PASSWORD_RECOVERY_SECRET`, 없으면 `SUPABASE_SERVICE_ROLE_KEY` |
 | `src/lib/auth/dark-script.ts` | 인증 화면을 바로 열 때 첫 화면 전에 다크 모드를 붙이는 인라인 스크립트. `app/layout.tsx` 가 넣는다 |
 | `src/lib/auth/mock-session.ts` | Supabase 키가 없을 때 쓰는 모의 로그인(localStorage `dayflow.auth.mock`) |

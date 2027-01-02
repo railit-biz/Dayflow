@@ -41,7 +41,7 @@ export function usePasswordForm(
         setMessage({ ok: false, field: "current", text: reauth.message ?? "현재 비밀번호를 확인해 주세요." });
         return;
       }
-      const result = await updatePassword(values.new);
+      const result = await updatePassword(values.new, values.current);
       if (!result.ok) {
         setMessage({ ok: false, text: result.message ?? "변경에 실패했어요." });
         return;
