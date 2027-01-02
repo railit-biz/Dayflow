@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { DELETE_FAILED, ModalCloseButton, ModalEditActions } from "@/components/ModalActions";
 import { Checkbox, Chip, Dot, Field, Segmented } from "@/components/ui";
+import { cx } from "@/components/ui/cx";
 import layout from "@/components/ModalForm.module.css";
 import { EVENT_CATEGORY_COLORS } from "@/lib/categories";
 import type { EventDraft, EventRepeat } from "@/types";
@@ -54,10 +55,15 @@ export function EventForm({ onDelete, onBack, ...options }: EventFormProps) {
             />
           </Field>
 
-          <div className={styles.when}>
+          <div className={cx(styles.when, form.allDay && styles.whenDays)}>
             <Field label="날짜" className={styles.whenDate} error={form.dateError}>
-              <input type="date" value={form.date} onChange={(e) => form.setDate(e.target.value)} required />
+              <input type="date" value={form.date} onChange={(e) => form.changeDate(e.target.value)} required />
             </Field>
+            {form.canSpan && (
+              <Field label="끝 날짜" error={form.endDateError}>
+                <input type="date" value={form.endDate} min={form.date} onChange={(e) => form.setEndDate(e.target.value)} />
+              </Field>
+            )}
             {!form.allDay && (
               <>
                 <Field label="시작" error={form.startError}>

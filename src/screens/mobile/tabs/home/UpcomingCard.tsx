@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Amount, Badge, Card, Row, RowList, TextLink } from "@/components/ui";
 import { GOOGLE_LABEL } from "@/lib/google-calendar/calendar-events";
-import type { UpcomingItem } from "@/screens/home/upcomingItems";
+import { eventTimeLabel, type UpcomingItem } from "@/screens/home/upcomingItems";
 import type { CalendarEvent, Subscription } from "@/types";
 import styles from "../Home.module.css";
 
@@ -49,7 +49,7 @@ function UpcomingRow({ item, onOpenEvent, onOpenSub }: { item: UpcomingItem } & 
   );
   if (item.kind === "event") {
     const { event } = item;
-    return row(<Badge>{event.googleUrl ? GOOGLE_LABEL : "일정"}</Badge>, event.title, (!event.allDay && event.startTime) || "종일",
+    return row(<Badge>{event.googleUrl ? GOOGLE_LABEL : "일정"}</Badge>, event.title, eventTimeLabel(event),
       event.googleUrl ? { href: event.googleUrl, target: "_blank", rel: "noopener noreferrer" } : { onClick: () => onOpenEvent(event) });
   }
   if (item.kind === "sub") {

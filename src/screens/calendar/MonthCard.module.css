@@ -43,6 +43,7 @@
   color: var(--ink);
   font: inherit;
   text-align: left;
+  user-select: none;
   cursor: pointer;
 }
 .cell:nth-child(7n) {
@@ -58,6 +59,10 @@
 .cell.selected {
   background: var(--sunken);
   box-shadow: inset 0 0 0 2px var(--ink);
+}
+/* 끌고 있는 기간 */
+.cell.ranged {
+  background: color-mix(in srgb, var(--highlight) 45%, var(--surface));
 }
 .cell:focus-visible {
   outline: 2px solid var(--ink);
@@ -147,6 +152,19 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.hint {
+  display: none;
+  margin: 0 0 0 auto;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+/* 마우스가 있는 기기에서만 끌 수 있다. */
+@media (hover: hover) and (pointer: fine) {
+  .hint {
+    display: block;
+  }
 }
 
 /* ── 좁은 카드 ── 시각은 오른쪽 날짜 카드에서 본다. */

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useEvents } from "@/data/events";
 import { toLocalYmd } from "@/lib/date";
 import { parseEvent } from "@/lib/event-parse";
+import { moveSpanEnd } from "@/lib/event-span";
 import { moveEventEnd } from "@/lib/event-time";
 import { DELETE_FAILED, SAVE_FAILED, useChanged, useSheetAction } from "@/screens/mobile/sheets/useSheetAction";
 import type { CalendarEvent } from "@/types";
@@ -34,7 +35,8 @@ export function useEventForm({ editing, initialDate, today, onClose, onSavedDate
     setValues((prev) => ({
       ...prev,
       ...patch,
-      // 시작을 옮기면 길이를 지키도록 끝도 함께 옮긴다.
+      // 시작을 옮기면 길이를 지키도록 끝도 함께 옮긴다. 날짜와 시각 모두 그렇다.
+      ...(patch.date === undefined ? {} : { endDate: moveSpanEnd(prev.date, prev.endDate, patch.date) }),
       ...(patch.start === undefined ? {} : { end: moveEventEnd(prev.start, prev.end, patch.start) }),
     }));
     // 고친 칸의 오류만 지운다. 시작·끝·종일은 서로 얽혀 있어 함께 지운다.
@@ -42,6 +44,7 @@ export function useEventForm({ editing, initialDate, today, onClose, onSavedDate
     setErrors((prev) => ({
       title: "title" in patch ? undefined : prev.title,
       date: "date" in patch ? undefined : prev.date,
+      endDate: "date" in patch || "endDate" in patch || "allDay" in patch || "repeat" in patch ? undefined : prev.endDate,
       start: time ? undefined : prev.start,
       end: time ? undefined : prev.end,
     }));

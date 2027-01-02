@@ -27,9 +27,10 @@ test("구글 일정을 보는 사람의 날짜와 시각으로 바꾼다", () =>
   assert.deepEqual(days(event("2027-01-05", "2027-01-06")), [["2027-01-05", "종일"]]);
 });
 
-test("여러 날 일정은 날마다 나오고 보는 기간 밖은 버린다", () => {
-  assert.deepEqual(days(event("2026-12-30", "2027-01-03")), [["2027-01-01", "종일"], ["2027-01-02", "종일"]]);
-  assert.deepEqual(days(event("2027-01-30", "2027-02-10")), [["2027-01-30", "종일"], ["2027-01-31", "종일"]]);
+test("여러 날 일정은 이어지고 보는 기간 밖은 버린다", () => {
+  // 종일은 일정 하나로 두고 끝 날짜를 적는다. 구글의 끝은 마지막 날의 다음 날이다.
+  const [trip] = toCalendarEvents([event("2026-12-30", "2027-01-03")], "2027-01-01", "2027-01-31");
+  assert.deepEqual([trip.date, trip.endDate], ["2026-12-30", "2027-01-02"]);
   assert.deepEqual(days(event("2027-01-05T22:00:00+09:00", "2027-01-07T09:00:00+09:00")),
     [["2027-01-05", "22:00~"], ["2027-01-06", "종일"], ["2027-01-07", "00:00~09:00"]]);
   assert.deepEqual(days(event("2026-12-20", "2026-12-25")), []);
@@ -53,7 +54,7 @@ test("캘린더의 구글 일정은 수정 대신 구글 캘린더로 연다", (
   assert.match(link.attrs.rel, /noopener/);
   assert.equal(pc.all("button", "구글 회의 일정 수정").length, 0);
   pc.get("button", "1월 5일 오늘, 일정 1개: 구글 구글 회의");
-  assert.match(pc.get("region", "2027년 1월 달력").text, /기타 구글$/);
+  assert.match(pc.get("region", "2027년 1월 달력").text, /기타 구글 날짜를 끌면/);
   assert.match(view("failed").text, /구글 일정을 불러오지 못했어요/);
 
   const mobile = render(h(DayEvents, { date: "2027-01-05", today: "2027-01-05", events: google, status: "success", onAddEvent: noop, onEditEvent: noop }));

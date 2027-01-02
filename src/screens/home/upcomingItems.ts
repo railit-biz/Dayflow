@@ -2,6 +2,7 @@ import { nextBillingDate } from "@/lib/subscription-billing";
 import { toLocalYmd } from "@/lib/date";
 import { upcomingDayLabel } from "@/lib/day-label";
 import { expandEvents } from "@/lib/event-occurrences";
+import { isFirstShown, spanDays } from "@/lib/event-span";
 import type { CalendarEvent, Subscription } from "@/types";
 
 export const WINDOW_DAYS = 14;
@@ -32,6 +33,12 @@ export interface UpcomingSource {
   today: Date;
 }
 
+/** 줄 끝의 시각 — "14:00" / "종일" / "3일간" */
+export function eventTimeLabel(event: CalendarEvent): string {
+  const days = spanDays(event);
+  return days > 1 ? `${days}일간` : (!event.allDay && event.startTime) || "종일";
+}
+
 const RANK = { payday: 0, sub: 1, event: 2 };
 const timeOf = (item: Source) => (item.kind === "event" && !item.event.allDay ? (item.event.startTime ?? "") : "");
 
@@ -42,6 +49,8 @@ export function upcomingItems({ events, subs, nextPayday, payAmount, today }: Up
   const lastKey = toLocalYmd(new Date(start.getFullYear(), start.getMonth(), start.getDate() + WINDOW_DAYS - 1));
 
   const items: (Source & { key: string; date: string })[] = expandEvents([...events], todayKey, lastKey)
+    // 여러 날 일정은 처음 나오는 날에 한 줄만 둔다.
+    .filter((item) => isFirstShown(item, todayKey))
     .map(({ event, date }) => ({ kind: "event", key: `e-${event.id}-${date}`, date, event }));
   for (const sub of subs) {
     const due = sub.status === "active" ? nextBillingDate(sub, start) : null;

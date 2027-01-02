@@ -4,7 +4,7 @@ import { cx } from "@/components/ui/cx";
 import accessibility from "@/components/ui/visuallyHidden.module.css";
 import { GOOGLE_LABEL } from "@/lib/google-calendar/calendar-events";
 import type { EventDraft } from "@/types";
-import type { UpcomingItem } from "./upcomingItems";
+import { eventTimeLabel, type UpcomingItem } from "./upcomingItems";
 import styles from "./Upcoming.module.css";
 
 export interface UpcomingProps {
@@ -76,7 +76,7 @@ function UpcomingRow({ item, today, onEditEvent }: {
         >
           <Badge>{GOOGLE_LABEL}</Badge>
           <span className={styles.title}>{item.event.title}</span>
-          <span id={`${id}-time`} className={styles.meta}>{item.event.allDay ? "종일" : item.event.startTime}</span>
+          <span id={`${id}-time`} className={styles.meta}>{eventTimeLabel(item.event)}</span>
         </a>
       ) : item.kind === "event" ? (
         <button
@@ -88,7 +88,7 @@ function UpcomingRow({ item, today, onEditEvent }: {
         >
           <Badge>일정</Badge>
           <span className={styles.title}>{item.event.title}</span>
-          <span id={`${id}-time`} className={styles.meta}>{item.event.allDay ? "종일" : item.event.startTime}</span>
+          <span id={`${id}-time`} className={styles.meta}>{eventTimeLabel(item.event)}</span>
         </button>
       ) : item.kind === "sub" ? (
         <div className={styles.body}>

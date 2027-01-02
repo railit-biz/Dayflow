@@ -64,6 +64,16 @@ export function EventFields({ id, quick, values, errors, savedColor, onChange, o
           checked={values.allDay}
           onChange={(e) => onChange({ allDay: e.target.checked })}
         />
+        {values.allDay && values.repeat === "none" && (
+          <Field label="끝 날짜" labelPosition="inside" error={errors.endDate}>
+            <input
+              type="date"
+              value={values.endDate || values.date}
+              min={values.date}
+              onChange={(e) => onChange({ endDate: e.target.value })}
+            />
+          </Field>
+        )}
         {!values.allDay && (
           <Field label="시작" labelPosition="inside" error={errors.start}>
             <input

@@ -1,12 +1,13 @@
+import { spanEnd } from "@/lib/event-span";
 import type { CalendarEvent } from "@/types";
 
-// 반복 일정(매일 · 매주 · 매월)을 날짜 범위 안의 실제 발생일로 펼친다.
+// 반복 일정(매일 · 매주 · 매월)과 여러 날 일정을 날짜 범위 안의 실제 발생일로 펼친다.
 // 일정은 시작일(date) 한 줄만 저장되므로, 화면은 이 함수로 보이는 기간만 펼쳐 그린다.
 // 매월 반복은 시작일의 "일" 이 없는 달(예: 31일)은 건너뛴다.
 
 export interface EventOccurrence {
   event: CalendarEvent;
-  /** 이 발생일 "YYYY-MM-DD" (반복이 아니면 event.date 와 같다) */
+  /** 이 발생일 "YYYY-MM-DD" (하루짜리면 event.date 와 같다) */
   date: string;
 }
 
@@ -37,8 +38,11 @@ export function expandEvents(
   const out: EventOccurrence[] = [];
   for (const event of events) {
     if (!event.repeat || event.repeat === "none") {
-      if (event.date >= from && event.date <= to)
-        out.push({ event, date: event.date });
+      const last = spanEnd(event) ?? event.date;
+      if (event.date > to || last < from) continue;
+      const end = parseYmd(last < to ? last : to);
+      for (const day = parseYmd(event.date > from ? event.date : from); day <= end; day.setUTCDate(day.getUTCDate() + 1))
+        out.push({ event, date: day.toISOString().slice(0, 10) });
       continue;
     }
     if (event.date > to) continue;

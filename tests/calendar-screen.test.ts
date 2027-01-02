@@ -25,7 +25,7 @@ test("캘린더는 고른 날의 일정에 시각과 반복, 분류를 글자로
   const view = screen("2026-12-24");
   assert.match(view.text, /12월 일정 2개/);
   const month = view.get("region", "2026년 12월 달력");
-  assert.match(month.text, /일정 분류 업무 개인 운동 금융 기타$/);
+  assert.match(month.text, /일정 분류 업무 개인 운동 금융 기타 날짜를 끌면/);
   const day = view.get("region", "12월 24일 목요일");
   assert.match(day.text, /일정 1개 14:00–15:00 · 매주 반복 · 업무 디자인 리뷰 온라인/);
   assert.ok(view.get("button", "디자인 리뷰 일정 수정"));
