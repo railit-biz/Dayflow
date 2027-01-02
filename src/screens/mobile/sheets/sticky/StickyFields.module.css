@@ -63,9 +63,9 @@ div.paper {
   color: var(--on-highlight);
   font-family: inherit;
 }
+/* PC 스티커와 같다. 투명한 테두리는 고대비 모드에서만 보인다. */
 .paper :is(input, textarea):focus-visible {
-  outline: 2px solid var(--on-highlight);
-  outline-offset: 2px;
+  outline: 2px solid transparent;
 }
 .paper :is(input, textarea)::placeholder {
   color: var(--on-highlight);

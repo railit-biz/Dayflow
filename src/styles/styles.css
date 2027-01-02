@@ -302,9 +302,9 @@ body {
 .field textarea:focus {
   border-color: var(--ink);
 }
+/* 입력칸은 테두리 색만 진하게 한다. 투명한 테두리는 고대비 모드에서만 보인다. */
 .field :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid transparent;
 }
 .field textarea {
   padding: 10px var(--space-3);

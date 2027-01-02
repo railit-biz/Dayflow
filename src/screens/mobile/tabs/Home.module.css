@@ -201,7 +201,7 @@
   color: var(--ink-3);
 }
 .todoInput:focus-visible {
-  box-shadow: inset 0 -2px 0 var(--ink);
+  outline: 2px solid transparent;
 }
 .doneToggle {
   display: flex;
