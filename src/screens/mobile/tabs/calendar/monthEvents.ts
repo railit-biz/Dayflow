@@ -1,6 +1,7 @@
 import { eventColor } from "@/lib/categories";
 import { DOW, toLocalYmd } from "@/lib/date";
 import { expandEvents } from "@/lib/event-occurrences";
+import { spanLabel } from "@/lib/event-span";
 import type { CalendarEvent } from "@/types";
 
 // 날짜는 모두 "YYYY-MM-DD" 현지 날짜 문자열이다.
@@ -37,9 +38,11 @@ export function moveMonth(date: string, offset: number, today: string): string {
 export const dotColors = (events: readonly CalendarEvent[]): string[] =>
   [...new Set(events.map(eventColor))].slice(0, MAX_DOTS);
 
-/** 일정 제목 아래 줄 — "업무 · 온라인 · 매주 반복" */
-export const eventDetail = ({ cat, place, repeat }: CalendarEvent): string =>
-  [cat, place, repeat && repeat !== "none" ? `${repeat} 반복` : ""].filter(Boolean).join(" · ");
+/** 일정 제목 아래 줄 — "업무 · 온라인 · 매주 반복", 여러 날이면 기간이 앞에 온다 */
+export const eventDetail = (event: CalendarEvent): string => {
+  const { cat, place, repeat } = event;
+  return [spanLabel(event), cat, place, repeat && repeat !== "none" ? `${repeat} 반복` : ""].filter(Boolean).join(" · ");
+};
 
 /** 고른 날 제목 옆 글 — "수요일 · 오늘 · 2건" */
 export function daySummary(date: string, today: string, count: number): string {

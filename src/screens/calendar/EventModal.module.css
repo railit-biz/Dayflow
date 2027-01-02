@@ -7,11 +7,15 @@
   gap: var(--space-3);
   align-items: start;
 }
+/* 종일: 날짜 · 끝 날짜 */
+.when.whenDays {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 @media (max-width: 520px) {
   .when {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .whenDate {
+  .when:not(.whenDays) > .whenDate {
     grid-column: 1 / -1;
   }
 }

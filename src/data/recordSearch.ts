@@ -14,7 +14,7 @@ export function transactionSummary(txn: Txn) {
 }
 
 export function eventSummary(event: CalendarEvent) {
-  if (event.allDay) return `${event.date} · 종일`;
+  if (event.allDay) return `${[event.date, event.endDate].filter(Boolean).join("~")} · 종일`;
   return event.startTime ? `${event.date} ${event.startTime}` : event.date;
 }
 

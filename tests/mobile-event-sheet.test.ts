@@ -28,7 +28,7 @@ test("새 일정은 고른 날짜와 10~11시로 시작하고 수정은 저장�
 test("한 줄에서 읽은 값으로 칸을 채운다", () => {
   const filled = parsedEventValues(parseEvent("내일 23:30 팀 미팅", today));
   assert.deepEqual(filled, {
-    title: "팀 미팅", date: "2026-12-24", allDay: false, start: "23:30", end: "", cat: "업무", repeat: "none",
+    title: "팀 미팅", date: "2026-12-24", endDate: "", allDay: false, start: "23:30", end: "", cat: "업무", repeat: "none",
   });
 });
 

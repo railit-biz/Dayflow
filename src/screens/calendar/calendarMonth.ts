@@ -1,6 +1,7 @@
 import { DOW, toLocalYmd } from "@/lib/date";
 import { expandEvents, type EventOccurrence } from "@/lib/event-occurrences";
-import type { CalendarEvent } from "@/types";
+import { isFirstShown, spanEnd } from "@/lib/event-span";
+import type { CalendarEvent, EventDraft } from "@/types";
 import { monthGrid } from "./monthGrid";
 
 // 캘린더 화면의 계산. 날짜는 모두 "YYYY-MM-DD" 현지 날짜이고, 오늘은 인자로 받는다.
@@ -36,7 +37,7 @@ export interface CalendarMonth {
   /** "2026년 12월" */
   title: string;
   month: number;
-  /** 이 달의 일정 수. 반복 일정은 펼쳐서 센다. */
+  /** 이 달의 일정 수. 반복 일정은 펼쳐서, 여러 날 일정은 하나로 센다. */
   total: number;
   cells: CalendarCell[];
   day: CalendarDay;
@@ -54,9 +55,10 @@ export function calendarMonth(
   today: string,
 ): CalendarMonth {
   const [year, month, selectedDay] = parts(selected);
+  const first = toLocalYmd(new Date(year, month, 1));
   const occurrences = expandEvents(
     events,
-    toLocalYmd(new Date(year, month, 1)),
+    first,
     toLocalYmd(new Date(year, month + 1, 0)),
   );
   const byDate = new Map<string, EventOccurrence[]>();
@@ -90,7 +92,7 @@ export function calendarMonth(
   return {
     title: `${year}년 ${month + 1}월`,
     month: month + 1,
-    total: occurrences.length,
+    total: occurrences.filter((item) => isFirstShown(item, first)).length,
     cells,
     day: {
       date: selected,
@@ -108,7 +110,9 @@ export function moveMonth(selected: string, offset: number, today: string): stri
   return first.slice(0, 7) === today.slice(0, 7) ? today : first;
 }
 
-/** 칸에 적을 시각 */
-export function cellTime(event: Pick<CalendarEvent, "allDay" | "startTime">): string {
+/** 칸에 적을 시각. 여러 날 일정은 언제까지인지 적는다 — "종일 ~7일" */
+export function cellTime(event: Pick<EventDraft, "date" | "endDate" | "repeat" | "allDay" | "startTime">): string {
+  const last = spanEnd(event);
+  if (last && event.date) return `종일 ~${last.slice(0, 7) === event.date.slice(0, 7) ? "" : `${Number(last.slice(5, 7))}월 `}${Number(last.slice(8))}일`;
   return event.allDay ? "종일" : event.startTime || "시간 미정";
 }

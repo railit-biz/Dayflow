@@ -42,7 +42,8 @@ export function CalendarView({
       <div className={styles.body}>
         <GoogleCalendarNotice problem={google.problem} onRetry={google.retry} className={styles.notice} />
         <div className={styles.layout}>
-          <MonthCard title={month.title} cells={month.cells} google={google.connected} onSelect={onSelect} />
+          <MonthCard title={month.title} cells={month.cells} google={google.connected} onSelect={onSelect}
+            onRange={({ from, to }) => onAdd({ date: from, endDate: to, allDay: true })} />
           <DayCard day={month.day} onAdd={() => onAdd({ date: month.day.date })} onEdit={onEditEvent} />
         </div>
       </div>

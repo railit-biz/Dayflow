@@ -219,10 +219,10 @@
   scrollbar-color: color-mix(in srgb, var(--on-highlight) 30%, transparent)
     transparent;
 }
+/* 적는 중에는 상자를 두르지 않는다. 커서가 자리를 알린다. 투명한 테두리는 고대비 모드에서만 보인다. */
 .stickyTitle:focus-visible,
 .stickyText:focus-visible {
-  outline: 2px solid var(--on-highlight);
-  outline-offset: 2px;
+  outline: 2px solid transparent;
 }
 .stickyTitle::placeholder,
 .stickyText::placeholder {

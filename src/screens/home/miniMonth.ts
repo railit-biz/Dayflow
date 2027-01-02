@@ -1,6 +1,7 @@
 import { toLocalYm, toLocalYmd } from "@/lib/date";
 import { expandEvents, type EventOccurrence } from "@/lib/event-occurrences";
 import { monthGrid } from "@/screens/calendar/monthGrid";
+import { isFirstShown } from "@/lib/event-span";
 import type { CalendarEvent } from "@/types";
 
 /** 고른 날짜가 없을 때 미리 보여 주는 일정 수와 찾는 기간 */
@@ -45,6 +46,7 @@ export function miniMonth(events: readonly CalendarEvent[], today: Date): MiniMo
     }),
     events: inMonth,
     upcoming: expandEvents(list, todayKey, toLocalYmd(new Date(year, month, today.getDate() + UPCOMING_DAYS)))
+      .filter((item) => isFirstShown(item, todayKey))
       .slice(0, UPCOMING_COUNT),
   };
 }

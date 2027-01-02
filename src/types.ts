@@ -50,6 +50,8 @@ export interface CalendarEvent {
   title: string;
   /** "YYYY-MM-DD" */
   date: string;
+  /** 여러 날에 걸친 종일 일정의 마지막 날 "YYYY-MM-DD". 하루짜리면 없다. */
+  endDate?: string;
   /** "HH:MM" */
   startTime?: string;
   endTime?: string;
