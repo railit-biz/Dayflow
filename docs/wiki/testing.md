@@ -186,6 +186,7 @@ flowchart LR
 | `tests/db/billing-plan-off.test.sql` | `0022`: 더 늦은 플랜 변경을 덮지 않는지 |
 | `tests/db/billing-cancel-request.test.sql` | `0023`: 예약을 빠뜨린 결과 반영을 제약이 막는지 |
 | `tests/db/google-calendar.test.sql` | `0026`: 갱신 토큰을 서버만 읽고 쓰는지, 탈퇴하면 지워지는지 |
+| `tests/db/profiles-no-delete.test.sql` | `0027`: 사용자가 자기 `profiles` 행을 지우지 못하는지, 이름 변경과 탈퇴는 되는지 |
 | `tests/db/note-shares.test.sql` | `0025`: 공유한 메모만 주소로 읽히는지, 남의 메모를 공유하지 못하는지, 끄거나 지우면 닫히는지 |
 | `tests/db/text-size-limits.test.sql` | `0024`: 한도까지는 저장되고 넘으면 막히는지, 사용자가 쓰는 글자 열에 빠진 제한이 없는지 |
 
@@ -247,7 +248,7 @@ flowchart LR
 
 | 파일 | 확인하는 것 |
 | --- | --- |
-| `e2e/live/auth.spec.ts` | 틀린 비밀번호 안내, 새로고침 뒤 로그인 유지, 로그아웃 |
+| `e2e/live/auth.spec.ts` | 틀린 비밀번호 안내, 새로고침 뒤 로그인 유지, 로그아웃(요청 실패 포함), 메일 링크 확인 화면 |
 | `e2e/live/widgets.pc.spec.ts` | Pro 계정의 홈 위젯 편집: 끌기·화살표·숨기기·좌우 바꾸기가 홈과 새로고침 뒤에 반영되는지 |
 | `e2e/live/records.pc.spec.ts`, `e2e/live/records.mobile.spec.ts` | 거래·일정·메모·구독의 추가·수정·삭제가 새로고침 뒤에도 남는지 |
 | `e2e/live/share.spec.ts` | 메모 공유를 켜고 끄기, 로그인하지 않은 사람의 읽기 전용 화면, 본문의 스크립트를 버리는지 |

@@ -1,6 +1,6 @@
 # Supabase 배포 전 읽기 전용 점검
 
-[release.sql](release.sql)은 마이그레이션이 대상 DB 에 제대로 적용됐는지 시스템 카탈로그만 읽어 확인한다. 사용자 기록은 읽지도 바꾸지도 않는다. 기준은 `supabase/migrations/` 의 `0026` 까지다.
+[release.sql](release.sql)은 마이그레이션이 대상 DB 에 제대로 적용됐는지 시스템 카탈로그만 읽어 확인한다. 사용자 기록은 읽지도 바꾸지도 않는다. 기준은 `supabase/migrations/` 의 `0027` 까지다.
 
 ```mermaid
 flowchart LR
@@ -41,6 +41,7 @@ PGOPTIONS='-c default_transaction_read_only=on' \
 | --- | --- | --- |
 | `check signup trigger` | `auth.users` 에서 `handle_new_user()` 를 부르는 트리거가 정확히 하나가 아니거나, 켜진 `after insert` 행 트리거가 아니다. 이름은 보지 않는다. 둘 이상이면 모든 가입이 실패한다. 새 프로젝트는 [0000_base.sql](../bootstrap/0000_base.sql), 운영은 [verify-base.sql](../bootstrap/verify-base.sql) 결과와 대조한다 | `0000`, `0004` |
 | `check webhook primary key` | 기본 키가 `(provider, event_id)` 가 아니다 | `0012` |
+| `check profile delete` | 사용자가 자기 `profiles` 행을 지울 수 있다. 플랜을 바꾼 시각이 지워진다 | `0027` |
 | `check plan trigger` | `profiles_protect_plan` 이 없거나 꺼져 있다. 사용자가 자기 플랜을 바꿀 수 있다 | `0013` |
 | `check counterparty column` | `transactions.counterparty` 가 기본값 없는 nullable `text` 가 아니다 | `0014` |
 | `check sticky limit trigger` | 스티커 한도 트리거가 없거나 꺼져 있다 | `0015` |
